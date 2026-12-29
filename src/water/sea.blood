@@ -1,0 +1,195 @@
+// The water: where it is, how deep, and how it moves. Port of crates/oc-water/src/water.rs, the parts the first version needs:
+// the bay east of the quay, the park lake, the bed of both, and the waves. Not ported: the wetland and the islands (outland),
+// the cleft, the lighthouse, and the surf in the shader.
+namespace oc.water
+
+/// Still water in the bay and in the lake. Streets are at 0.
+pub const SEA: f32 = -2.0
+pub const POND: f32 = -0.25
+/// The top of the lake's pontoon decks: a little over half a metre above the sea.
+pub const DECK: f32 = -1.45
+/// The bay's north and south limits between the headlands, and the mole (the city export draws the mole itself).
+pub const NORTH: f32 = -659.0
+pub const SOUTH: f32 = 612.0
+pub const MOLE: f32 = -150.0
+pub const MOLE_END: f32 = 645.0
+/// Boats and swimmers turn round here.
+pub const FAR_X: f32 = 3000.0
+pub const FAR_Z: f32 = 1000.0
+pub const LAKE_X: f32 = -190.0
+pub const LAKE_Z: f32 = 600.0
+pub const LAKE_RX: f32 = 126.0
+pub const LAKE_RZ: f32 = 31.0
+const LAKE_DEPTH: f32 = 3.5
+const HARBOUR_BED: f32 = -6.5
+const BEACH_SLOPE: f32 = 0.05
+const DROP_DEPTH: f32 = 0.6
+const DROP_SLOPE: f32 = 0.2
+/// Where the sand starts to drop faster: QUAY + (DROP_DEPTH - SEA) / BEACH_SLOPE.
+const DROP_X: f32 = 663.0
+/// The waves: five of them, see `wave_len`, `wave_yaw` and `wave_share`.
+pub const WAVE_COUNT: u64 = 5
+
+/// 0 in the middle of the lake, 1 at its rim.
+pub fn lake_ring(x: f32, z: f32) -> f32 {
+    let dx: f32 = (x - LAKE_X) / LAKE_RX
+    let dz: f32 = (z - LAKE_Z) / LAKE_RZ
+    (dx * dx + dz * dz).sqrt()
+}
+
+/// Whether a place lies in the bay: east of the quay, and past the edge or between the headlands.
+pub fn in_bay(x: f32, z: f32) -> bool {
+    x > QUAY && (x > EDGE || (z >= NORTH && z < SOUTH))
+}
+
+/// The height of still water at a place, where there can be any.
+pub fn still(x: f32, z: f32) -> Option<f32> {
+    if in_bay(x, z) { .Some(SEA) } else if lake_ring(x, z) < 1.0 { .Some(POND) } else { .None }
+}
+
+pub fn smooth(low: f32, high: f32, x: f32) -> f32 {
+    let t: f32 = clampf((x - low) / (high - low), 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// How deep a round hole dug at (cx, cz) is at a place: full in its middle, nothing past 72 m.
+fn dug(x: f32, z: f32, cx: f32, cz: f32, depth: f32) -> f32 {
+    let d: f32 = ((x - cx) * (x - cx) + (z - cz) * (z - cz)).sqrt()
+    depth * (1.0 - smooth(12.0, 72.0, d))
+}
+
+/// The bed of the bay: the beach, the harbour, the shelf under the open sea, and two deep holes far out.
+fn bay_bed(x: f32, z: f32) -> f32 {
+    let sand: f32 = (0.0 - BEACH_SLOPE * (x - QUAY)).min(SEA - DROP_DEPTH - DROP_SLOPE * (x - DROP_X))
+    let hollow: f32 = if x > 1000.0 { dug(x, z, 1130.0, 430.0, 15.0) + dug(x, z, 1130.0, 66.0, 19.0) } else { 0.0 }
+    let shelf: f32 = HARBOUR_BED - 0.0185 * (x - EDGE).max(0.0) - hollow
+    if x <= EDGE {
+        if z < MOLE { sand.max(HARBOUR_BED) } else { HARBOUR_BED }
+    } else {
+        // The beach runs out under the open sea, but only north of the mole.
+        shelf + (sand.max(shelf) - shelf) * (1.0 - smooth(MOLE, MOLE + 30.0, z))
+    }
+}
+
+/// The ground under the water, the beach and the lake's bank; 0 on dry land.
+pub fn bottom(x: f32, z: f32) -> f32 {
+    if x > QUAY && in_bay(x, z) {
+        bay_bed(x, z)
+    } else {
+        let ring: f32 = lake_ring(x, z)
+        if ring < 1.0 { (POND - LAKE_DEPTH) * smooth(0.0, 0.8, 1.0 - ring) } else { 0.0 }
+    }
+}
+
+fn wave_len(k: u64) -> f32 {
+    if k == 0 { 27.0 } else if k == 1 { 17.0 } else if k == 2 { 10.5 } else if k == 3 { 6.2 } else { 3.7 }
+}
+
+/// The direction of a wave, as a yaw. It never changes: a turning wind must not make the sea jump.
+fn wave_yaw(k: u64) -> f32 {
+    if k == 0 { -1.25 } else if k == 1 { -2.15 } else if k == 2 { -0.55 } else if k == 3 { 2.3 } else { 0.6 }
+}
+
+/// The share of the wave height that each wave has.
+fn wave_share(k: u64) -> f32 {
+    if k == 0 { 0.42 } else if k == 1 { 0.27 } else if k == 2 { 0.16 } else if k == 3 { 0.09 } else { 0.06 }
+}
+
+/// The sea at one moment: for each wave four numbers, the wave vector x and y (radians a metre), the phase and the height.
+pub struct Sea {
+    pub wave: Vec<f32>
+}
+
+/// The sea for a wind (metres a second) and rain (0 to 1) at a game time in seconds.
+pub fn new_sea(seconds: f64, wind: Vec2, rain: f32) -> Sea {
+    let force: f32 = wind.len()
+    let way: Vec2 = wind.norm()
+    // Never quite flat: half a metre from trough to crest in a fresh breeze, two in a gale.
+    let height: f32 = (0.05 + 0.028 * force + 0.05 * rain).min(0.75)
+    let wave: Vec<f32> = []
+    for k in 0..WAVE_COUNT {
+        let yaw: f32 = wave_yaw(k)
+        let dir: Vec2 = v2(yaw.sin(), yaw.cos())
+        let number: f32 = TAU / wave_len(k)
+        let speed: f64 = (9.81 * number).sqrt().to_f64()
+        let own: f32 = wave_share(k) * (0.45 + 0.55 * dir.dot(way).max(0.0) + 0.55 * (1.0 - force.min(1.0)))
+        let t: f64 = seconds * speed
+        let turn: f64 = 6.2831853
+        let phase: f32 = (t - (t / turn).floor() * turn).to_f32()
+        wave.push(dir.x * number)
+        wave.push(dir.y * number)
+        wave.push(phase)
+        wave.push(height * own)
+    }
+    Sea { wave }
+}
+
+/// How much of the open sea's waves reach a place: little in the harbour and on the lake, less where it is shallow.
+fn exposed(x: f32, z: f32, level: f32, bed: f32) -> f32 {
+    let deep: f32 = smooth(0.0, 2.2, level - bed)
+    if level == POND {
+        return 0.13 * deep
+    }
+    // The harbour is calm at the quays and opens towards its mouth.
+    let along: f32 = smooth(MOLE - 6.0, MOLE + 14.0, z) * (1.0 - smooth(SOUTH, SOUTH + 40.0, z))
+    let inside: f32 = along * (1.0 - smooth(MOLE_END - 25.0, EDGE + 40.0, x))
+    (1.0 - 0.76 * inside) * deep
+}
+
+/// The height of the water surface at a place, or `None` where there is no water.
+pub fn surface(sea: Sea, x: f32, z: f32) -> Option<f32> {
+    if still(x, z) is .Some(level) {
+        let open: f32 = exposed(x, z, level, bottom(x, z))
+        let h: f32 = level
+        for k in 0..WAVE_COUNT {
+            let i: u64 = k * 4
+            let arg: f32 = sea.wave[i] * x + sea.wave[i + 1] * z - sea.wave[i + 2]
+            h += sea.wave[i + 3] * open * arg.sin()
+        }
+        return .Some(h)
+    }
+    .None
+}
+
+/// How much water stands over the ground at a place; 0 where it is dry.
+pub fn depth(sea: Sea, x: f32, z: f32) -> f32 {
+    if surface(sea, x, z) is .Some(h) { h - bottom(x, z) } else { 0.0 }
+}
+
+/// Keeps a place inside the map: a good way out to sea, and no farther along the shore than that.
+pub fn clamp_to_sea(p: Vec2) -> Vec2 {
+    v2(p.x.min(FAR_X), clampf(p.y, 0.0 - FAR_Z, FAR_Z))
+}
+
+test "the bay and the lake hold water, and the street and the land do not" {
+    assert still(700.0, 0.0).is_some() && still(LAKE_X, LAKE_Z).is_some()
+    assert still(600.0, 0.0).is_none() && still(0.0, 0.0).is_none() && still(640.0, 640.0).is_none()
+    if still(LAKE_X, LAKE_Z) is .Some(h) { assert h == POND }
+}
+
+test "the bed goes down from the beach to the harbour and the open sea" {
+    assert (bottom(612.0, -120.0) - HARBOUR_BED).abs() < 0.01
+    assert (bottom(640.0, -300.0) + 1.45).abs() < 0.01
+    let far: f32 = bottom(700.0, 0.0)
+    assert far < -7.2 && far > -7.4
+    assert bottom(0.0, 0.0) == 0.0
+}
+
+test "the surface is nearly flat in calm weather and wavy in a gale" {
+    let calm: Sea = new_sea(0.0, v2(0.0, 0.0), 0.0)
+    let gale: Sea = new_sea(0.0, v2(25.0, 0.0), 0.0)
+    let worst_calm: f32 = 0.0
+    let worst: f32 = 0.0
+    for i in 0..20u32 {
+        for j in 0..20u32 {
+            let x: f32 = 700.0 + 3.1 * i.to_f32()
+            let z: f32 = -40.0 + 3.7 * j.to_f32()
+            if surface(calm, x, z) is .Some(h) { worst_calm = worst_calm.max((h - SEA).abs()) }
+            if surface(gale, x, z) is .Some(h) { worst = worst.max((h - SEA).abs()) }
+        }
+    }
+    assert worst_calm < 0.06
+    assert worst > 0.2
+    if surface(calm, LAKE_X, LAKE_Z) is .Some(h) { assert (h - POND).abs() < 0.12 }
+    assert surface(calm, 0.0, 0.0).is_none()
+}

@@ -1,0 +1,73 @@
+// The meshes of the water: the sea and the lake, the beach under the bay, the harbour planks and the boats. Built once in init.
+namespace oc.water
+
+/// The sea and the lake as one flat surface each, drawn with MAT_WATER.
+pub fn water_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    let colour: u32 = rgb(44, 112, 150)
+    m.ground(QUAY, NORTH, EDGE, SOUTH, SEA, colour, MAT_WATER)
+    m.ground(EDGE, 0.0 - FAR_Z, FAR_X, FAR_Z, SEA, colour, MAT_WATER)
+    // The lake: a fan of 32 corners round its centre.
+    let up: Vec3 = v3(0.0, 1.0, 0.0)
+    let c: u32 = m.vert(v3(LAKE_X, POND, LAKE_Z), up, colour, 0.5, 0.5, MAT_WATER)
+    let prev: u32 = m.vert(v3(LAKE_X + LAKE_RX, POND, LAKE_Z), up, colour, 1.0, 0.5, MAT_WATER)
+    for k in 1..33u32 {
+        let a: f32 = TAU * k.to_f32() / 32.0
+        let next: u32 = m.vert(v3(LAKE_X + LAKE_RX * a.cos(), POND, LAKE_Z + LAKE_RZ * a.sin()), up, colour, 0.5, 0.5, MAT_WATER)
+        m.tri(c, next, prev)
+        prev = next
+    }
+    m
+}
+
+/// The sand under the bay between the quay and the drop: 10 by 20 metre cells, each cornered at the bottom's height.
+pub fn bed_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    let sand: u32 = hex(0xD8C391)
+    for ix in 0..7u32 {
+        for iz in 0..64u32 {
+            let x0: f32 = QUAY + 10.0 * ix.to_f32()
+            let z0: f32 = NORTH + 20.0 * iz.to_f32()
+            let x1: f32 = x0 + 10.0
+            let z1: f32 = z0 + 20.0
+            m.quad(
+                v3(x0, bottom(x0, z0), z0), v3(x0, bottom(x0, z1), z1), v3(x1, bottom(x1, z1), z1), v3(x1, bottom(x1, z0), z0),
+                sand, MAT_PAVING,
+            )
+        }
+    }
+    m
+}
+
+/// The planks: each box as a block of its own colour.
+pub fn plank_mesh(planks: Vec<Plank>) -> MeshData {
+    let m: MeshData = new_mesh()
+    for p in planks {
+        let centre: Vec3 = p.low.add(p.high).scale(0.5)
+        let size: Vec3 = p.high.sub(p.low)
+        m.block(centre, size, 0.0, 0.0, p.colour, MAT_PLAIN, true)
+    }
+    m
+}
+
+/// One boat: the hull with its deck, and a cabin on the bigger ones. Its middle is at the waterline and it points along +z.
+pub fn hull_mesh(k: u32) -> MeshData {
+    let h: Hull = hull_of(k)
+    let m: MeshData = new_mesh()
+    let w: f32 = h.half_width * 2.0
+    let l: f32 = h.half_length * 2.0
+    m.block(v3(0.0, 0.0, 0.0), v3(w, 0.5, l), 0.0, 0.0, h.colour, MAT_PAINT, true)
+    m.block(v3(0.0, 0.3, 0.0), v3(w * 0.9, 0.12, l * 0.9), 0.0, 0.0, WHITE, MAT_PLAIN, false)
+    if k > 0 {
+        m.block(v3(0.0, 0.85, 0.0 - 0.25 * l), v3(w * 0.7, 0.9, l * 0.4), 0.0, 0.0, rgb(230, 230, 235), MAT_PAINT, true)
+    }
+    m
+}
+
+test "the sea and the lake are whole triangles and the beach is too" {
+    let water: MeshData = water_mesh()
+    assert water.indices.len() % 3 == 0 && water.indices.len() > 0
+    let beach: MeshData = bed_mesh()
+    assert beach.indices.len() % 3 == 0 && beach.indices.len() == 7 * 64 * 6
+    assert hull_mesh(2).indices.len() % 3 == 0
+}

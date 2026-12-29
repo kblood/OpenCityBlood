@@ -1,0 +1,68 @@
+// The pontoons of the harbour, their piles, and the lake's jetty: what stands in the water and can be walked on.
+// Port of the SLABS list in crates/oc-water/src/water.rs. Not ported: the gangways, the diving board, the mole's coping
+// (the city export has the mole), and the lake's piles.
+namespace oc.water
+
+/// A box along the axes: a deck to stand on (`Floor`) or a pile (`Solid`), and its colour (0xRRGGBB).
+pub struct Plank {
+    pub low: Vec3
+    pub high: Vec3
+    pub kind: SolidKind
+    pub colour: u32
+}
+
+/// Where the three pontoons lie along the quay, by their middle line (z).
+pub fn pontoon_z(k: u32) -> f32 {
+    if k == 0 { 55.0 } else if k == 1 { 415.0 } else { 235.0 }
+}
+
+/// The pontoons' deck spans x 620 to 652 and is 2.8 m wide.
+fn pontoon(z: f32) -> Plank {
+    Plank { low: v3(620.0, SEA - 0.5, z - 1.4), high: v3(652.0, DECK, z + 1.4), kind: .Floor, colour: hex(0x7A5C3A) }
+}
+
+/// A pile from the bed up to a little above the sea.
+fn pile(x: f32, z: f32) -> Plank {
+    Plank { low: v3(x - 0.14, HARBOUR_BED, z - 0.14), high: v3(x + 0.14, 0.1, z + 0.14), kind: .Solid, colour: hex(0x5A5A60) }
+}
+
+/// Every plank the harbour has: three pontoons, their piles, and the lake's jetty.
+pub fn new_planks() -> Vec<Plank> {
+    let out: Vec<Plank> = []
+    for k in 0..3u32 {
+        let z: f32 = pontoon_z(k)
+        out.push(pontoon(z))
+        for j in 0..3u32 {
+            let x: f32 = 621.0 + 15.0 * j.to_f32()
+            out.push(pile(x, z - 1.56))
+            // The third pontoon's far side stays free for the seaplane.
+            if k < 2 && j != 1 { out.push(pile(x, z + 1.56)) }
+        }
+    }
+    // The lake's jetty reaches out from the north bank.
+    out.push(Plank { low: v3(LAKE_X - 1.2, -0.06, 567.0), high: v3(LAKE_X + 1.2, 0.14, 583.0), kind: .Floor, colour: hex(0x7A5C3A) })
+    out
+}
+
+/// Adds the planks to the board's solids, so that people and cars find them.
+pub fn add_planks(mut b: Board, planks: Vec<Plank>) {
+    for p in planks {
+        let centre: Vec3 = p.low.add(p.high).scale(0.5)
+        let size: Vec3 = p.high.sub(p.low)
+        let _id: u32 = b.solids.add(obb(centre, size, 0.0, 0.0, p.kind))
+    }
+}
+
+/// The height of the ground under a place in the water: the deck of a pontoon, or the bed.
+pub fn water_floor(x: f32, z: f32) -> f32 {
+    for k in 0..3u32 {
+        if x > 620.0 && x < 652.0 && (z - pontoon_z(k)).abs() < 1.4 { return DECK }
+    }
+    bottom(x, z)
+}
+
+test "the harbour has its pontoons, their piles and the jetty" {
+    let planks: Vec<Plank> = new_planks()
+    assert planks.len() == 17
+    assert water_floor(640.0, 55.0) == DECK && water_floor(640.0, -120.0) == HARBOUR_BED
+}

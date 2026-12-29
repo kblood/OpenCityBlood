@@ -1,0 +1,148 @@
+// A person in deep water: swimming, holding the breath, and drowning when the air is gone. Port of crates/oc-water/src/swim.rs
+// in its simple form, with the Bevy numbers. Not ported: climbing out by ladders and edges, the stroke and the lean of the body.
+// The player's feet are written by the water system; core does not walk a swimmer.
+namespace oc.water
+
+/// In water deeper than this a person swims; with less than `STANDS` they stand up again.
+pub const SWIMS: f32 = 1.30
+pub const STANDS: f32 = 1.12
+/// How far the feet hang under the surface while treading water.
+pub const TREAD: f32 = 1.46
+/// Seconds a full breath lasts, and how fast the lungs recover on the surface.
+pub const BREATH: f32 = 32.0
+const GASP: f32 = 4.0
+/// Seconds of sprint that a full strength gives.
+const SPRINT_LEFT: f32 = 26.0
+const LONG_SWIM: f32 = 300.0
+const REST: f32 = 40.0
+/// Health a second once the breath is gone; given twice a second.
+pub const DROWN_HP: f32 = 8.0
+pub const SWIM_SPEED: f32 = 1.2
+pub const SPRINT_SPEED: f32 = 2.05
+const RADIUS: f32 = 0.32
+
+/// The state of a swimmer.
+@derive(Copy)
+pub struct Swim {
+    /// In deep water and swimming, not standing.
+    pub on: bool
+    /// Under the surface.
+    pub under: bool
+    /// 1 full lungs, 0 none.
+    pub breath: f32
+    /// 1 rested, 0 tired. A tired swimmer is slow but does not sink.
+    pub strength: f32
+    /// Seconds without air, and the harm that is owed for it and not yet given.
+    pub lack: f32
+    pub owed: f32
+    /// Speed down through the water, metres a second.
+    pub sink: f32
+    /// The velocity on the ground.
+    pub vel: Vec2
+}
+
+pub fn new_swim() -> Swim {
+    Swim { on: false, under: false, breath: 1.0, strength: 1.0, lack: 0.0, owed: 0.0, sink: 0.0, vel: Vec2 {} }
+}
+
+/// Whether a person whose feet are at `at` has to swim.
+pub fn must_swim(sea: Sea, at: Vec3) -> bool {
+    if surface(sea, at.x, at.z) is .Some(h) { h - at.y.max(bottom(at.x, at.z)) > SWIMS } else { false }
+}
+
+/// One frame of swimming (dt seconds): the new place of the feet. `way` is the wish on the ground, up to length 1.
+/// `dive` takes the swimmer under; without it they come up. Harm for the lack of air goes into `owed`.
+/// In shallow water `on` goes false and the feet stand on the bottom.
+pub fn swim_step(mut w: Swim, at: Vec3, sea: Sea, solids: Solids, way: Vec2, sprint: bool, dive: bool, dt: f32) -> Vec3 {
+    let level: f32 = surface(sea, at.x, at.z) ?? -1000.0
+    let bed: f32 = bottom(at.x, at.z)
+    if level < -999.0 {
+        w.on = false
+        return at
+    }
+    if !w.under && level - bed < STANDS && !dive {
+        w.on = false
+        return v3(at.x, at.y.max(bed), at.z)
+    }
+    w.on = true
+
+    // Strength and the speed it allows.
+    let effort: f32 = way.len().min(1.0)
+    let sprinting: bool = sprint && effort > 0.1 && w.strength > 0.02
+    let use_up: f32 = if sprinting { 1.0 / SPRINT_LEFT } else { effort / LONG_SWIM }
+    let change: f32 = if effort < 0.1 { dt / REST } else { 0.0 - use_up * dt }
+    w.strength = clampf(w.strength + change, 0.0, 1.0)
+    let fresh: f32 = 0.55 + 0.45 * smooth(0.0, 0.3, w.strength)
+    let top_speed: f32 = if sprinting { SPRINT_SPEED } else { SWIM_SPEED }
+    let speed: f32 = top_speed * fresh * (if w.under { 1.1 } else { 1.0 })
+    let wish: Vec2 = if way.len() > 1.0 { way.norm() } else { way }
+    let grip: f32 = if w.under { 2.4 } else { 3.2 }
+    w.vel = v2(damp(w.vel.x, wish.x * speed, grip, dt), damp(w.vel.y, wish.y * speed, grip, dt))
+
+    // Up and down.
+    let y: f32 = at.y
+    if w.under {
+        let rises: f32 = if dive { -1.25 } else { 0.12 }
+        w.sink = damp(w.sink, rises, 3.0, dt)
+        y += w.sink * dt
+        if y > level - TREAD && !dive { w.under = false }
+    } else {
+        if dive {
+            w.under = true
+            w.sink = -1.0
+        }
+        y = damp(y, level - TREAD, 6.0, dt)
+    }
+    // The bottom holds them up.
+    let y2: f32 = y.max(bed + 0.05)
+
+    // Walls and what stands in the way, then the way kept clear of the map's edge.
+    let p: Vec2 = v2(at.x, at.z)
+    let moved: Vec2 = clamp_to_sea(p.add(w.vel.scale(dt)))
+    let kept: Vec2 = solids.push_out(moved, RADIUS, y2, y2 + 1.7)
+
+    // Air: spent under water, and when it is gone, a little harm every half second.
+    if w.under {
+        let spend: f32 = if sprinting { 1.6 } else { 1.0 }
+        w.breath = clampf(w.breath - dt / BREATH * spend, 0.0, 1.0)
+        if w.breath <= 0.0 {
+            w.lack += dt
+            if w.lack >= 0.5 {
+                w.lack -= 0.5
+                w.owed += DROWN_HP * 0.5
+            }
+        }
+    } else {
+        w.breath = clampf(w.breath + dt / GASP, 0.0, 1.0)
+        w.lack = 0.0
+    }
+    v3(kept.x, y2, kept.y)
+}
+
+test "a diver runs out of breath after 32 seconds, and only then it hurts" {
+    let sea: Sea = new_sea(0.0, v2(0.0, 0.0), 0.0)
+    let solids: Solids = new_solids()
+    let w: Swim = new_swim()
+    let at: Vec3 = v3(700.0, SEA, 0.0)
+    let dt: f32 = 1.0 / 60.0
+    for _ in 0..1800u32 {
+        at = swim_step(mut w, at, sea, solids, v2(0.0, 0.0), false, true, dt)
+    }
+    assert w.under && w.on && w.breath > 0.05 && w.owed == 0.0
+    assert at.y < SEA - 4.0 && at.y > SEA - 8.0
+    for _ in 0..600u32 {
+        at = swim_step(mut w, at, sea, solids, v2(0.0, 0.0), false, true, dt)
+    }
+    assert w.breath == 0.0
+    assert w.owed > 56.0 && w.owed < 72.0
+}
+
+test "a swimmer who reaches shallow water stands up on the bottom" {
+    let sea: Sea = new_sea(0.0, v2(0.0, 0.0), 0.0)
+    let solids: Solids = new_solids()
+    let w: Swim = new_swim()
+    w.on = true
+    let at: Vec3 = swim_step(mut w, v3(640.0, SEA, -200.0), sea, solids, v2(0.0, 0.0), false, false, 1.0 / 60.0)
+    assert !w.on && (at.y - bottom(640.0, -200.0)).abs() < 0.01
+    assert !must_swim(sea, v3(640.0, 0.0, -200.0)) && must_swim(sea, v3(640.0, -5.0, -120.0))
+}

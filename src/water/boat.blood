@@ -1,0 +1,116 @@
+// Boats: the three harbour boats, as cars of kind `.Boat` with motion `.Guided` and owner `.Boats`. Core takes F to get in and
+// writes the pedals of the one at the wheel; this file moves the boat. Port of crates/oc-water/src/boat.rs in its simplest form:
+// throttle, reverse, steering, the top speed and acceleration of the file, and the edge of the water. Not ported: waves rocking
+// the hull, pitch and roll, sails, the hull shape in collisions, leaks and wrecks.
+namespace oc.water
+
+/// The boat models of the first version. A boat's `model` is `BOAT_MODEL` plus its kind, so vehicles (which draw by model
+/// index into its car list) never draws one.
+pub const BOAT_MODEL: u32 = 1000
+pub const BOAT_KINDS: u32 = 3
+
+/// The numbers from the boat's file in assets/boats.
+@derive(Copy)
+pub struct Hull {
+    pub half_width: f32
+    pub half_length: f32
+    /// Metres a second, forward and in reverse.
+    pub top_speed: f32
+    pub reverse: f32
+    /// Seconds from rest to top speed.
+    pub accel_time: f32
+    /// Radians a second at full way on.
+    pub turn_rate: f32
+    /// How far the hull sits under the water: a bottom shallower than this stops it.
+    pub draught: f32
+    /// 0xRRGGBB.
+    pub colour: u32
+}
+
+/// Kind 0 is the rowing boat, 1 the harbour RIB, 2 the skerry speedboat.
+pub fn hull_of(k: u32) -> Hull {
+    if k == 0 {
+        Hull { half_width: 0.785, half_length: 2.125, top_speed: 2.6, reverse: 1.2, accel_time: 2.2, turn_rate: 0.9, draught: 0.24, colour: 0xC8553D }
+    } else if k == 1 {
+        Hull { half_width: 1.24, half_length: 3.18, top_speed: 21.0, reverse: 3.0, accel_time: 3.4, turn_rate: 1.1, draught: 0.74, colour: 0xF2F2F2 }
+    } else {
+        Hull { half_width: 1.18, half_length: 3.21, top_speed: 25.0, reverse: 4.0, accel_time: 4.2, turn_rate: 0.85, draught: 0.64, colour: 0x2A6FDB }
+    }
+}
+
+/// A new boat of a kind, afloat at `at` (its middle at the water) and turned to `yaw`.
+pub fn new_boat(id: u32, k: u32, at: Vec3, yaw: f32) -> Car {
+    Car { id, owner: .Boats, keeper: .Nobody, model: BOAT_MODEL + k, paint: hull_of(k).colour, at, yaw, motion: .Guided, kind: .Boat }
+}
+
+/// Moves a boat one step (dt seconds) with the throttle and the wheel it has in `pedals`, and floats it on the water.
+/// It stops where the water ends: at the quay, on the beach, at the lake's rim.
+pub fn sail_boat(mut c: Car, h: Hull, sea: Sea, dt: f32) -> Car {
+    let speed: f32 = c.speed()
+    let drive: f32 = c.pedals.drive
+    let goal: f32 = if drive >= 0.0 { drive * h.top_speed } else { drive * h.reverse }
+    let accel: f32 = h.top_speed / h.accel_time
+    let rate: f32 = if drive == 0.0 { 1.0 } else if drive < 0.0 && speed > 0.0 { 2.0 * accel } else { accel }
+    let forward: f32 = approach(speed, goal, rate * dt)
+    // The wheel turns the boat only when it is going, and backwards when it goes backwards.
+    let along: f32 = if speed < 0.0 { -1.0 } else { 1.0 }
+    let turn: f32 = clampf(speed.abs() / 2.0, 0.0, 1.0)
+    c.yaw += c.pedals.steer * h.turn_rate * turn * along * dt
+    let dir: Vec3 = dir_of(c.yaw)
+    let next: Vec3 = c.at.add(dir.scale(forward * dt))
+    // Afloat only where the water is deep enough for the hull. Its surface is where the boat sits.
+    let level: f32 = surface(sea, next.x, next.z) ?? -1000.0
+    if level > -999.0 && bottom(next.x, next.z) < level - h.draught {
+        c.at = v3(next.x, level, next.z)
+        c.velocity = dir.scale(forward)
+    } else {
+        c.velocity = Vec3 {}
+    }
+    c.pitch = 0.0
+    c.roll = 0.0
+    c
+}
+
+fn run_boat(mut c: Car, h: Hull, sea: Sea, seconds: f32) -> Car {
+    let steps: u64 = (seconds * 60.0).to_u64()
+    for _ in 0..steps {
+        c = sail_boat(mut c, h, sea, 1.0 / 60.0)
+    }
+    c
+}
+
+test "a harbour boat floats at its waterline in calm weather" {
+    let sea: Sea = new_sea(0.0, v2(0.0, 0.0), 0.0)
+    let c: Car = new_boat(1, 1, v3(640.0, SEA, -120.0), 0.0)
+    let afloat: Car = run_boat(mut c, hull_of(1), sea, 1.0)
+    assert (afloat.at.y - SEA).abs() < 0.13 && afloat.speed() == 0.0
+}
+
+test "the harbour RIB reaches its top speed in its accel time" {
+    let sea: Sea = new_sea(0.0, v2(0.0, 0.0), 0.0)
+    let h: Hull = hull_of(1)
+    let c: Car = new_boat(1, 1, v3(700.0, SEA, -300.0), 1.5707963)
+    c.pedals = Pedals { drive: 1.0, steer: 0.0, handbrake: false }
+    let sped: Car = run_boat(mut c, h, sea, 3.4)
+    assert sped.speed() > 0.9 * h.top_speed && sped.speed() <= h.top_speed + 0.01
+}
+
+test "a boat stops at the quay and does not go on land" {
+    let sea: Sea = new_sea(0.0, v2(0.0, 0.0), 0.0)
+    let c: Car = new_boat(1, 0, v3(640.0, SEA, -120.0), -1.5707963)
+    c.pedals = Pedals { drive: 1.0, steer: 0.0, handbrake: false }
+    let there: Car = run_boat(mut c, hull_of(0), sea, 20.0)
+    assert there.at.x >= QUAY - 0.2 && there.at.x < QUAY + 1.0
+    assert there.speed() == 0.0
+}
+
+test "a boat turns the way it is steered, and only when it goes" {
+    let sea: Sea = new_sea(0.0, v2(0.0, 0.0), 0.0)
+    let c: Car = new_boat(1, 0, v3(700.0, SEA, -300.0), 0.0)
+    c.pedals = Pedals { drive: 0.0, steer: 1.0, handbrake: false }
+    let idle: Car = run_boat(mut c, hull_of(0), sea, 3.0)
+    assert idle.yaw == 0.0
+    c.pedals = Pedals { drive: 1.0, steer: 1.0, handbrake: false }
+    let turned: Car = run_boat(mut c, hull_of(0), sea, 3.0)
+    assert turned.yaw > 1.0 && turned.yaw < 2.5
+}

@@ -1,12 +1,113 @@
-// The bay and the lake, boats and swimming.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// The bay and the lake, boats and swimming. Port of crates/oc-water, the simple parts; the pieces are in
+// sea.blood (the water), harbour.blood (pontoons and piles), boat.blood (boats), swim.blood (swimming) and build.blood (meshes).
+//
+// Not ported: the wetland and the islands, the lighthouse, the cleft, sails, gangways and the diving board, and swimmers other
+// than the player (NPCs who fall in still stand on the street). Boats are cars of kind `.Boat` with motion `.Guided`, owner
+// `.Boats` and model `BOAT_MODEL` + kind: vehicles skips them by model index.
 namespace oc.water
 
 pub struct State {
+    /// The waves at this step, written in think.
+    pub sea: Sea
+    /// The player's swim.
+    pub swim: Swim
+    /// Meshes, built once in init.
+    pub water: u32
+    pub bed: u32
+    pub harbour: u32
+    /// One per boat kind.
+    pub hulls: Vec<u32>
     pub seen: u64
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+pub fn new_state() -> State {
+    State { sea: new_sea(0.0, v2(0.0, 0.0), 0.0), swim: new_swim(), water: 0, bed: 0, harbour: 0, hulls: [], seen: 0 }
+}
+
+/// Where the boats lie moored at the start: in the harbour, with the quay on their left.
+fn mooring(k: u32) -> Vec3 {
+    if k == 0 { v3(628.0, SEA, -120.0) } else if k == 1 { v3(628.0, SEA, -185.0) } else { v3(640.0, SEA, -250.0) }
+}
+
+/// Builds the meshes, puts the planks into the solids and moors the boats.
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    let s: State = new_state()
+    s.water = lib.add(water_mesh())
+    s.bed = lib.add(bed_mesh())
+    s.harbour = lib.add(plank_mesh(new_planks()))
+    for k in 0..BOAT_KINDS {
+        s.hulls.push(lib.add(hull_mesh(k)))
+    }
+    add_planks(mut b, new_planks())
+    for k in 0..BOAT_KINDS {
+        let id: u32 = b.new_id()
+        b.cars.push(new_boat(id, k, mooring(k), 1.5707963))
+    }
+    s
+}
+
+/// Each step before things move: the sea for this moment, the boats under their throttle, and the swimmer's walk stopped.
+pub fn think(mut s: State, mut b: Board) {
+    s.sea = new_sea(b.clock.seconds, b.weather.wind, b.weather.rain)
+    let dt: f32 = b.clock.dt
+    for i in 0..b.cars.len() {
+        if b.cars[i].kind == .Boat {
+            let c: Car = b.cars[i]
+            let k: u32 = c.model - BOAT_MODEL
+            // Nobody at the wheel: no throttle and no wheel.
+            if c.seat0 == 0 { c.pedals = Pedals {} }
+            b.cars[i] = sail_boat(mut c, hull_of(k), s.sea, dt)
+        }
+    }
+    if s.swim.on {
+        if b.person_index(b.player) is .Some(i) {
+            b.people[i].walk.speed = 0.0
+        }
+    }
+}
+
+/// The player on foot or in the water. In shallow water the feet stand on the bottom; in deep water they swim where the walk
+/// keys lead, and the swim decides where the feet are.
+priv fn swim_player(mut s: State, mut b: Board, i: u64) {
+    let p: Person = b.people[i]
+    let f: Vec3 = dir_of(b.view.yaw)
+    let r: Vec3 = right_of(b.view.yaw)
+    let step: Vec2 = b.pressed.step
+    let way: Vec2 = v2(f.x * step.y + r.x * step.x, f.z * step.y + r.z * step.x)
+    if !s.swim.on && !must_swim(s.sea, p.at) {
+        if p.at.y <= 0.0 && bottom(p.at.x, p.at.z) < -0.05 {
+            b.people[i].at.y = water_floor(p.at.x, p.at.z)
+        }
+        return
+    }
+    let sw: Swim = s.swim
+    let at: Vec3 = swim_step(mut sw, p.at, s.sea, b.solids, way, b.pressed.holds(.Run), b.pressed.holds(.Crouch), b.clock.dt)
+    s.swim = sw
+    b.people[i].at = at
+    if sw.owed > 0.0 {
+        b.send(.Hurt { who: p.id, by: 0, amount: sw.owed, how: .Fall, at, push: Vec3 {} })
+        s.swim.owed = 0.0
+    }
+}
+
+/// Each step after things moved: the player's swim, which writes the place of the feet.
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    if b.person_index(b.player) is .Some(i) {
+        if b.people[i].car == 0 && !b.people[i].dead {
+            swim_player(mut s, mut b, i)
+        }
+    }
+}
+
+/// Once a frame: the water, the beach, the harbour, and each boat at its place.
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    scene.put(s.water, v3(0.0, 0.0, 0.0), 0.0)
+    scene.put(s.bed, v3(0.0, 0.0, 0.0), 0.0)
+    scene.put(s.harbour, v3(0.0, 0.0, 0.0), 0.0)
+    for i in 0..b.cars.len() {
+        let c: Car = b.cars[i]
+        if c.kind == .Boat {
+            scene.put(s.hulls[(c.model - BOAT_MODEL).to_u64()], c.at, c.yaw)
+        }
+    }
+}
