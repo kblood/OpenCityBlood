@@ -1,7 +1,6 @@
 // The small map (bottom left, round or square, turned with the camera) and the big map (M, north up, arrows move it).
 // Roads of the city near the player, the blips of the board and the player's own arrow. Port of the drawing of
-// crates/oc-hud/src/view.rs (SmallMap) and city_map.rs, in the simplest form: roads are plain grey strips, and nothing is
-// clipped to the round rim, so a road that is at the edge can stick out a little.
+// crates/oc-hud/src/view.rs (SmallMap) and city_map.rs, in the simplest form: roads are plain grey strips.
 namespace oc.hud
 
 /// The small map is round (true) or square.
@@ -66,15 +65,50 @@ pub fn blip_ink(icon: BlipIcon) -> u32 {
 /// Metres a second of the car the player drives, or of the player on foot.
 pub fn speed_now(b: Board) -> f32 { speed_of(b) }
 
+/// The part of a convex shape on the inner side of the line where `dot(p - c, n) <= far` (Sutherland-Hodgman).
+fn cut(shape: Vec<Vec2>, c: Vec2, n: Vec2, far: f32) -> Vec<Vec2> {
+    let out: Vec<Vec2> = []
+    for i in 0..shape.len() {
+        let a: Vec2 = shape[i]
+        let b: Vec2 = shape[(i + 1) % shape.len()]
+        let da: f32 = a.sub(c).dot(n) - far
+        let db: f32 = b.sub(c).dot(n) - far
+        if da <= 0.0 { out.push(a) }
+        if (da < 0.0 && db > 0.0) || (da > 0.0 && db < 0.0) { out.push(a.add(b.sub(a).scale(da / (da - db)))) }
+    }
+    out
+}
+
+/// Cuts a shape to the rim of the small map: a ring of 16 sides, or the square.
+pub fn clip_to_map(shape: Vec<Vec2>, c: Vec2, r: f32, round: bool) -> Vec<Vec2> {
+    let sides: u32 = if round { 16 } else { 4 }
+    let out: Vec<Vec2> = shape.clone()
+    for i in 0..sides {
+        if out.len() == 0 { break }
+        let a: f32 = TAU * (i.to_f32() + 0.5) / sides.to_f32()
+        let n: Vec2 = if round { v2(a.sin(), a.cos()) } else {
+            let q: f32 = TAU * i.to_f32() / 4.0
+            v2(q.sin(), q.cos())
+        }
+        out = cut(out, c, n, if round { r * 0.981 } else { r })
+    }
+    out
+}
+
 fn road_turned(mut scene: Scene, r: GroundRect, me: Vec3, yaw: f32, k: f32, cx: f32, cy: f32, metres: f32) {
-    let mid: Vec2 = v2((r.x0 + r.x1) / 2.0 - me.x, (r.z0 + r.z1) / 2.0 - me.z)
-    if mid.len() > metres * 1.6 { return }
-    let p0: Vec2 = to_turned(me, yaw, r.x0, r.z0, k, cx, cy)
-    let p1: Vec2 = to_turned(me, yaw, r.x1, r.z0, k, cx, cy)
-    let p2: Vec2 = to_turned(me, yaw, r.x1, r.z1, k, cx, cy)
-    let p3: Vec2 = to_turned(me, yaw, r.x0, r.z1, k, cx, cy)
-    scene.tri(p0, p1, p2, road_ink())
-    scene.tri(p0, p2, p3, road_ink())
+    // By the nearest point of the road: a long one passes by though its middle is far.
+    let near: Vec2 = v2(clampf(me.x, r.x0, r.x1), clampf(me.z, r.z0, r.z1))
+    if near.dist(me.flat()) > metres * 1.5 { return }
+    let shape: Vec<Vec2> = [
+        to_turned(me, yaw, r.x0, r.z0, k, cx, cy),
+        to_turned(me, yaw, r.x1, r.z0, k, cx, cy),
+        to_turned(me, yaw, r.x1, r.z1, k, cx, cy),
+        to_turned(me, yaw, r.x0, r.z1, k, cx, cy),
+    ]
+    let cut_shape: Vec<Vec2> = clip_to_map(shape, v2(cx, cy), MAP_R, MAP_ROUND)
+    for i in 2..cut_shape.len() {
+        scene.tri(cut_shape[0], cut_shape[i - 1], cut_shape[i], road_ink())
+    }
 }
 
 fn road_north(mut scene: Scene, r: GroundRect, ox: f32, oz: f32, k: f32, cx: f32, cy: f32) {

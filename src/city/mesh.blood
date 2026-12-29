@@ -181,7 +181,8 @@ pub fn tile_mesh(t: Tile) -> MeshData {
     }
     for k in t.boxes {
         // Hidden boxes are the export's own hidden sides and panes: they are not drawn.
-        if (k.flags & BOX_HIDDEN) != 0 { continue }
+        // As in Bevy: hidden glass panes are still drawn, hidden black helpers are not.
+        if (k.flags & BOX_HIDDEN) != 0 && k.colour == 0 { continue }
         building(mut m, k, t)
     }
     for tr in t.trees {

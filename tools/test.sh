@@ -36,4 +36,6 @@ for s in "$@"; do
   cp -r "$ROOT/src/$s" "$work/src/"
 done
 printf 'Package {\n    name: "opencity"\n    version: "0.1.0"\n}\n' > "$work/package.blood"
-cd "$work" && timeout 600 "$BLOOD" test < /dev/null 2>&1
+cd "$work" || exit 1
+# check compiles everything; test only compiles what the tests reach.
+timeout 600 "$BLOOD" check < /dev/null 2>&1 && timeout 600 "$BLOOD" test < /dev/null 2>&1

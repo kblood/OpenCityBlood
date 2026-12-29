@@ -191,3 +191,14 @@ test "the HUD draws every part, the menu and the big map without a trap" {
     draw(mut s, b, mut lib, mut scene)
     assert scene.ui.len() > 20
 }
+
+test "a road is cut at the rim of the small map" {
+    let long: Vec<Vec2> = [v2(-500.0, -4.0), v2(500.0, -4.0), v2(500.0, 4.0), v2(-500.0, 4.0)]
+    let cut_shape: Vec<Vec2> = clip_to_map(long, v2(0.0, 0.0), 92.0, true)
+    assert cut_shape.len() >= 4
+    for p in cut_shape {
+        assert p.len() <= 92.5
+    }
+    let far: Vec<Vec2> = [v2(200.0, 200.0), v2(210.0, 200.0), v2(210.0, 210.0)]
+    assert clip_to_map(far, v2(0.0, 0.0), 92.0, true).len() == 0
+}

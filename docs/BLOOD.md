@@ -30,6 +30,12 @@ Read first: `C:/Users/Caldor/AppData/Local/Programs/Blood/share/blood/skill/SKIL
 - One syntax error in ANY file under `src/` stops every build. That is why you test with `tools/test.sh`
   (contract + your folders only) and why you never leave a file half written.
 
+- There is no `let mut`: write `let`; locals are mutable.
+- Integers have no `.min`/`.max` methods: use `if`. A `str` out of a `view`: `.to_owned()`.
+- A function called from another file of your folder must be `pub`. A parameter that is stored needs `move`.
+- `blood test` type-checks only what the tests reach; `blood check` checks all (test.sh runs both).
+- Test files that call a `needs { std.sys.Fs }` function need `provide { std.sys.Host } { .. }`.
+
 ## Commands (Git Bash)
     tools/test.sh fuel            # contract + src/fuel, in a private copy; waits for a free slot (max 4 at once)
     tools/build.sh                # the whole game -> opencity.exe
