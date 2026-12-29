@@ -1,15 +1,69 @@
-// People and cars: creating and removing them, walking, getting in and out, the player's input.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// People and cars: the player is made here, the player's keys walk and drive them, and the requests that make, move,
+// get in and out, and hurt them are answered. Port of src/core.rs, src/doors.rs and src/player.rs (see the parts below).
+// Sections: walk.blood (walking, walls, kerbs), keys.blood (the player's keys), answer.blood (the messages), tests.blood.
+// Not ported yet: the walk to and from the door, climbing and ledges, bikes, police holds and the owner taking a car.
 namespace oc.core
 
 pub struct State {
     pub seen: u64
+    /// Seconds the player has sat in the seat (the exit key waits for `SETTLE`).
+    pub sitting: f32
+    /// When each person was last hurt, by id (for the health coming back).
+    pub hurt_at: Map<u32, f64>
+    /// Until when each person lies down after a dive, by id.
+    pub lies_until: Map<u32, f64>
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+pub fn new_state() -> State {
+    State { seen: 0, sitting: 0.0, hurt_at: Map.new(), lies_until: Map.new() }
+}
 
-/// Moves the people, after every system has thought.
-pub fn move_all(mut s: State, mut b: Board) {}
+/// Makes the player person on the spawn, facing the spawn's way, and gives the board its id.
+pub fn init(mut b: Board, mut lib: Library) -> State {
+    let s: State = new_state()
+    let id: u32 = b.new_id()
+    let at: Vec3 = stand_at(b, b.city.spawn)
+    b.people.push(Person { id, owner: .Core, role: .Player, seed: 1, at, yaw: b.city.spawn_yaw })
+    b.player = id
+    s
+}
+
+/// The player's keys, before anything moves.
+pub fn think(mut s: State, mut b: Board) {
+    if b.person_index(b.player) is .Some(i) {
+        player_keys(mut s, mut b, i)
+    }
+}
+
+/// Moves the people who are not in a car, after every system has thought.
+pub fn move_all(mut s: State, mut b: Board) {
+    let dt: f32 = b.clock.dt
+    if dt <= 0.0 {
+        return
+    }
+    for i in 0..b.people.len() {
+        if b.people[i].car == 0 {
+            step_person(s, mut b, i, dt)
+            mend_person(s, mut b, i)
+        }
+    }
+}
+
+/// Answers this step's requests, then the seated people go where their cars are.
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    for m in b.read(mut s.seen) {
+        match m {
+            .MakePerson { person } => make_person(mut b, person),
+            .MakeCar { car } => make_car(mut b, car),
+            .Release { id, to } => release(mut b, id, to),
+            .GetIn { who, car, seat, force } => get_in(mut s, mut b, who, car, seat, force),
+            .GetOut { who, dive } => get_out(mut s, mut b, who, dive),
+            .Teleport { who, at, yaw } => teleport(s, mut b, who, at, yaw),
+            .Hurt { who, by, amount, how, push, .. } => suffer(mut s, mut b, who, by, amount, how, push),
+            _ => {}
+        }
+    }
+    carry_seated(mut b)
+}
+
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}

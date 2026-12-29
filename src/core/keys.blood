@@ -1,0 +1,113 @@
+// The player's keys: walking (relative to the way the camera looks), running, crouching and jumping; the pedals and
+// horn of the car they drive; F to get in beside a car, or out of one (a dive at speed); U to unstick.
+// Port of player_wishes and player_at_door in src/core.rs and src/doors.rs (simplified: no door walk, no police).
+namespace oc.core
+
+/// A car is entered from this far off its side (metres, from the feet to the car's side).
+pub const REACH: f32 = 3.0
+/// Above this speed (15 km/h) the exit key dives out instead of stopping.
+pub const DIVE_SPEED: f32 = 4.17
+/// Above this speed (25 km/h) a car cannot be got into.
+pub const HOLD_SPEED: f32 = 6.94
+/// Seconds in the seat before the exit key works, so that the key which got in does not get out again.
+pub const SETTLE: f32 = 0.4
+
+/// The walk key's direction, at most one long; nothing when the player may not walk.
+pub fn unit_step(step: Vec2, able: bool) -> Vec2 {
+    if !able {
+        return v2(0.0, 0.0)
+    }
+    let l: f32 = step.len()
+    if l > 1.0 { step.scale(1.0 / l) } else { step }
+}
+
+/// Half the length of a car's model, for the reach to its side; a plain car if the model is not known.
+pub fn half_length(b: Board, c: Car) -> f32 {
+    let mi: u64 = c.model.to_u64()
+    if mi < b.models.len() { b.models[mi].half.z } else { 2.0 }
+}
+
+/// The car nearest to a place that the player could get into now: empty in the driver's seat, and not too fast.
+pub fn nearest_car(b: Board, at: Vec3) -> Option<u64> {
+    let best: f32 = REACH
+    let found: Option<u64> = .None
+    for i in 0..b.cars.len() {
+        let c: Car = b.cars[i]
+        if c.shape <= 0.0 || c.seat0 != 0 || c.velocity.len() > HOLD_SPEED {
+            continue
+        }
+        let gap: f32 = at.flat().dist(c.at.flat()) - half_length(b, c)
+        if gap <= best {
+            best = gap
+            found = .Some(i)
+        }
+    }
+    found
+}
+
+/// The player's keys for this step. Runs before the walking is read (in `move_all`).
+pub fn player_keys(mut s: State, mut b: Board, i: u64) {
+    let p: Person = b.people[i]
+    let able: bool = b.pressed.focus == .Game && !p.dead && !limp(p.act)
+    let step: Vec2 = unit_step(b.pressed.step, able)
+    if p.car != 0 {
+        seated_keys(mut s, mut b, i, able, step)
+    } else {
+        on_foot_keys(mut s, mut b, i, able, step)
+    }
+    if b.pressed.focus == .Game && b.pressed.now(.Unstick) {
+        b.pressed.eat(.Unstick)
+        if p.car != 0 {
+            b.send(.GetOut { who: p.id, dive: false })
+        } else {
+            b.send(.Teleport { who: p.id, at: p.at, yaw: p.yaw })
+        }
+    }
+}
+
+/// In a car: the pedals and wheel when at the wheel, the horn and lights, and F to get out.
+pub fn seated_keys(mut s: State, mut b: Board, i: u64, able: bool, step: Vec2) {
+    let p: Person = b.people[i]
+    s.sitting += b.clock.dt
+    if b.car_index(p.car) is .Some(ci) {
+        if p.seat == 0 {
+            b.cars[ci].pedals = Pedals { drive: step.y, steer: 0.0 - step.x, handbrake: able && b.pressed.holds(.Handbrake) }
+            b.cars[ci].horn = able && b.pressed.holds(.Horn)
+            if able && b.pressed.now(.Headlights) {
+                b.cars[ci].lights = !b.cars[ci].lights
+            }
+        }
+        if b.pressed.focus == .Game && !p.dead && b.pressed.now(.EnterCar) && s.sitting > SETTLE {
+            b.pressed.eat(.EnterCar)
+            let speed: f32 = b.cars[ci].velocity.len()
+            b.send(.GetOut { who: p.id, dive: speed > DIVE_SPEED })
+        }
+    }
+}
+
+/// On foot: the walk towards where the camera looks, the speed of it, the jump, and F to get in beside a car.
+pub fn on_foot_keys(mut s: State, mut b: Board, i: u64, able: bool, step: Vec2) {
+    let p: Person = b.people[i]
+    s.sitting = 0.0
+    let speed: f32 = if b.pressed.holds(.Crouch) {
+        CROUCH_SPEED
+    } else if b.pressed.holds(.Run) {
+        RUN_SPEED
+    } else {
+        WALK_SPEED
+    }
+    // x to the right, y forward: forward is the way the view looks, on the ground.
+    let f: Vec3 = dir_of(b.view.yaw)
+    let r: Vec3 = right_of(b.view.yaw)
+    let way: Vec2 = v2(f.x * step.y + r.x * step.x, f.z * step.y + r.z * step.x)
+    b.people[i].walk = Walk { way, speed, facing: false, face: 0.0, jump: able && b.pressed.now(.Jump) }
+    if b.pressed.focus == .Game && !p.dead {
+        if nearest_car(b, p.at) is .Some(ci) {
+            b.prompt.offer(20, "F  GET IN")
+            if b.pressed.now(.EnterCar) {
+                b.pressed.eat(.EnterCar)
+                b.send(.GetIn { who: p.id, car: b.cars[ci].id, seat: 0, force: false })
+            }
+        }
+    }
+}

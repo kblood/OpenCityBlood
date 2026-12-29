@@ -1,0 +1,133 @@
+// Tests on a hand-made board (no files): walking, walls, kerbs, getting in and out, dives and hurt.
+namespace oc.core
+
+/// The player's keys and the walking, for `n` frames of 1/60 s.
+pub fn frames(mut s: State, mut b: Board, n: u32) {
+    b.clock.dt = 1.0 / 60.0
+    for _ in 0..n {
+        think(mut s, mut b)
+        move_all(mut s, mut b)
+    }
+}
+
+/// How many messages of this kind (`GotIn`, `GotOut`, `DivedOut`, `Died`) the board has been sent.
+pub fn sent(b: Board, what: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..b.msgs.len() {
+        let m: Msg = b.msgs[i].clone()
+        let hit: bool = match m {
+            .GotIn { .. } => what == "GotIn",
+            .GotOut { .. } => what == "GotOut",
+            .DivedOut { .. } => what == "DivedOut",
+            .Died { .. } => what == "Died",
+            _ => false,
+        }
+        if hit {
+            n += 1
+        }
+    }
+    n
+}
+
+test "walking goes where the camera looks" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.view.yaw = 0.0
+    b.pressed.step = v2(0.0, 1.0)
+    frames(mut s, mut b, 60u32)
+    let me: Person = b.me()
+    assert me.at.z > 1.8 && me.at.z < 2.0 && me.at.x.abs() < 0.01
+}
+
+test "walking with the camera turned walks along the way it looks" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.view.yaw = 1.5707963
+    b.pressed.step = v2(0.0, 1.0)
+    frames(mut s, mut b, 60u32)
+    let me: Person = b.me()
+    assert me.at.x > 1.8 && me.at.z.abs() < 0.01
+    // Right of a camera that looks along +x is +z.
+    b.pressed.step = v2(1.0, 0.0)
+    frames(mut s, mut b, 60u32)
+    assert b.me().at.z > 1.8
+}
+
+test "a wall stops a walker and the kerb is climbed" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    let _wall: u32 = b.solids.add(obb(v3(0.0, 1.5, 6.0), v3(20.0, 3.0, 1.0), 0.0, 0.0, .Solid))
+    b.pressed.step = v2(0.0, 1.0)
+    frames(mut s, mut b, 240u32)
+    let me: Person = b.me()
+    assert me.at.z < 5.2 && me.at.z > 4.9 && me.at.y.abs() < 0.01
+
+    let c: Board = new_board(1)
+    let lib2: Library = new_library()
+    let t: State = init(mut c, mut lib2)
+    let _kerb: u32 = c.solids.add(obb(v3(0.0, 0.08, 4.0), v3(20.0, 0.16, 2.0), 0.0, 0.0, .Floor))
+    c.pressed.step = v2(0.0, 1.0)
+    frames(mut t, mut c, 120u32)
+    let k: Person = c.me()
+    assert (k.at.y - 0.16).abs() < 0.01 && k.at.z > 3.5 && k.at.z < 5.0
+}
+
+test "F gets in beside a car and out again, and a dive throws the driver out" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.cars.push(Car { id: 7, owner: .Core, keeper: .Nobody, model: 0, paint: 0xffffff, at: v3(0.0, 0.0, 2.5) })
+    b.pressed.just.push(.EnterCar)
+    think(mut s, mut b)
+    react(mut s, mut b, mut lib)
+    assert b.my_car() == 7 && b.cars[0].seat0 == b.player && sent(b, "GotIn") == 1
+
+    frames(mut s, mut b, 30u32)
+    b.pressed.just = []
+    b.pressed.just.push(.EnterCar)
+    think(mut s, mut b)
+    react(mut s, mut b, mut lib)
+    assert b.my_car() == 0 && b.cars[0].seat0 == 0 && sent(b, "GotOut") == 1
+
+    // Back in, and out at speed: a dive, and the diver lies down.
+    b.pressed.just = []
+    b.pressed.just.push(.EnterCar)
+    think(mut s, mut b)
+    react(mut s, mut b, mut lib)
+    frames(mut s, mut b, 30u32)
+    b.cars[0].velocity = v3(0.0, 0.0, 10.0)
+    b.pressed.just = []
+    b.pressed.just.push(.EnterCar)
+    think(mut s, mut b)
+    react(mut s, mut b, mut lib)
+    let me: Person = b.me()
+    assert me.car == 0 && limp(me.act) && sent(b, "DivedOut") == 1
+}
+
+test "a hit takes armour first and a hit that is more than the health kills" {
+    let r: (f32, f32) = take_hit(100.0, 40.0, 20.0, true)
+    assert (r.0 - 93.0).abs() < 0.001 && (r.1 - 27.0).abs() < 0.001
+    let q: (f32, f32) = take_hit(100.0, 6.5, 20.0, true)
+    assert (q.0 - 86.5).abs() < 0.001 && q.1 == 0.0
+
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    let me: u32 = b.player
+    b.send(.Hurt { who: me, by: 0, amount: 150.0, how: .Shot, at: v3(0.0, 0.0, 0.0), push: Vec3 {} })
+    react(mut s, mut b, mut lib)
+    assert b.me().dead && b.me().health == 0.0 && sent(b, "Died") == 1
+}
+
+test "a person made by a message stands on the ground and joins the board" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    let id: u32 = b.new_id()
+    b.send(.MakePerson { person: Person { id, owner: .Crowd, role: .Civilian, seed: 3, at: v3(5.0, 2.0, 5.0) } })
+    react(mut s, mut b, mut lib)
+    assert b.people.len() == 2 && b.people[1].at.y.abs() < 0.01 && b.people[1].owner == .Crowd
+}

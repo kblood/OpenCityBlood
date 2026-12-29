@@ -1,0 +1,123 @@
+// Walking: how a person on foot moves (gravity, walls, kerbs and steps, the edge of the city), where they stand,
+// and what a hit leaves. Port of the walking part of src/player.rs and src/core.rs.
+namespace oc.core
+
+/// Walking, running, crouching and jumping, metres a second (jump: the speed it leaves the ground at).
+pub const WALK_SPEED: f32 = 1.95
+pub const RUN_SPEED: f32 = 4.55
+pub const CROUCH_SPEED: f32 = 1.2
+pub const JUMP_SPEED: f32 = 5.2
+pub const GRAVITY: f32 = 15.0
+/// How fast the walking speed is reached: metres a second squared, on the ground and in the air.
+pub const GRIP: f32 = 36.0
+pub const AIR_GRIP: f32 = 13.0
+/// The highest step climbed without a jump.
+pub const STEP_UP: f32 = 0.35
+/// How fast a walker turns to face the way they go, radians a second.
+pub const TURN_RATE: f32 = 9.0
+/// Health comes back to half after this long without a hit, at this rate a second.
+pub const MEND_WAIT: f64 = 6.0
+pub const MEND_RATE: f32 = 4.0
+
+/// What a hit leaves of (health, armour). Armour takes its share of the hit while it lasts.
+pub fn take_hit(health: f32, armour: f32, amount: f32, armour_helps: bool) -> (f32, f32) {
+    let hit: f32 = amount.max(0.0)
+    let stopped: f32 = if armour_helps { (hit * 0.65).min(armour) } else { 0.0 }
+    ((health - (hit - stopped)).max(0.0), armour - stopped)
+}
+
+/// A body that does not walk on its own: cuffed, hands up, knocked limp, or lying after a dive.
+pub fn limp(a: Act) -> bool {
+    match a {
+        .Cuffed | .HandsUp | .Limp | .Lie => true,
+        _ => false,
+    }
+}
+
+/// Lying on the ground (after a dive, or shot down), and not knocked limp by somebody else.
+pub fn is_lie(a: Act) -> bool {
+    match a {
+        .Lie => true,
+        _ => false,
+    }
+}
+
+/// Keeps a place inside the city: not past the quay into the bay, nor past the edge of the map.
+/// The coast and the lake of the old game are not here yet.
+pub fn in_city(p: Vec2) -> Vec2 {
+    v2(clampf(p.x, 0.0 - EDGE, QUAY - RADIUS), clampf(p.y, 0.0 - EDGE, EDGE - RADIUS))
+}
+
+/// The feet on the ground at a place, and out of any wall beside it.
+pub fn stand_at(b: Board, at: Vec3) -> Vec3 {
+    let y: f32 = b.solids.ground(at.x, at.z, at.y + 0.6, 0.1)
+    let p: Vec2 = b.solids.push_out(v2(at.x, at.z), RADIUS, y + STEP_UP, y + HEIGHT)
+    let q: Vec2 = in_city(p)
+    v3(q.x, b.solids.ground(q.x, q.y, at.y + 0.6, 0.1), q.y)
+}
+
+/// One step of a person on foot: their walk becomes speed and turn; gravity, the walls, kerbs and steps.
+/// Seated people and those in a car are not moved here (`move_all` skips them).
+pub fn step_person(s: State, mut b: Board, i: u64, dt: f32) {
+    let p: Person = b.people[i]
+    let lying: bool = false
+    if s.lies_until.lookup(p.id) is .Some(t) {
+        lying = b.clock.seconds < t
+    }
+    if !p.dead && !lying && is_lie(p.act) {
+        b.people[i].act = .Move
+    }
+    let steer: bool = !p.dead && !lying && !limp(p.act)
+    let way: Vec2 = if steer { p.walk.way } else { v2(0.0, 0.0) }
+    let want: Vec2 = way.scale(clampf(p.walk.speed, 0.0, 9.0))
+    // Standing: the floor is no lower than the feet.
+    let under: f32 = b.solids.ground(p.at.x, p.at.z, p.at.y, 0.05)
+    let grounded: bool = p.at.y - under < 0.02
+    let v: Vec3 = p.velocity
+    let grip: f32 = if grounded { GRIP } else { AIR_GRIP }
+    v.x = approach(v.x, want.x, grip * dt)
+    v.z = approach(v.z, want.y, grip * dt)
+    if grounded && steer && p.walk.jump {
+        v.y = JUMP_SPEED
+    } else {
+        v.y = clampf(v.y - GRAVITY * dt, -40.0, 40.0)
+    }
+    // Sideways: pushed out of the walls, and the speed into a wall goes.
+    let flat: Vec2 = p.at.flat()
+    let moved: Vec2 = flat.add(v2(v.x, v.z).scale(dt))
+    let pushed: Vec2 = b.solids.push_out(moved, RADIUS, p.at.y + STEP_UP, p.at.y + HEIGHT)
+    let again: Vec2 = b.solids.push_out(pushed, RADIUS, p.at.y + STEP_UP, p.at.y + HEIGHT)
+    let kept: Vec2 = in_city(again)
+    let n: Vec2 = kept.sub(moved).norm()
+    let inward: f32 = v.x * n.x + v.z * n.y
+    if inward < 0.0 {
+        v.x -= n.x * inward
+        v.z -= n.y * inward
+    }
+    // Up and down: the floor under the new place, steps climbed at once, falls stopped by the floor.
+    let g: f32 = b.solids.ground(kept.x, kept.y, p.at.y, STEP_UP)
+    let y: f32 = p.at.y + v.y * dt
+    if y <= g {
+        y = g
+        v.y = 0.0
+    }
+    b.people[i].at = v3(kept.x, y, kept.y)
+    b.people[i].velocity = v
+    if steer && (p.walk.facing || way.len() > 0.05) {
+        let target: f32 = if p.walk.facing { p.walk.face } else { way.x.atan2(way.y) }
+        b.people[i].yaw = turn_to(p.yaw, target, TURN_RATE * dt)
+    }
+}
+
+/// Health comes back to half after a while without a hit.
+pub fn mend_person(s: State, mut b: Board, i: u64) {
+    let p: Person = b.people[i]
+    if p.dead || p.health <= 0.0 || p.health >= p.full_health * 0.5 {
+        return
+    }
+    if s.hurt_at.lookup(p.id) is .Some(t) {
+        if b.clock.seconds - t >= MEND_WAIT {
+            b.people[i].health = (p.health + MEND_RATE * b.clock.dt).min(p.full_health * 0.5)
+        }
+    }
+}
