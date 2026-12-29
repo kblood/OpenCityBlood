@@ -1,0 +1,159 @@
+// What closes a room: the ceiling with its lamps, the floor, the lining of the walls, and the furniture (fittings.blood).
+// Port of crates/oc-interiors/src/shell.rs. The city already has the outer walls; these are the linings and the rest.
+// Skins (tiles, boards, checks) are not ported: every surface is one plain colour.
+namespace oc.interiors
+
+/// The colours and the height of a kind of room.
+pub struct Look {
+    /// From the floor to the ceiling.
+    pub height: f32
+    /// The colour of its lamps, as the shader takes it.
+    pub light: Vec3
+    pub floor: u32
+    pub wall: u32
+    pub dado: u32
+    pub trim: u32
+    pub ceiling: u32
+}
+
+const LIGHT_WARM: Vec3 = Vec3 { x: 1.0, y: 0.86, z: 0.64 }
+const LIGHT_COOL: Vec3 = Vec3 { x: 0.86, y: 0.96, z: 1.0 }
+const LIGHT_WHITE: Vec3 = Vec3 { x: 1.0, y: 0.95, z: 0.85 }
+/// Plates of a hung ceiling, and the white plaster one.
+const CEIL_PLATES: u32 = 0xc9c8bf
+const CEIL_WHITE: u32 = 0xd2cdbd
+/// How far the lining stands off the bare wall.
+const WALL_OFF: f32 = 0.04
+/// The height of the lower part of the walls.
+const DADO_HEIGHT: f32 = 1.05
+
+fn look(height: f32, light: Vec3, floor: u32, wall: u32, dado: u32, trim: u32, ceiling: u32) -> Look {
+    Look { height, light, floor: hex(floor), wall: hex(wall), dado: hex(dado), trim: hex(trim), ceiling: hex(ceiling) }
+}
+
+pub fn Kind.look(k: Kind) -> Look {
+    match k {
+        .Market => look(4.2, LIGHT_WHITE, 0xa8906a, 0xcfc39c, 0x55764f, 0x3d5539, CEIL_WHITE),
+        .Guns => look(3.54, LIGHT_WHITE, 0x6e6a60, 0x7f8468, 0x4b4a3c, 0x2e2d26, CEIL_PLATES),
+        .Clothes => look(3.54, LIGHT_WHITE, 0xb09470, 0xd9cdbd, 0x7b5a6b, 0x4c3743, CEIL_WHITE),
+        .Barber => look(3.54, LIGHT_WARM, 0xc2bcae, 0xb9cdc4, 0xd6d6cc, 0x9c3b34, CEIL_WHITE),
+        .Bank => look(3.54, LIGHT_WHITE, 0xb8b0a0, 0xd3cbb2, 0x5b4432, 0x3a2b20, CEIL_WHITE),
+        .Burgers => look(3.54, LIGHT_WARM, 0xc6b9a4, 0xe0c06a, 0xb23f30, 0x7c2a22, CEIL_PLATES),
+        .Diner => look(3.54, LIGHT_WARM, 0xc4c0b8, 0x9fc4bd, 0xc24b46, 0xd8d6cf, CEIL_WHITE),
+        .Liquor => look(3.54, LIGHT_WARM, 0x8a6a4a, 0xa98a62, 0x4e3526, 0x33221a, CEIL_WHITE),
+        .Pawn => look(3.54, LIGHT_WHITE, 0x7c7466, 0xa9a27f, 0x5f5136, 0x3e3524, CEIL_PLATES),
+        .Pizza => look(3.54, LIGHT_WARM, 0xa9583f, 0xe3d2a6, 0x3f6b45, 0x2d4d32, CEIL_WHITE),
+        .Electronics => look(3.54, LIGHT_COOL, 0x5b6470, 0xb4c0cc, 0x35506e, 0x22344a, CEIL_PLATES),
+        .Fuel => look(3.7, LIGHT_COOL, 0xa9aca8, 0xcfd2c6, 0x3f7f86, 0x2a575c, CEIL_PLATES),
+        .Grocer => look(4.7, LIGHT_COOL, 0xb4b5ac, 0xc9cdbf, 0x5c8a58, 0x3d5f3b, CEIL_PLATES),
+        .Pharmacy => look(4.2, LIGHT_COOL, 0xbfc4c0, 0xd8dfd9, 0x4f9a83, 0x32685a, CEIL_PLATES),
+        .Arms => look(4.2, LIGHT_WHITE, 0x8d8f88, 0x8f9a86, 0xc9cdc6, 0x2e3a36, CEIL_PLATES),
+        .Jeweller => look(4.2, LIGHT_WARM, 0x8c7a5e, 0xd8cfc0, 0x3c4a5c, 0x2a3342, CEIL_WHITE),
+        .Police => look(3.54, LIGHT_COOL, 0x8f979b, 0xc2c8c4, 0x43597a, 0x2c3b52, CEIL_PLATES),
+        .Respray => look(3.54, LIGHT_COOL, 0x7e7d78, 0xb3ab9a, 0xb8742f, 0x2f2f30, CEIL_PLATES),
+        .Garage => look(2.85, LIGHT_WARM, 0x807c74, 0xa89e8c, 0x6e675b, 0x4b463e, 0xa39b8c),
+        .Store => look(2.85, LIGHT_WARM, 0x8a6f50, 0xb7a98d, 0x6d5941, 0x4a3c2c, 0xbcb29e),
+        .Motel => look(3.33, LIGHT_WARM, 0x8c5a45, 0xd1b98d, 0x6a4a35, 0x46301f, CEIL_WHITE),
+        .Flats => look(4.0, LIGHT_WARM, 0xa59d8c, 0xc5b591, 0x6f7f6d, 0x4a5648, CEIL_WHITE),
+        .Tower => look(5.2, LIGHT_WHITE, 0xada79b, 0xb8b0a2, 0x5e4c3c, 0x8a7440, CEIL_WHITE),
+    }
+}
+
+/// A box given by two corners in the room's own frame: across, height above the floor, deep. It is put into the mesh.
+pub fn put_box(mut m: MeshData, r: Room, lo: Vec3, hi: Vec3, colour: u32, mat: u32) {
+    let mid: Vec3 = v3((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0, (lo.z + hi.z) / 2.0)
+    let at: Vec2 = r.at(mid.x, mid.z)
+    let size: Vec3 = v3((hi.x - lo.x).abs(), (hi.y - lo.y).abs(), (hi.z - lo.z).abs())
+    m.block(v3(at.x, r.floor + mid.y, at.y), size, 0.0, 0.0, colour, mat, true)
+}
+
+/// The linings of the side walls and the back wall, from `low` to `high` over the floor.
+fn lining(mut m: MeshData, r: Room, low: f32, high: f32, colour: u32, off: f32) {
+    let half: f32 = r.half()
+    let deep: f32 = r.depth()
+    put_box(mut m, r, v3(0.0 - half, low, 0.0), v3(0.0 - half + off, high, deep), colour, MAT_PLAIN)
+    put_box(mut m, r, v3(half - off, low, 0.0), v3(half, high, deep), colour, MAT_PLAIN)
+    put_box(mut m, r, v3(0.0 - half, low, deep - off), v3(half, high, deep), colour, MAT_PLAIN)
+}
+
+/// How many lamps hang across the room and deep in it.
+pub fn Room.lamps_across(r: Room) -> u64 {
+    let apart: f32 = if r.half() * 2.0 > 20.0 { 7.5 } else { 4.2 }
+    let n: f32 = (r.half() * 2.0 / apart).round()
+    if n < 1.0 { 1 } else { n.to_u64() }
+}
+pub fn Room.lamps_deep(r: Room) -> u64 {
+    let apart: f32 = if r.half() * 2.0 > 20.0 { 7.5 } else { 4.2 }
+    let n: f32 = (r.depth() / apart).round()
+    if n < 1.0 { 1 } else { n.to_u64() }
+}
+
+/// Where the lamps are, in the world, by their centres under the ceiling.
+pub fn Room.lamp_points(r: Room) -> Vec<Vec3> {
+    let out: Vec<Vec3> = []
+    let across: u64 = r.lamps_across()
+    let deep: u64 = r.lamps_deep()
+    for i in 0..across {
+        for k in 0..deep {
+            let x: f32 = (0.0 - r.half()) + (i.to_f32() + 0.5) * r.half() * 2.0 / across.to_f32()
+            let z: f32 = (k.to_f32() + 0.5) * r.depth() / deep.to_f32()
+            let at: Vec2 = r.at(x, z)
+            out.push(v3(at.x, r.ceiling - 0.2, at.y))
+        }
+    }
+    out
+}
+
+/// The light colour of a room, as the lamps shine it.
+pub fn Room.light_colour(r: Room) -> Vec3 { r.kind.look().light }
+
+/// The mesh of everything that is inside the room, in world coordinates: it is drawn at the origin.
+pub fn shell_mesh(r: Room) -> MeshData {
+    let m: MeshData = new_mesh()
+    let style: Look = r.kind.look()
+    let half: f32 = r.half()
+    let deep: f32 = r.depth()
+    let top: f32 = r.height()
+    put_box(mut m, r, v3(0.0 - half, top, 0.0), v3(half, top + 0.14, deep), style.ceiling, MAT_PLAIN)
+    put_box(mut m, r, v3(0.0 - half, -0.1, 0.0), v3(half, 0.01, deep), style.floor, MAT_PAVING)
+    // In the halls the walls are far away and full of shelves: only the shops get the linings.
+    if r.kind != .Grocer {
+        lining(mut m, r, 0.0, DADO_HEIGHT, style.dado, WALL_OFF)
+        lining(mut m, r, DADO_HEIGHT, DADO_HEIGHT + 0.09, style.trim, WALL_OFF + 0.03)
+        lining(mut m, r, DADO_HEIGHT + 0.09, top, style.wall, WALL_OFF)
+        lining(mut m, r, 0.0, 0.14, style.trim, WALL_OFF + 0.02)
+    }
+    let across: u64 = r.lamps_across()
+    let deep_n: u64 = r.lamps_deep()
+    let warm: bool = style.light == LIGHT_WARM
+    for i in 0..across {
+        for k in 0..deep_n {
+            let x: f32 = (0.0 - half) + (i.to_f32() + 0.5) * half * 2.0 / across.to_f32()
+            let z: f32 = (k.to_f32() + 0.5) * deep / deep_n.to_f32()
+            if warm {
+                // A round shade would cost more than it shows at this size.
+                put_box(mut m, r, v3(x - 0.09, top - 0.2, z - 0.09), v3(x + 0.09, top, z + 0.09), style.trim, MAT_PLAIN)
+                put_box(mut m, r, v3(x - 0.24, top - 0.34, z - 0.24), v3(x + 0.24, top - 0.2, z + 0.24), WHITE, MAT_EMISSIVE)
+            } else {
+                put_box(mut m, r, v3(x - 0.75, top - 0.08, z - 0.2), v3(x + 0.75, top, z + 0.2), WHITE, MAT_EMISSIVE)
+            }
+        }
+    }
+    for blk in furniture(r) {
+        put_box(mut m, r, blk.low, blk.high, blk.colour, MAT_PLAIN)
+    }
+    m
+}
+
+test "a room has its lamps and its linings, and the lamps are under the ceiling" {
+    let all: Vec<Room> = rooms()
+    let points: Vec<Vec3> = all[0].lamp_points()
+    assert points.len() == all[0].lamps_across() * all[0].lamps_deep()
+    assert points.len() > 0
+    for p in points {
+        assert p.y < all[0].ceiling && p.y > all[0].floor + 2.0
+    }
+    assert all[0].kind.look().height == 3.54
+    let m: MeshData = shell_mesh(all[0])
+    assert m.indices.len() % 3 == 0 && m.vertices.len() > 0
+}

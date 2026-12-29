@@ -1,0 +1,230 @@
+// The front doors of the rooms. Port of crates/oc-interiors/src/doors.rs. The city export draws handles and rails into the
+// open doorways of the shops, and its collision may hold a glass box in them: that box is taken away (`clear_doorway`) and a
+// real door hangs in the opening. It opens for whoever comes, shuts behind them, and is solid while it is shut.
+// Not ported: the lift doors, the wooden door of the flats (apartments are not ported).
+namespace oc.interiors
+
+/// How a kind of room hangs its doors, as measured in the export.
+pub struct Hang {
+    /// False for a room whose door is a shutter the export draws (the garage) or that has none.
+    pub hung: bool
+    /// Two leaves that slide apart, rather than one on hinges.
+    pub slides: bool
+    pub wood: bool
+    /// Half the opening.
+    pub half: f32
+    /// How far the leaves stand before the inner face of the wall.
+    pub off: f32
+    /// The top edge of the opening, over the floor.
+    pub high: f32
+    /// How far a sliding leaf goes.
+    pub travel: f32
+}
+
+fn spec(hung: bool, slides: bool, wood: bool, half: f32, off: f32, high: f32, travel: f32) -> Hang {
+    Hang { hung, slides, wood, half, off, high, travel }
+}
+
+pub fn Kind.hang(k: Kind) -> Hang {
+    match k {
+        .Garage => spec(false, false, false, 0.0, 0.0, 0.0, 0.0),
+        .Fuel => spec(true, true, false, 1.22, 0.265, 2.41, 1.2),
+        .Grocer => spec(true, true, false, 1.215, 0.215, 2.42, 0.97),
+        .Arms | .Jeweller | .Pharmacy => spec(true, true, false, 0.91, 0.205, 2.11, 0.9),
+        .Motel => spec(true, true, false, 0.91, 0.345, 2.11, 0.9),
+        .Flats => spec(true, true, false, 1.215, 0.2, 2.72, 1.2),
+        .Tower => spec(true, true, false, 1.215, 0.25, 2.72, 1.2),
+        .Store => spec(true, false, true, 0.49, 0.16, 2.13, 0.0),
+        _ => spec(true, false, false, 0.55, 0.01, 2.19, 0.0),
+    }
+}
+
+/// A door in the world. Its frame has across to the right of somebody who comes in, and out towards the street.
+@derive(Copy)
+pub struct Door {
+    /// Its room, as the number in the state.
+    pub room: u64
+    pub slides: bool
+    pub wood: bool
+    /// The middle of the shut leaves, on the ground.
+    pub middle: Vec2
+    /// 1 when the front looks to +z, -1 when it looks to -z.
+    pub out: f32
+    pub half: f32
+    pub low: f32
+    pub high: f32
+    pub travel: f32
+    /// Its solid box in the board's solids.
+    pub solid: u32
+    /// Its leaf in the library.
+    pub mesh: u32
+    /// 0 shut, 1 open.
+    pub open: f32
+    /// Swings inwards (1) or outwards (-1): always away from whoever opened it.
+    pub way: f32
+    /// Seconds until it shuts.
+    pub stays: f32
+}
+
+/// Somebody who may want to go through, in the door's frame: across, and outwards (positive is the street).
+pub fn Door.local(d: Door, p: Vec2) -> Vec2 { v2((p.x - d.middle.x) * d.out, (p.y - d.middle.y) * d.out) }
+
+/// Whether somebody is about to go through, and from which side: 1 from the street, -1 from inside, 0 nobody.
+/// Who only walks past does not open it.
+pub fn Door.wanting(d: Door, p: Person) -> f32 {
+    if p.dead || p.car != 0 { return 0.0 }
+    if (p.at.y - d.low).abs() >= 1.2 { return 0.0 }
+    let rel: Vec2 = d.local(v2(p.at.x, p.at.z))
+    let tx: f32 = clampf(rel.x, 0.0 - d.half + 0.2, d.half - 0.2) - rel.x
+    let to: Vec2 = v2(tx, 0.0 - rel.y)
+    let far: f32 = to.len()
+    let speed: f32 = v2(p.velocity.x, p.velocity.z).len()
+    let heading: Vec2 = v2(p.velocity.x * d.out, p.velocity.z * d.out)
+    let comes: bool = speed > 0.3 && heading.dot(to) > 0.8 * speed * far && far < 1.1 + 0.55 * speed
+    let eye: f32 = if d.slides { 1.0 } else { 0.5 }
+    if comes || far < eye {
+        if rel.y > 0.0 { 1.0 } else { -1.0 }
+    } else {
+        0.0
+    }
+}
+
+/// Whether somebody stands where a shutting leaf would hit them.
+pub fn Door.blocks(d: Door, p: Person) -> bool {
+    let rel: Vec2 = d.local(v2(p.at.x, p.at.z))
+    (p.at.y - d.low).abs() < 1.2 && rel.x.abs() < d.half + 0.35 && rel.y.abs() < 0.45
+}
+
+/// The door after one step: it opens for whoever comes, stays open for a moment, and shuts unless somebody is in the way.
+pub fn Door.moved(d: Door, b: Board, dt: f32) -> Door {
+    let e: Door = d
+    let way: f32 = 0.0
+    let blocked: bool = false
+    for p in b.people {
+        if v2(p.at.x, p.at.z).dist(d.middle) > 8.0 { continue }
+        let w: f32 = d.wanting(p)
+        if w != 0.0 { way = w }
+        if d.blocks(p) { blocked = true }
+    }
+    if way != 0.0 {
+        if d.open == 0.0 { e.way = way }
+        e.stays = 0.9
+    } else {
+        let left: f32 = d.stays - dt
+        e.stays = if left > 0.0 { left } else { 0.0 }
+    }
+    let opens: bool = e.stays > 0.0
+    if !opens && blocked { return e }
+    let step: f32 = dt / 0.5
+    e.open = if opens { (d.open + step).min(1.0) } else { (d.open - step).max(0.0) }
+    e
+}
+
+/// Whether the door is open enough to go through.
+pub fn Door.passable(d: Door) -> bool { d.open >= 0.3 }
+
+/// Takes away the city's boxes that stand in a doorway: a glass panel or a frame. A box wider than the opening is a wall, and stays.
+pub fn clear_doorway(mut b: Board, r: Room, a: f32, c: f32) {
+    let p0: Vec2 = r.at(a - 0.3, 0.0 - 0.6)
+    let p1: Vec2 = r.at(c + 0.3, 0.6)
+    let near: Vec<u32> = b.solids.near(p0.x.min(p1.x), p0.y.min(p1.y), p0.x.max(p1.x), p0.y.max(p1.y))
+    for k in near {
+        let bx: Obb = b.solids.boxes[k.to_u64()]
+        if bx.gone || bx.kind != .Solid { continue }
+        let at: Vec2 = r.local(bx.centre.flat())
+        let wide: f32 = bx.high.x - bx.low.x
+        let from_floor: bool = bx.low.y < r.floor + 0.6 && bx.high.y > r.floor + 1.0
+        if at.x > a - 0.3 && at.x < c + 0.3 && at.y.abs() < 0.6 && wide <= (c - a) + 0.5 && from_floor {
+            b.solids.boxes[k.to_u64()].gone = true
+        }
+    }
+}
+
+/// The doors of one room: each gap in its front wall gets a door, with its solid box and its leaf.
+pub fn doors_of(mut b: Board, mut lib: Library, r: Room, room: u64) -> Vec<Door> {
+    let out: Vec<Door> = []
+    let h: Hang = r.kind.hang()
+    if !h.hung { return out }
+    for span in r.doors {
+        clear_doorway(mut b, r, span.x, span.y)
+        let middle: Vec2 = r.at((span.x + span.y) / 2.0, 0.0 - h.off)
+        let high: f32 = r.floor + h.high
+        let solid: u32 = b.solids.add(obb(v3(middle.x, r.floor + h.high / 2.0, middle.y), v3(h.half * 2.0, h.high, 0.08), 0.0, 0.0, SolidKind.Solid))
+        let mesh: u32 = lib.add(move leaf_mesh(h))
+        out.push(Door { room, slides: h.slides, wood: h.wood, middle, out: r.out, half: h.half, low: r.floor, high, travel: h.travel, solid, mesh, open: 0.0, way: 1.0, stays: 0.0 })
+    }
+    out
+}
+
+const GLASS: u32 = 0x5f7f8a
+const TEAL: u32 = 0x2f7f86
+const HANDLE: u32 = 0xd7dbde
+
+/// The leaf of a door in its own frame: a sliding leaf centred on the origin; a hinged one with its hinge at the origin.
+fn leaf_mesh(h: Hang) -> MeshData {
+    let m: MeshData = new_mesh()
+    let high: f32 = h.high - 0.03
+    if h.slides {
+        m.block(v3(0.0, high / 2.0, 0.0), v3(h.half, high, 0.05), 0.0, 0.0, GLASS, MAT_GLASS, true)
+    } else {
+        let wide: f32 = h.half * 2.0 - 0.01
+        let colour: u32 = if h.wood { TEAL } else { GLASS }
+        let mat: u32 = if h.wood { MAT_PLAIN } else { MAT_GLASS }
+        m.block(v3(wide / 2.0, high / 2.0, 0.0), v3(wide, high, 0.05), 0.0, 0.0, colour, mat, true)
+        m.block(v3(wide - 0.13, 1.0, 0.04), v3(0.04, 0.5, 0.06), 0.0, 0.0, HANDLE, MAT_PLAIN, true)
+    }
+    m
+}
+
+/// Puts the leaves of the door into the scene, where they stand this step.
+pub fn Door.show(d: Door, mut scene: Scene) {
+    let s: f32 = d.open * d.open * (3.0 - 2.0 * d.open)
+    if d.slides {
+        let left: f32 = d.half / 2.0 + s * d.travel
+        scene.put(d.mesh, v3(d.middle.x - left * d.out, d.low + 0.015, d.middle.y), 0.0)
+        scene.put(d.mesh, v3(d.middle.x + left * d.out, d.low + 0.015, d.middle.y), 0.0)
+    } else {
+        // The hinge is at the edge of the opening; a leaf of a door on the -z side is turned half a turn.
+        let turn: f32 = if d.out > 0.0 { 0.0 } else { PI }
+        let yaw: f32 = turn + s * d.way * 1.5
+        scene.put(d.mesh, v3(d.middle.x - d.half * d.out, d.low + 0.015, d.middle.y), yaw)
+    }
+}
+
+test "a door opens for somebody who comes to it and not for somebody who walks past" {
+    let b: Board = new_board(1)
+    let all: Vec<Room> = rooms()
+    let d: Door = Door { room: 0, slides: false, wood: false, middle: v2(0.0, 0.0), out: 1.0, half: 0.55, low: 0.0, high: 2.19, travel: 0.0, solid: 0, mesh: 0, open: 0.0, way: 1.0, stays: 0.0 }
+    let comer: Person = Person { id: 5, owner: .Other, role: .Civilian, seed: 1, at: v3(0.0, 0.0, 0.3), velocity: v3(0.0, 0.0, -1.2) }
+    let passer: Person = Person { id: 6, owner: .Other, role: .Civilian, seed: 2, at: v3(3.0, 0.0, 0.3), velocity: v3(1.5, 0.0, 0.0) }
+    assert d.wanting(comer) == 1.0
+    assert d.wanting(passer) == 0.0
+    assert all.len() > 0
+    // The comer's place is in front of the door, so the door opens within three steps of 0.1 s.
+    let e: Door = d
+    b.people.push(comer)
+    for _ in 0..3 {
+        e = e.moved(b, 0.1)
+    }
+    assert e.passable()
+    assert e.way == 1.0
+}
+
+test "a door hangs in the opening of a shop, and the glass the city drew there is taken away" {
+    let b: Board = new_board(1)
+    let r: Room = rooms()[0]
+    let span: Vec2 = r.doors[0]
+    let c: Vec2 = r.at((span.x + span.y) / 2.0, 0.0)
+    // The export's glass panel in the doorway: it spans the opening and reaches from the floor to over the head.
+    let glass: u32 = b.solids.add(obb(v3(c.x, r.floor + 1.1, c.y), v3(span.y - span.x, 2.2, 0.1), 0.0, 0.0, SolidKind.Solid))
+    // The wall beside it is wider than the opening: it stays.
+    let wall: u32 = b.solids.add(obb(v3(c.x + 4.0, r.floor + 1.1, c.y), v3(6.0, 2.2, 0.2), 0.0, 0.0, SolidKind.Solid))
+    let lib: Library = new_library()
+    let doors: Vec<Door> = doors_of(mut b, mut lib, r, 0)
+    assert doors.len() == 1
+    assert b.solids.boxes[glass.to_u64()].gone
+    assert !b.solids.boxes[wall.to_u64()].gone
+    // The door itself is solid while it is shut, and its box is the last one.
+    assert !b.solids.boxes[doors[0].solid.to_u64()].gone
+    assert !doors[0].passable()
+}

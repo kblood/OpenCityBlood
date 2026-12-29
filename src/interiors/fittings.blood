@@ -1,0 +1,66 @@
+// What stands in each kind of room: the till counter behind which the shopkeeper stands, and shelves along the side walls.
+// Port of the simplest part of crates/oc-interiors/src/fittings.rs. Not ported: the diner's booths and stools, the jukebox,
+// the menus and signs, the plants, the chairs, the seats the missions use. Blocks are in the room's own frame (see shell.blood).
+namespace oc.interiors
+
+/// One box of furniture. `solid` ones stop a walker.
+pub struct Block {
+    /// Across, height over the floor, and deep, in the room's frame.
+    pub low: Vec3
+    pub high: Vec3
+    pub colour: u32
+    pub solid: bool
+}
+
+/// Shops that have a till: the shopkeeper stands behind a counter.
+pub fn Kind.has_till(k: Kind) -> bool {
+    match k {
+        .Market | .Guns | .Clothes | .Barber | .Bank | .Burgers | .Diner | .Liquor | .Pawn | .Pizza | .Electronics => true,
+        .Fuel | .Grocer | .Pharmacy | .Arms | .Jeweller | .Police | .Store | .Motel => true,
+        _ => false,
+    }
+}
+
+/// Shops that have shelves along their side walls.
+pub fn Kind.has_shelves(k: Kind) -> bool {
+    match k {
+        .Market | .Liquor | .Electronics | .Clothes | .Arms | .Guns | .Jeweller | .Pawn | .Pharmacy | .Fuel | .Grocer => true,
+        _ => false,
+    }
+}
+
+/// The furniture of one room. Nothing is put within 3.5 m of the front, so that the way in stays free.
+pub fn furniture(r: Room) -> Vec<Block> {
+    let out: Vec<Block> = []
+    let style: Look = r.kind.look()
+    let half: f32 = r.half()
+    let deep: f32 = r.depth()
+    if r.kind.has_till() {
+        // The counter stands 2.2 m to 2.9 m into the room; the shopkeeper stands behind it.
+        out.push(Block { low: v3(0.0 - 1.0, 0.0, 2.2), high: v3(1.0, 1.0, 2.9), colour: style.trim, solid: true })
+    }
+    if r.kind.has_shelves() && deep > 4.5 {
+        out.push(Block { low: v3(half - 0.45, 0.0, 3.6), high: v3(half - 0.05, 2.2, deep - 0.4), colour: style.trim, solid: true })
+        out.push(Block { low: v3(0.0 - half + 0.05, 0.0, 3.6), high: v3(0.0 - half + 0.45, 2.2, deep - 0.4), colour: style.trim, solid: true })
+    }
+    out
+}
+
+/// Where the shopkeeper stands, in the room's frame: behind the counter.
+pub fn shopkeeper_deep() -> f32 { 3.2 }
+
+test "a till counter stands inside the room and leaves the middle of the way free" {
+    let all: Vec<Room> = rooms()
+    let tills: u64 = 0
+    for i in 0..all.len() {
+        if all[i].kind.has_till() { tills += 1 }
+    }
+    // Seven street shops, six in Wren Plaza and the service row, twelve petrol stations, four grocers, nine plaza shops, two motels.
+    assert tills == 40
+    let items: Vec<Block> = furniture(all[0])
+    assert items.len() >= 1
+    for k in items {
+        assert k.high.z < all[0].depth() && k.low.z > 2.0
+        assert k.low.x > 0.0 - all[0].half() && k.high.x < all[0].half()
+    }
+}

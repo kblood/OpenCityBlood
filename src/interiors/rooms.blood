@@ -1,0 +1,278 @@
+// Where the rooms are. Port of crates/oc-interiors/src/rooms.rs: the same numbers, measured in the city export of seed 1704.
+// Not ported: the houses (they come from the economy), the upper floors and their lifts, the roof huts.
+namespace oc.interiors
+
+/// The kinds of room that are ported.
+@derive(Copy, Eq)
+pub enum Kind {
+    Market
+    Guns
+    Clothes
+    Barber
+    Bank
+    Burgers
+    Diner
+    Liquor
+    Pawn
+    Pizza
+    Electronics
+    Fuel
+    Grocer
+    Pharmacy
+    Arms
+    Jeweller
+    Police
+    Respray
+    Garage
+    Store
+    Motel
+    Flats
+    Tower
+}
+
+/// One room: a rectangle along the axes of the world, its front (with its doors) towards +z when `out` is 1, -z when -1.
+/// Inside it, `across` runs from the middle to the right of somebody who comes in, `deep` from the front to the back wall.
+pub struct Room {
+    pub name: str
+    pub kind: Kind
+    /// The inner faces of the walls: x and z.
+    pub low: Vec2
+    pub high: Vec2
+    pub out: f32
+    /// Heights in the world.
+    pub floor: f32
+    pub ceiling: f32
+    /// Each door: from and to, across (see `Room.local`).
+    pub doors: Vec<Vec2>
+}
+
+/// The floor of the shops off the plazas, the flats and the towers: their paving.
+const PAVED_FLOOR: f32 = 0.172
+
+/// A room on a lot that looks to +z: its floor, its inner faces and its doors, measured from the lot's middle.
+pub struct Plan {
+    pub kind: Kind
+    pub x: Vec2
+    pub z: Vec2
+    pub floor: f32
+    pub doors: Vec<Vec2>
+}
+
+pub fn new_room(name: str, kind: Kind, x: Vec2, z: Vec2, out: f32, floor: f32) -> Room {
+    Room { name: name.clone(), kind, low: v2(x.x, z.x), high: v2(x.y, z.y), out, floor, ceiling: floor + kind.look().height, doors: [] }
+}
+
+/// Where the middle of the room is, on the ground.
+pub fn Room.middle(r: Room) -> Vec2 { v2((r.low.x + r.high.x) / 2.0, (r.low.y + r.high.y) / 2.0) }
+pub fn Room.half(r: Room) -> f32 { (r.high.x - r.low.x) / 2.0 }
+pub fn Room.depth(r: Room) -> f32 { r.high.y - r.low.y }
+/// The ceiling over the floor.
+pub fn Room.height(r: Room) -> f32 { r.ceiling - r.floor }
+
+/// A place on the ground: `across` from the middle, `deep` from the front wall.
+pub fn Room.at(r: Room, across: f32, deep: f32) -> Vec2 {
+    let front: f32 = if r.out > 0.0 { r.high.y } else { r.low.y }
+    v2(r.middle().x + across * r.out, front - deep * r.out)
+}
+
+/// The other way: a place on the ground as across and deep.
+pub fn Room.local(r: Room, p: Vec2) -> Vec2 {
+    let front: f32 = if r.out > 0.0 { r.high.y } else { r.low.y }
+    v2((p.x - r.middle().x) * r.out, (front - p.y) * r.out)
+}
+
+/// How far a place on the ground is from the room's inner faces; 0 inside.
+pub fn Room.distance(r: Room, p: Vec2) -> f32 {
+    v2(clampf(p.x, r.low.x, r.high.x), clampf(p.y, r.low.y, r.high.y)).dist(p)
+}
+
+/// Adds a door between two places given in world x (as the plans have them).
+pub fn Room.add_door(mut r: Room, a: f32, b: f32) {
+    let p: Vec2 = r.local(v2(a, 0.0))
+    let q: Vec2 = r.local(v2(b, 0.0))
+    r.doors.push(v2(p.x.min(q.x), p.x.max(q.x)))
+}
+
+/// A lot turned for a front looking to +z or -z: its span of x or z from the lot's middle `at`.
+fn turn(at: f32, s: Vec2, out: f32) -> Vec2 {
+    if out > 0.0 { v2(at + s.x, at + s.y) } else { v2(at - s.y, at - s.x) }
+}
+
+/// A room on a lot, from its plan.
+fn place(p: Plan, name: str, x: f32, z: f32, out: f32) -> Room {
+    let r: Room = new_room(name.clone(), p.kind, turn(x, p.x, out), turn(z, p.z, out), out, p.floor)
+    for d in p.doors {
+        let w: Vec2 = turn(x, d, out)
+        r.add_door(w.x, w.y)
+    }
+    r
+}
+
+/// A room with one door, given in world x and z.
+fn plain(name: str, kind: Kind, x0: f32, x1: f32, z0: f32, z1: f32, out: f32, floor: f32, d0: f32, d1: f32) -> Room {
+    let r: Room = new_room(name.clone(), kind, v2(x0, x1), v2(z0, z1), out, floor)
+    r.add_door(d0, d1)
+    r
+}
+
+fn fuel_plan() -> Plan {
+    Plan { kind: .Fuel, x: v2(-22.87, -3.12), z: v2(-19.88, -6.01), floor: PAVED_FLOOR, doors: [v2(-9.75, -7.25)] }
+}
+fn grocer_plan() -> Plan {
+    Plan { kind: .Grocer, x: v2(-29.84, 29.84), z: v2(-49.84, 9.99), floor: PAVED_FLOOR, doors: [v2(-3.5, -1.0), v2(1.0, 3.5)] }
+}
+fn anchor_plan() -> Plan {
+    Plan { kind: .Grocer, x: v2(-71.84, -12.16), z: v2(-47.84, 9.99), floor: PAVED_FLOOR, doors: [v2(-45.5, -43.0), v2(-41.0, -38.5)] }
+}
+fn arms_plan() -> Plan {
+    Plan { kind: .Arms, x: v2(-11.84, -3.7), z: v2(-7.83, 9.99), floor: PAVED_FLOOR, doors: [v2(-8.05, -6.15)] }
+}
+fn jeweller_plan() -> Plan {
+    Plan { kind: .Jeweller, x: v2(-11.84, -3.7), z: v2(-7.83, 9.99), floor: PAVED_FLOOR, doors: [v2(-8.05, -6.15)] }
+}
+fn pharmacy_plan() -> Plan {
+    Plan { kind: .Pharmacy, x: v2(-3.5, 4.7), z: v2(-7.83, 9.99), floor: PAVED_FLOOR, doors: [v2(0.35, 2.25)] }
+}
+fn motel_plan() -> Plan {
+    Plan { kind: .Motel, x: v2(-27.88, -14.13), z: v2(9.12, 18.37), floor: PAVED_FLOOR, doors: [v2(-21.75, -19.85)] }
+}
+fn flats_plan() -> Plan {
+    Plan { kind: .Flats, x: v2(-5.875, 5.875), z: v2(-5.87, 2.0), floor: PAVED_FLOOR, doors: [v2(-1.22, 1.22)] }
+}
+fn tower_plan() -> Plan {
+    Plan { kind: .Tower, x: v2(-13.85, 9.85), z: v2(10.15, 24.0), floor: PAVED_FLOOR, doors: [v2(-3.12, -0.68)] }
+}
+
+/// Ledger High Street: seven shops, 11 m apart, looking to -z.
+fn street(mut all: Vec<Room>) {
+    all.push(plain("pizza-1", .Pizza, 40.6, 51.37, 140.9, 156.77, -1.0, CURB, 45.37, 46.57))
+    all.push(plain("volt-1", .Electronics, 51.57, 62.37, 140.9, 156.77, -1.0, CURB, 56.37, 57.57))
+    all.push(plain("pawn-1", .Pawn, 62.57, 73.37, 140.9, 156.77, -1.0, CURB, 67.37, 68.57))
+    all.push(plain("liquor-1", .Liquor, 73.57, 84.37, 140.9, 156.77, -1.0, CURB, 78.37, 79.57))
+    all.push(plain("bank-1", .Bank, 84.57, 95.37, 140.9, 156.77, -1.0, CURB, 89.37, 90.57))
+    all.push(plain("diner-1", .Diner, 95.57, 106.37, 140.9, 156.77, -1.0, CURB, 100.37, 101.57))
+    all.push(plain("burger-1", .Burgers, 106.57, 117.34, 140.9, 156.77, -1.0, CURB, 111.37, 112.57))
+}
+
+/// Wren Plaza Row across the square, and Wren Service Row, and the first home.
+fn wren(mut all: Vec<Room>) {
+    all.push(plain("outfitter", .Clothes, 47.1, 62.87, 100.7, 105.99, -1.0, CURB, 54.37, 55.57))
+    all.push(plain("market", .Market, 63.07, 82.87, 100.7, 118.57, -1.0, CURB, 72.37, 73.57))
+    all.push(plain("barber", .Barber, 83.07, 94.87, 100.7, 105.99, -1.0, CURB, 88.37, 89.57))
+    all.push(plain("armory", .Guns, 95.07, 110.84, 100.7, 107.52, -1.0, CURB, 102.37, 103.57))
+    all.push(plain("police", .Police, 227.82, 241.59, 102.82, 118.68, 1.0, CURB, 234.12, 235.32))
+    all.push(plain("respray", .Respray, 213.84, 227.62, 102.82, 118.68, 1.0, CURB, 220.12, 221.32))
+    all.push(plain("home", .Garage, 228.02, 234.39, 15.78, 28.52, -1.0, CURB, 228.4, 233.85))
+    all.push(plain("home store", .Store, 221.05, 227.82, 15.78, 28.52, -1.0, CURB, 225.3, 226.35))
+}
+
+/// The petrol stations: their shops.
+fn stations(mut all: Vec<Room>) {
+    all.push(place(fuel_plan(), "corner-1", -494.13, -562.9, -1.0))
+    all.push(place(fuel_plan(), "gas-1", -97.59, -120.48, -1.0))
+    all.push(place(fuel_plan(), "breakwater-fuel", -549.19, -478.33, 1.0))
+    all.push(place(fuel_plan(), "key-lime-stop", -94.34, -562.9, -1.0))
+    all.push(place(fuel_plan(), "sunfish-fuel", -85.14, -478.33, 1.0))
+    all.push(place(fuel_plan(), "heron-petrol", -256.68, -411.58, -1.0))
+    all.push(place(fuel_plan(), "driftwood-petrol", -244.98, -332.49, 1.0))
+    all.push(place(fuel_plan(), "ledger-petrol", -374.17, -265.74, -1.0))
+    all.push(place(fuel_plan(), "ibis-fuel", -77.16, -265.74, -1.0))
+    all.push(place(fuel_plan(), "key-lime-go", -452.62, -120.48, -1.0))
+    all.push(place(fuel_plan(), "sunray-gas", -535.12, -37.66, 1.0))
+    all.push(place(fuel_plan(), "brindle-petrol", -87.54, -37.66, 1.0))
+}
+
+fn grocers(mut all: Vec<Room>) {
+    all.push(place(grocer_plan(), "grocer-1", -361.66, -530.4, -1.0))
+    all.push(place(grocer_plan(), "breakwater-hall", -531.4, -233.24, -1.0))
+    all.push(place(grocer_plan(), "ibis-grocers", -361.66, -87.98, -1.0))
+    all.push(place(grocer_plan(), "coral-gate", -239.91, -70.16, 1.0))
+}
+
+/// The plazas: a grocer, a laundry (jeweller or arms) and a pharmacy each.
+fn plazas(mut all: Vec<Room>) {
+    all.push(place(anchor_plan(), "sandpiper", -214.91, -537.4, -1.0))
+    all.push(place(jeweller_plan(), "jeweller", -214.91, -537.4, -1.0))
+    all.push(place(pharmacy_plan(), "pharmacy-1", -214.91, -537.4, -1.0))
+    all.push(place(anchor_plan(), "seagrape", -90.16, -357.99, 1.0))
+    all.push(place(arms_plan(), "spin-cycle", -90.16, -357.99, 1.0))
+    all.push(place(pharmacy_plan(), "seagrape-pharmacy", -90.16, -357.99, 1.0))
+    all.push(place(anchor_plan(), "marsh-hen", -214.91, -240.24, -1.0))
+    all.push(place(arms_plan(), "rinse-load", -214.91, -240.24, -1.0))
+    all.push(place(pharmacy_plan(), "marsh-hen-pharmacy", -214.91, -240.24, -1.0))
+}
+
+fn motels(mut all: Vec<Room>) {
+    all.push(place(motel_plan(), "Sunray Motel", -360.77, -187.23, 1.0))
+    all.push(place(motel_plan(), "Ledger Motor Inn", -88.79, -187.23, 1.0))
+}
+
+fn towers(mut all: Vec<Room>) {
+    all.push(place(tower_plan(), "Sawgrass Tower", 490.13, 53.15, -1.0))
+    all.push(place(tower_plan(), "Bayline Tower", 195.58, 332.13, 1.0))
+    all.push(place(tower_plan(), "Seagrape Centre", 261.12, 332.13, 1.0))
+    all.push(place(tower_plan(), "Ibis Tower", 490.97, 205.23, 1.0))
+    all.push(place(tower_plan(), "Egret Plaza", 489.99, 332.13, 1.0))
+    all.push(place(tower_plan(), "Mangrove Tower", 555.87, 205.23, 1.0))
+    all.push(place(tower_plan(), "Sunfish Centre", 490.15, 458.25, 1.0))
+    all.push(place(tower_plan(), "Wren Plaza", 556.21, 427.03, -1.0))
+}
+
+/// One x of a row of flats: the lobby that looks to -z at z0 and the one that looks to +z at z1.
+fn flat_pair(mut all: Vec<Room>, x: f32, z0: f32, z1: f32) {
+    all.push(place(flats_plan(), "Flats", x, z0, -1.0))
+    all.push(place(flats_plan(), "Flats", x, z1, 1.0))
+}
+
+/// The blocks of flats, which stand in five rows back to back, and the others downtown.
+fn flats(mut all: Vec<Room>) {
+    for x in [-558.31f32, -498.44, -438.57, -360.66, -302.51, -244.36, -166.18, -105.77, -45.36] {
+        flat_pair(mut all, x, 35.15, 79.32)
+    }
+    for x in [-558.31f32, -498.44, -438.57, -360.66, -302.51, -244.36, -166.18, -105.77, -45.36] {
+        flat_pair(mut all, x, 138.22, 182.68)
+    }
+    for x in [-558.31f32, -498.44, -438.57, -166.18, -105.77, -45.36] {
+        flat_pair(mut all, x, 241.58, 286.57)
+    }
+    for x in [-558.31f32, -498.44, -438.57, -360.66, -302.51, -244.36, -166.18, -105.77, -45.36] {
+        flat_pair(mut all, x, 345.47, 390.77)
+    }
+    for x in [-558.31f32, -498.44, -438.57, -360.66, -302.51, -244.36, -166.18, -105.77, -45.36] {
+        flat_pair(mut all, x, 449.67, 496.25)
+    }
+    all.push(place(flats_plan(), "Flats", 404.46, 35.15, -1.0))
+    all.push(place(flats_plan(), "Flats", 552.73, 35.15, -1.0))
+    all.push(place(flats_plan(), "Flats", 344.69, 159.24, -1.0))
+    all.push(place(flats_plan(), "Flats", 557.8, 282.13, -1.0))
+    all.push(place(flats_plan(), "Flats", 410.39, 100.34, 1.0))
+    all.push(place(flats_plan(), "Flats", 559.56, 100.34, 1.0))
+    all.push(place(flats_plan(), "Flats", 347.54, 223.23, 1.0))
+    all.push(place(flats_plan(), "Flats", 558.66, 350.13, 1.0))
+}
+
+/// Every room, always in the same order.
+pub fn rooms() -> Vec<Room> {
+    let all: Vec<Room> = []
+    street(mut all)
+    wren(mut all)
+    stations(mut all)
+    grocers(mut all)
+    plazas(mut all)
+    motels(mut all)
+    towers(mut all)
+    flats(mut all)
+    all
+}
+
+test "the rooms are where the city has them" {
+    let all: Vec<Room> = rooms()
+    assert all.len() == 142
+    assert all[0].name == "pizza-1" && all[0].out == -1.0
+    // The door of the pizza shop is in the middle of its front wall.
+    assert all[0].doors.len() == 1 && all[0].doors[0].x < 0.0 && all[0].doors[0].y > 0.0
+    assert all[0].middle().x > 45.9 && all[0].middle().x < 46.1
+    // A room looking to +z has its front at its high z.
+    let police: Room = all[11]
+    assert police.name == "police" && police.at(0.0, 0.0).y == police.high.y
+}

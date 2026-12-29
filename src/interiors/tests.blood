@@ -1,0 +1,91 @@
+// Tests of the rooms: a walker from the street gets into a shop, and the shopkeeper greets.
+namespace oc.interiors
+
+/// A box given by two corners in the room's frame, added to the board's solids (as the city's walls are).
+priv fn box_in(mut b: Board, r: Room, lo: Vec3, hi: Vec3) -> u32 {
+    let mid: Vec3 = v3((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0, (lo.z + hi.z) / 2.0)
+    let at: Vec2 = r.at(mid.x, mid.z)
+    b.solids.add(obb(v3(at.x, r.floor + mid.y, at.y), v3((hi.x - lo.x).abs(), (hi.y - lo.y).abs(), (hi.z - lo.z).abs()), 0.0, 0.0, SolidKind.Solid))
+}
+
+/// The city's front wall of a shop, as the export might have it: two walls and a glass panel in the doorway.
+/// Returns the glass panel's id.
+priv fn fence(mut b: Board, r: Room) -> u32 {
+    let span: Vec2 = r.doors[0]
+    let half: f32 = r.half()
+    let top: f32 = r.height()
+    let _left: u32 = box_in(mut b, r, v3(0.0 - half, 0.0, -0.1), v3(span.x, top, 0.1))
+    let _right: u32 = box_in(mut b, r, v3(span.y, 0.0, -0.1), v3(half, top, 0.1))
+    box_in(mut b, r, v3(span.x, 0.0, -0.02), v3(span.y, 2.2, 0.02))
+}
+
+/// A walker goes from `start` to `goal` at about a metre a second, pushed out of the walls, while the rooms think.
+/// The walker is person 0 of the board.
+priv fn walk_in(mut b: Board, mut s: State, start: Vec2, goal: Vec2) -> Vec2 {
+    let p: Vec2 = start
+    b.people.push(Person { id: 77, owner: .Other, role: .Civilian, seed: 9, at: v3(p.x, 0.0, p.y) })
+    let steps: u64 = 400
+    for _ in 0..steps {
+        let d: Vec2 = goal.sub(p)
+        if d.len() < 0.2 { break }
+        let want: Vec2 = d.norm().scale(0.1)
+        p = b.solids.push_out(p.add(want), RADIUS, 0.0, 1.8)
+        b.people[0].at = v3(p.x, 0.0, p.y)
+        b.people[0].velocity = v3(want.x * 10.0, 0.0, want.y * 10.0)
+        think(mut s, mut b)
+    }
+    p
+}
+
+test "a walker from the street gets into a shop through its door, and the shopkeeper greets" {
+    provide { std.sys.Host } {
+        let b: Board = new_board(1)
+        b.clock.dt = 0.1
+        let all: Vec<Room> = rooms()
+        let glass: u32 = fence(mut b, all[0])
+        let lib: Library = new_library()
+        let s: State = init(mut b, mut lib)
+        // The glass in the doorway is taken away by init, and the walls beside it stay.
+        assert b.solids.boxes[glass.to_u64()].gone
+        assert !b.solids.boxes[glass.to_u64() - 1].gone
+        // Three metres out in the street, to a metre and a half inside, across the middle of the door.
+        let start: Vec2 = all[0].at(0.0, -3.0)
+        let goal: Vec2 = all[0].at(0.0, 1.5)
+        let end: Vec2 = walk_in(mut b, mut s, start, goal)
+        assert all[0].local(end).y > 1.0
+        let greeted: bool = false
+        for m in b.msgs {
+            match m {
+                .Utter { who, what } => {
+                    if what == .ShopHello && who == s.keepers[0] { greeted = true }
+                }
+                _ => {}
+            }
+        }
+        assert greeted
+    }
+}
+
+test "every shop with a till sends its shopkeeper into the world, owned by the interiors" {
+    provide { std.sys.Host } {
+        let b: Board = new_board(1)
+        let lib: Library = new_library()
+        let s: State = init(mut b, mut lib)
+        let all: Vec<Room> = rooms()
+        let expected: u64 = 0
+        for i in 0..all.len() {
+            if all[i].kind.has_till() { expected += 1 }
+        }
+        let sent: u64 = 0
+        for m in b.msgs {
+            match m {
+                .MakePerson { person } => {
+                    if person.owner == .Interiors && person.role == .Shopkeeper { sent += 1 }
+                }
+                _ => {}
+            }
+        }
+        assert sent == expected && expected == 40
+        assert s.keepers.len() == all.len() && s.rooms.len() == all.len()
+    }
+}

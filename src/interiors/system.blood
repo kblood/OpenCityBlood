@@ -1,12 +1,111 @@
-// Rooms one can walk into.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// The insides of the buildings the player can go into. Port of crates/oc-interiors (the plugin part).
+//
+// Each shop, office, flat and station has its room: a shell with lamps, its furniture, and a door in the front wall that
+// opens for whoever comes (doors.blood). A till shop has a shopkeeper (owner .Interiors, role .Shopkeeper) who greets the
+// one who comes in (`Utter` .ShopHello). The city adds the outer walls; we take the glass out of the doorways.
+//
+// Not ported here: the houses and the upper floors with their lifts (lifts.rs), the roof huts, the apartments' wooden doors,
+// the menus and signs, and the missions' seats. See rooms.blood for what is in.
 namespace oc.interiors
 
 pub struct State {
-    pub seen: u64
+    /// The rooms, in the order of `rooms()`.
+    pub rooms: Vec<Room>
+    /// The doors of all rooms.
+    pub doors: Vec<Door>
+    /// Per room: its shell in the library.
+    pub meshes: Vec<u32>
+    /// Per room: the id of its shopkeeper, 0 for none.
+    pub keepers: Vec<u32>
+    /// Per room: whether its shopkeeper has greeted the one who came in.
+    pub greeted: Vec<bool>
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
+/// A box of furniture in the world: the same box as the mesh of `put_box`, as a solid.
+fn solid_block(mut b: Board, r: Room, lo: Vec3, hi: Vec3) {
+    let mid: Vec3 = v3((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0, (lo.z + hi.z) / 2.0)
+    let at: Vec2 = r.at(mid.x, mid.z)
+    let size: Vec3 = v3((hi.x - lo.x).abs(), (hi.y - lo.y).abs(), (hi.z - lo.z).abs())
+    let _id: u32 = b.solids.add(obb(v3(at.x, r.floor + mid.y, at.y), size, 0.0, 0.0, SolidKind.Solid))
+}
+
+/// Builds the rooms: their meshes, their furniture and doors as solids, and their shopkeepers (sent to the world by core).
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    let all: Vec<Room> = rooms()
+    let s: State = State { rooms: [], doors: [], meshes: [], keepers: [], greeted: [] }
+    for i in 0..all.len() {
+        let r: Room = all[i].clone()
+        let room: u64 = s.rooms.len()
+        s.meshes.push(lib.add(move shell_mesh(r)))
+        for blk in furniture(r) {
+            if blk.solid { solid_block(mut b, r, blk.low, blk.high) }
+        }
+        let keeper: u32 = 0
+        if r.kind.has_till() {
+            let id: u32 = b.new_id()
+            let at: Vec2 = r.at(0.0, shopkeeper_deep())
+            // The shopkeeper looks at the door.
+            let yaw: f32 = if r.out > 0.0 { 0.0 } else { PI }
+            let seed: u32 = room.to_u32() * 7 + 3
+            b.send(.MakePerson { person: Person { id, owner: .Interiors, role: .Shopkeeper, seed, at: v3(at.x, r.floor, at.y), yaw } })
+            keeper = id
+        }
+        s.keepers.push(keeper)
+        s.greeted.push(false)
+        let doors: Vec<Door> = doors_of(mut b, mut lib, r, room)
+        for d in doors {
+            s.doors.push(d)
+        }
+        s.rooms.push(r)
+    }
+    s
+}
+
+/// Each step: the doors open or shut, and a shopkeeper greets whoever has come into his shop.
+pub fn think(mut s: State, mut b: Board) {
+    let dt: f32 = b.clock.dt
+    for i in 0..s.doors.len() {
+        let d: Door = s.doors[i]
+        let e: Door = d.moved(b, dt)
+        s.doors[i] = e
+        b.solids.boxes[e.solid.to_u64()].gone = e.passable()
+    }
+    // Whoever stands inside a till shop (the player too) is greeted once; the shopkeepers do not count.
+    for i in 0..s.rooms.len() {
+        if s.keepers[i] == 0 { continue }
+        let inside: bool = false
+        for p in b.people {
+            if p.role != .Shopkeeper && !p.dead && s.rooms[i].distance(v2(p.at.x, p.at.z)) < 0.01 { inside = true }
+        }
+        if inside && !s.greeted[i] {
+            s.greeted[i] = true
+            b.send(.Utter { who: s.keepers[i], what: .ShopHello })
+        }
+        if !inside { s.greeted[i] = false }
+    }
+}
+
 pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+
+/// The rooms and doors that are near the player, once a frame: each shell, its lamps and each leaf.
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    let me: Vec3 = b.player_at()
+    let here: Vec2 = v2(me.x, me.z)
+    for i in 0..s.rooms.len() {
+        let far: f32 = s.rooms[i].middle().dist(here)
+        if far > 120.0 { continue }
+        // The shell is built in the world's own coordinates, so it is put at the origin.
+        scene.put(s.meshes[i], v3(0.0, 0.0, 0.0), 0.0)
+        if far < 45.0 {
+            let colour: Vec3 = s.rooms[i].light_colour()
+            for p in s.rooms[i].lamp_points() {
+                scene.light(p, colour, 6.0)
+            }
+        }
+    }
+    for i in 0..s.doors.len() {
+        let d: Door = s.doors[i]
+        if d.middle.dist(here) > 120.0 { continue }
+        d.show(mut scene)
+    }
+}
