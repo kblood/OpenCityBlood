@@ -1,0 +1,77 @@
+// Tests of the choosing: which file a name plays, which engine loop, what kind of vehicle, and the day. The fall-off and
+// the pan are tested in mix.blood. Nothing here plays a sound.
+namespace oc.sound
+
+test "a name plays its own file, and the takes come in turn" {
+    assert file_of("metal_light", 0) == "hits/metal_light_01"
+    assert file_of("metal_light", 5) == "hits/metal_light_02"
+    assert file_of("shutdown", 7) == "cars/shutdown"
+    assert file_of("click", 1) == "steps/metal_02"
+    assert file_of("step_stone", 3) == "steps/concrete_04"
+}
+
+test "a name with no file, made at start by the Bevy game, is silent" {
+    assert file_of("siren", 0) == ""
+    assert file_of("explosion", 0) == ""
+    assert takes_of("fire").len() == 0
+}
+
+test "the takes of a name are all different" {
+    let seen: Set<str> = Set.new()
+    for k in 0..4u64 {
+        seen.insert(file_of("metal_hard", k))
+    }
+    assert seen.len() == 4
+}
+
+test "the engine loop follows the speed, and a bike has its own" {
+    assert engine_file(false, 0.0) == "idle_a"
+    assert engine_file(false, 0.4) == "on_mid"
+    assert engine_file(false, 0.9) == "on_high"
+    assert engine_file(true, 0.1) == "bike_idle"
+    assert engine_file(true, 0.5) == "bike_low"
+    assert engine_file(true, 0.9) == "bike_high"
+}
+
+test "a model's name tells what sort of vehicle it is" {
+    assert make_of("army_tracked") == 0
+    assert make_of("city_heli") == 4
+    assert make_of("basalt_street") == 1
+    assert make_of("tallow_bike") == 2
+    assert make_of("harbour_ferry") == 3
+    assert make_of("horse_chestnut") == 5
+}
+
+test "day comes at seven and goes by half past eight" {
+    assert daylight(12.0) > 0.99
+    assert daylight(2.0) < 0.01
+    assert daylight(-12.0) == daylight(12.0)
+    assert daylight(6.0) > 0.0 && daylight(6.0) < 1.0
+}
+
+test "every file a sound name uses is in assets/sound" {
+    provide { std.sys.Host } {
+        let root: str = std.sys.Env.var("OC_ROOT") ?? ""
+        assert root != ""
+        for name in all_names() {
+            let takes: Vec<str> = takes_of(name)
+            assert takes.len() > 0
+            for path in takes {
+                let ogg: str = "${root}/assets/sound/${path}.ogg"
+                let wav: str = "${root}/assets/sound/${path}.wav"
+                let found: bool = (std.sys.Fs.exists(ogg) ?? false) || (std.sys.Fs.exists(wav) ?? false)
+                assert found
+            }
+        }
+    }
+}
+
+test "every radio bed is a file" {
+    provide { std.sys.Host } {
+        let root: str = std.sys.Env.var("OC_ROOT") ?? ""
+        for k in 0..bed_count() {
+            let ogg: str = "${root}/assets/sound/${bed_of(k)}.ogg"
+            assert std.sys.Fs.exists(ogg) ?? false
+        }
+    }
+}

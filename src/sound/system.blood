@@ -1,12 +1,286 @@
-// Plays what the messages ask for; engines, ambience and radio.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// Plays what the messages ask for, and the city's own sounds: engines, horns, footsteps, rain, the day and night
+// ambience and the car radio. A port of crates/oc-sound/src/plugin.rs in the parts that the contract can tell.
+//
+// Not ported (see the report): Utter (a voice file holds many lines one after the other, and SoundCmd cannot start a
+// file part way through); the sounds the Bevy game makes at start (sirens, explosions, the wind, most doors and clicks:
+// no file, so silent); thunder; the radio's next and last station (no message in the contract: the dial stays on the
+// first station); the district ambience of layout.json (one ambience for the whole city); the layered engine (one loop
+// by speed, pitch by speed); the delay of sound over distance; the Doppler shift.
 namespace oc.sound
+
+/// Most one-shots react may queue in a step.
+const CUES: u64 = 16
+/// Engine loops at most, and how far an engine is heard.
+const ENGINES: u64 = 6
+const ENGINE_REACH: f32 = 120.0
+const HORN_REACH: f32 = 170.0
+/// People farther than this make no footsteps we hear.
+const WALK_REACH: f32 = 22.0
+/// Metres walked for one step.
+const STRIDE: f32 = 0.9
+
+const CAR: u8 = 0
+const MOTOR: u8 = 1
+const BICYCLE: u8 = 2
+
+/// One sound to play this frame: a file, where it is, and how loud. `placed` false is the player's head.
+pub struct Cue {
+    pub path: str
+    pub at: Vec3
+    pub placed: bool
+    pub near: f32
+    pub reach: f32
+    pub volume: f32
+    pub pitch: f32
+}
 
 pub struct State {
     pub seen: u64
+    pub dice: Dice
+    /// What react queued in this step; draw plays it and empties it.
+    pub cues: Vec<Cue>
+    /// The radio's station: an index into the beds.
+    pub dial: u64
+    /// Metres walked since the last step, by person id, for the people near by.
+    pub walked: Map<u32, f32>
+    /// The cars whose engine runs, by id: a driver turned the key.
+    pub running: Vec<u32>
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    State { seen: 0, dice: dice(0x5005), cues: [], dial: 0, walked: Map.new(), running: [] }
+}
+
 pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+
+/// Each step: the messages become cues, at most `CUES` of them.
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    s.cues = []
+    for m in b.read(mut s.seen) {
+        match m {
+            .PlaySound { name, near, at, volume, pitch } => {
+                if volume > 0.0 { sound(mut s, name, at, near, 6.0, 80.0, volume, pitch) }
+            }
+            .Crash { car, speed, at, .. } => {
+                if speed >= 1.2 {
+                    let make: u8 = make_at(b, car)
+                    let gain: f32 = clampf(speed / 12.0, 0.0, 1.0) * 0.9 + 0.1
+                    let name: str = if make == MOTOR || make == BICYCLE {
+                        "bike_crash"
+                    } else if speed < 5.0 {
+                        "metal_light"
+                    } else if speed < 11.0 {
+                        "metal_medium"
+                    } else {
+                        "metal_hard"
+                    }
+                    sound(mut s, name, at, car != b.my_car(), 8.0, 120.0, gain, 1.0)
+                }
+            }
+            .Fired { by, from, to, hit } => {
+                let own: bool = by == b.player
+                // The player's own gun is the one in hand; anybody else's is a pistol here.
+                let rifle: bool = own && b.held.weapon.contains("rifle")
+                let shotgun: bool = own && b.held.weapon.contains("shotgun")
+                let crack: str = if rifle {
+                    "crack_rifle"
+                } else if shotgun {
+                    "crack_shotgun"
+                } else {
+                    "crack_pistol"
+                }
+                sound(mut s, crack, from, !own, 10.0, 300.0, 1.0, 1.0)
+                let impact: str = if hit != 0 { "body" } else { "stone" }
+                sound(mut s, impact, to, true, 3.0, 60.0, 0.8, 1.2)
+            }
+            .GotIn { who: _, car, seat, pulled_out } => {
+                if b.car_index(car) is .Some(i) {
+                    let at: Vec3 = b.cars[i].at
+                    let make: u8 = make_at(b, car)
+                    let away: bool = car != b.my_car()
+                    if make == CAR { sound(mut s, "door", at, away, 6.0, 60.0, 0.8, 1.0) }
+                    if seat == 0 && pulled_out == 0 && (make == CAR || make == MOTOR) {
+                        sound(mut s, "starter", at, away, 8.0, 120.0, 0.9, 1.0)
+                        if !s.running.contains(car) { s.running.push(car) }
+                    }
+                }
+            }
+            .GotOut { who: _, car } => {
+                if b.car_index(car) is .Some(i) {
+                    let at: Vec3 = b.cars[i].at
+                    let make: u8 = make_at(b, car)
+                    let away: bool = car != b.my_car()
+                    if make == CAR { sound(mut s, "door", at, away, 6.0, 60.0, 0.8, 0.95) }
+                    // The engine stops when its driver has left it.
+                    if b.cars[i].seat0 == 0 && s.running.contains(car) {
+                        sound(mut s, "shutdown", at, away, 8.0, 120.0, 0.9, 1.0)
+                        s.running.retain { x => x != car }
+                    }
+                }
+            }
+            // Utter is not played: see the note at the top.
+            _ => {}
+        }
+    }
+}
+
+/// Queues a sound by name, with a take picked at random; a name with no file is left out.
+fn sound(mut s: State, name: str, at: Vec3, placed: bool, near: f32, reach: f32, volume: f32, pitch: f32) {
+    let c: Cue = cue_of(mut s, name, at, placed, near, reach, volume, pitch)
+    if c.path != "" && s.cues.len() < CUES { s.cues.push(c) }
+}
+
+fn cue_of(mut s: State, name: str, at: Vec3, placed: bool, near: f32, reach: f32, volume: f32, pitch: f32) -> Cue {
+    Cue { path: file_of(name, s.dice.roll().to_u64()), at, placed, near, reach, volume, pitch }
+}
+
+/// Puts one cue into the scene at the volume and pan it has from the ear, unless it is too quiet to hear.
+fn emit(mut scene: Scene, eye: Vec3, right: Vec3, c: Cue) {
+    if c.path == "" { return }
+    let spot: Spot = heard(eye, right, c.at, c.placed, c.near, c.reach, c.volume)
+    if spot.volume > 0.004 {
+        scene.sounds.push(.Play { name: c.path.clone(), volume: spot.volume, pan: spot.pan, pitch: c.pitch })
+    }
+}
+
+/// Once a frame: the cues of react, then the lasting sounds of what is heard now.
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    let eye: Vec3 = scene.lens.eye
+    let right: Vec3 = scene.lens.target.sub(eye).norm().cross(v3(0.0, 1.0, 0.0)).norm()
+    for c in s.cues { emit(mut scene, eye, right, c) }
+    s.cues = []
+
+    // Footsteps of those on foot near by.
+    let next: Map<u32, f32> = Map.new()
+    for p in b.people {
+        if p.dead || p.car != 0 { continue }
+        if p.at.dist(eye) > WALK_REACH { continue }
+        let before: f32 = s.walked.lookup(p.id) ?? 0.0
+        let moved: f32 = before + p.velocity.flat().len() * b.clock.dt
+        let stepped: bool = moved >= STRIDE
+        next.insert(p.id, if stepped { moved - STRIDE } else { moved })
+        if stepped {
+            let own: bool = p.id == b.player
+            let step: Cue = cue_of(mut s, "step_stone", p.at, !own, 2.0, WALK_REACH, 0.35, 1.0)
+            emit(mut scene, eye, right, step)
+        }
+    }
+    s.walked = move next
+
+    // Engines: the driven cars and the moving ones near by, the player's own in the head. Pitch and loop by speed.
+    let engines: u64 = 0
+    for i in 0..b.cars.len() {
+        if engines >= ENGINES { break }
+        let c: Car = b.cars[i]
+        if c.shape <= 0.0 || c.stalled || c.unstarted { continue }
+        let k: u64 = c.model.to_u64()
+        if k >= b.models.len() { continue }
+        let make: u8 = make_of(b.models[k].id)
+        if make != CAR && make != MOTOR { continue }
+        let speed: f32 = c.speed()
+        if c.seat0 == 0 && speed.abs() < 0.5 { continue }
+        let own: bool = c.id == b.my_car()
+        if !own && c.at.dist(eye) > ENGINE_REACH { continue }
+        let share: f32 = clampf(speed.abs() / b.models[k].top_speed.max(1.0), 0.0, 1.0)
+        let path: str = file_of(engine_file(make == MOTOR, share), 0)
+        let spot: Spot = heard(eye, right, c.at, !own, 8.0, ENGINE_REACH, 0.8)
+        if path != "" && spot.volume > 0.01 {
+            engines += 1
+            scene.sounds.push(.Loop {
+                key: "$path#${c.id}",
+                name: path,
+                volume: spot.volume,
+                pan: spot.pan,
+                pitch: 0.85 + 0.5 * share,
+            })
+        }
+    }
+
+    // Horns: a car keeps the same horn all the time.
+    for i in 0..b.cars.len() {
+        let c: Car = b.cars[i]
+        if !c.horn || c.shape <= 0.0 { continue }
+        let spot: Spot = heard(eye, right, c.at, c.id != b.my_car(), 10.0, HORN_REACH, 0.9)
+        if spot.volume > 0.01 {
+            let kind: u64 = c.id.to_u64() % 3
+            let name: str = if kind == 0 { "horn_deep" } else if kind == 1 { "horn_dual" } else { "horn_high" }
+            scene.sounds.push(.Loop { key: "horn#${c.id}", name: file_of(name, 0), volume: spot.volume, pan: spot.pan, pitch: 1.0 })
+        }
+    }
+
+    // The ambience: rain, traffic all day, birds by day and insects by night. In a car they come through less.
+    let inside: u32 = b.my_car()
+    let indoors: f32 = if inside != 0 { 0.4 } else { 1.0 }
+    let rain: f32 = clampf(b.weather.rain, 0.0, 1.0) * 0.8 * indoors
+    if rain > 0.01 { scene.sounds.push(.Loop { key: "rain", name: file_of("rain", 0), volume: rain, pan: 0.0, pitch: 1.0 }) }
+    scene.sounds.push(.Loop { key: "traffic", name: file_of("traffic", 0), volume: 0.6 * indoors, pan: 0.0, pitch: 1.0 })
+    let day: f32 = daylight(b.clock.hour)
+    let birds: f32 = day * 0.6 * indoors
+    if birds > 0.01 { scene.sounds.push(.Loop { key: "birds", name: file_of("birds", 0), volume: birds, pan: 0.0, pitch: 1.0 }) }
+    let insects: f32 = (1.0 - day) * 0.45 * indoors
+    if insects > 0.01 { scene.sounds.push(.Loop { key: "insects", name: file_of("insects", 0), volume: insects, pan: 0.0, pitch: 1.0 }) }
+
+    // The car radio, when the player drives a car that has one.
+    let me: Person = b.me()
+    if inside != 0 && me.seat == 0 && radio_in(b, inside) {
+        scene.sounds.push(.Loop { key: "radio#${s.dial}", name: bed_of(s.dial), volume: 0.5, pan: 0.0, pitch: 1.0 })
+    }
+}
+
+/// The sort of vehicle a model is, by its name: 0 car, 1 motorcycle, 2 bicycle, 3 boat, 4 aircraft, 5 horse.
+pub fn make_of(model: str) -> u8 {
+    if model.starts_with("horse") { return 5 }
+    if has_any(model, ["boat", "jetski", "harbour_", "trawler", "sloop", "heron_cruiser"]) { return 3 }
+    if has_any(model, ["_heli", "plane", "swift_stunt", "courier_twin", "ultralight"]) { return 4 }
+    if has_any(model, ["tallow", "bicycle"]) { return 2 }
+    if has_any(model, ["basalt", "motorcycle", "motorbike", "scooter", "roadster", "chopper"]) { return 1 }
+    CAR
+}
+
+fn has_any(text: str, words: Vec<str>) -> bool {
+    for w in words {
+        if text.contains(w) { return true }
+    }
+    false
+}
+
+/// The make of a car on the board; a car not there is a car.
+fn make_at(b: Board, car: u32) -> u8 {
+    if b.car_index(car) is .Some(i) {
+        let k: u64 = b.cars[i].model.to_u64()
+        if k < b.models.len() { return make_of(b.models[k].id) }
+    }
+    CAR
+}
+
+/// Whether the car has a radio: a car, and not an army one.
+fn radio_in(b: Board, car: u32) -> bool {
+    if b.car_index(car) is .Some(i) {
+        let k: u64 = b.cars[i].model.to_u64()
+        if k < b.models.len() { return make_of(b.models[k].id) == CAR && !b.models[k].id.starts_with("army_") }
+    }
+    false
+}
+
+/// The engine loop for a speed: `share` is the speed over the top speed, 0 to 1.
+pub fn engine_file(bike: bool, share: f32) -> str {
+    if bike {
+        if share < 0.3 { return "bike_idle" }
+        if share < 0.7 { return "bike_low" }
+        return "bike_high"
+    }
+    if share < 0.2 { return "idle_a" }
+    if share < 0.6 { return "on_mid" }
+    "on_high"
+}
+
+fn smooth(x: f32) -> f32 {
+    let t: f32 = clampf(x, 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// 0 at night, 1 by day: up from five to seven, down from half past six to half past eight.
+pub fn daylight(hour: f32) -> f32 {
+    let h: f32 = hour - 24.0 * (hour / 24.0).floor()
+    smooth((h - 5.0) / 2.0) * (1.0 - smooth((h - 18.5) / 2.0))
+}

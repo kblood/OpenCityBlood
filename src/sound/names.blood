@@ -1,0 +1,96 @@
+// Which file plays for each sound name. The names are those of the Bevy game (crates/oc-sound/src/table.rs).
+// Only files that are in assets/sound are used. The Bevy game makes some sounds at start (synth/things.rs): those have
+// no file here, so they stay silent (`takes_of` gives none). A few UI names use a stand-in file, marked below.
+namespace oc.sound
+
+/// The takes of a name: each is a path under assets/sound without its ending. Empty when the name has no file.
+pub fn takes_of(name: str) -> Vec<str> {
+    // Ambience and rain.
+    if name == "traffic" { return ["ambience/traffic_hum"] }
+    if name == "birds" { return ["ambience/birds_day"] }
+    if name == "insects" { return ["ambience/insects_night"] }
+    if name == "rain" { return ["ambience/rain_loop"] }
+    // Cars and bikes.
+    if name == "idle_a" { return ["cars/idle_a"] }
+    if name == "idle_b" { return ["cars/idle_b"] }
+    if name == "on_low" { return ["cars/on_low"] }
+    if name == "on_mid" { return ["cars/on_mid"] }
+    if name == "on_high" { return ["cars/on_high"] }
+    if name == "off_low" { return ["cars/off_low"] }
+    if name == "off_mid" { return ["cars/off_mid"] }
+    if name == "off_high" { return ["cars/off_high"] }
+    if name == "starter" { return ["cars/starter"] }
+    if name == "shutdown" { return ["cars/shutdown"] }
+    if name == "horn_deep" { return ["horns/horn_deep"] }
+    if name == "horn_dual" { return ["horns/horn_dual"] }
+    if name == "horn_high" { return ["horns/horn_high"] }
+    if name == "bike_idle" { return ["bikes/mc_engine_idle"] }
+    if name == "bike_low" { return ["bikes/mc_engine_low"] }
+    if name == "bike_high" { return ["bikes/mc_engine_high"] }
+    if name == "bike_overrun" { return ["bikes/mc_engine_overrun"] }
+    if name == "brake_rub" { return ["bikes/brake_rub"] }
+    if name == "tyre_roll" { return ["bikes/tyre_roll"] }
+    if name == "bike_crash" { return ["bikes/crash_impact"] }
+    // Hits: several takes each.
+    if name == "metal_light" { return ["hits/metal_light_01", "hits/metal_light_02", "hits/metal_light_03", "hits/metal_light_04"] }
+    if name == "metal_medium" { return ["hits/metal_medium_01", "hits/metal_medium_02", "hits/metal_medium_03", "hits/metal_medium_04"] }
+    if name == "metal_hard" { return ["hits/metal_hard_01", "hits/metal_hard_02", "hits/metal_hard_03", "hits/metal_hard_04"] }
+    if name == "body" { return ["hits/body_01", "hits/body_02", "hits/body_03", "hits/body_04"] }
+    if name == "stone" { return ["hits/stone_01", "hits/stone_02", "hits/stone_03", "hits/stone_04"] }
+    if name == "glass_large" { return ["hits/glass_large_01", "hits/glass_large_02", "hits/glass_large_03"] }
+    if name == "glass_small" { return ["hits/glass_small_01", "hits/glass_small_02", "hits/glass_small_03"] }
+    // Guns.
+    if name == "crack_pistol" { return ["guns/crack_pistol_01", "guns/crack_pistol_02", "guns/crack_pistol_03"] }
+    if name == "crack_rifle" { return ["guns/crack_rifle_01", "guns/crack_rifle_02", "guns/crack_rifle_03"] }
+    if name == "crack_shotgun" { return ["guns/crack_shotgun_01", "guns/crack_shotgun_02", "guns/crack_shotgun_03"] }
+    if name == "body_pistol" { return ["guns/body_pistol_01", "guns/body_pistol_02", "guns/body_pistol_03"] }
+    if name == "body_rifle" { return ["guns/body_rifle_01", "guns/body_rifle_02", "guns/body_rifle_03"] }
+    if name == "body_shotgun" { return ["guns/body_shotgun_01", "guns/body_shotgun_02", "guns/body_shotgun_03"] }
+    if name == "echo" { return ["guns/tail_street_01", "guns/tail_street_02", "guns/tail_street_03"] }
+    if name == "slide" { return ["guns/mech_slide_01", "guns/mech_slide_02", "guns/mech_slide_03"] }
+    if name == "pump" { return ["guns/mech_pump_01", "guns/mech_pump_02", "guns/mech_pump_03"] }
+    if name == "carrier" { return ["guns/mech_carrier_01", "guns/mech_carrier_02", "guns/mech_carrier_03"] }
+    // Steps.
+    if name == "step_stone" { return ["steps/concrete_01", "steps/concrete_02", "steps/concrete_03", "steps/concrete_04", "steps/concrete_05", "steps/concrete_06"] }
+    if name == "step_grass" { return ["steps/grass_01", "steps/grass_02", "steps/grass_03", "steps/grass_04", "steps/grass_05", "steps/grass_06"] }
+    if name == "step_metal" { return ["steps/metal_01", "steps/metal_02", "steps/metal_03", "steps/metal_04"] }
+    // Thunder.
+    if name == "thunder" { return ["thunder/thunder_1", "thunder/thunder_2", "thunder/thunder_3", "thunder/thunder_4", "thunder/thunder_5"] }
+    // Stand-ins: the Bevy game makes these at start, so the file here is another sound, chosen to be close.
+    if name == "click" { return ["steps/metal_01", "steps/metal_02"] }
+    if name == "accept" { return ["guns/mech_slide_02"] }
+    if name == "back" { return ["guns/mech_slide_03"] }
+    if name == "cash" { return ["hits/metal_light_03"] }
+    if name == "chime" { return ["hits/glass_small_03"] }
+    if name == "door" { return ["hits/metal_medium_01", "hits/metal_medium_02"] }
+    []
+}
+
+/// The file for a name, with a take picked by `pick` (any number). "" when the name has no file.
+pub fn file_of(name: str, pick: u64) -> str {
+    let all: Vec<str> = takes_of(name)
+    if all.len() == 0 { return "" }
+    let i: u64 = pick % all.len()
+    all[i].clone()
+}
+
+/// Every name that has a file, so that a test can check them all.
+pub fn all_names() -> Vec<str> {
+    [
+        "traffic", "birds", "insects", "rain", "idle_a", "idle_b", "on_low", "on_mid", "on_high", "off_low", "off_mid",
+        "off_high", "starter", "shutdown", "horn_deep", "horn_dual", "horn_high", "bike_idle", "bike_low", "bike_high",
+        "bike_overrun", "brake_rub", "tyre_roll", "bike_crash", "metal_light", "metal_medium", "metal_hard", "body", "stone",
+        "glass_large", "glass_small", "crack_pistol", "crack_rifle", "crack_shotgun", "body_pistol", "body_rifle",
+        "body_shotgun", "echo", "slide", "pump", "carrier", "step_stone", "step_grass", "step_metal", "thunder", "click",
+        "accept", "back", "cash", "chime", "door",
+    ]
+}
+
+/// The radio's stations: the beds (music) under assets/sound/radio/beds, in the order of the dial.
+pub fn bed_of(station: u64) -> str {
+    let beds: Vec<str> = ["chrome-hours", "low-tide", "quiet-hours", "rustline", "sol-y-asfalto"]
+    let i: u64 = station % beds.len()
+    "radio/beds/${beds[i]}"
+}
+
+pub fn bed_count() -> u64 { 5 }

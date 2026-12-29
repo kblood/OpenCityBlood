@@ -1,0 +1,56 @@
+// How loud a sound is where the player stands, and to which side: a port of the distance and balance rules of
+// crates/oc-sound/src/mix.rs. Pan runs from -1 (left) to 1 (right), as oc_sound_play takes it.
+namespace oc.sound
+
+/// What a sound is heard as: its volume and its pan.
+@derive(Copy)
+pub struct Spot {
+    pub volume: f32
+    pub pan: f32
+}
+
+/// Full strength up to `near` metres, gone at `reach`, falling off as a square.
+pub fn falloff(distance: f32, near: f32, reach: f32) -> f32 {
+    if distance <= near { return 1.0 }
+    let span: f32 = if reach - near > 0.01 { reach - near } else { 0.01 }
+    let k: f32 = 1.0 - (distance - near) / span
+    if k <= 0.0 { 0.0 } else { k * k }
+}
+
+/// The side of a point seen from the ear: `right` is the unit vector to the right-hand side. Close points are less one-sided.
+pub fn pan_of(to: Vec3, right: Vec3) -> f32 {
+    let distance: f32 = to.len()
+    clampf(to.dot(right) / (distance + 1.5) * 0.85, -1.0, 1.0)
+}
+
+/// What a sound at `at` is heard as from the ear. A sound not `placed` is in the player's head: no fall-off, no pan.
+pub fn heard(ear: Vec3, right: Vec3, at: Vec3, placed: bool, near: f32, reach: f32, volume: f32) -> Spot {
+    if !placed { return Spot { volume, pan: 0.0 } }
+    let to: Vec3 = at.sub(ear)
+    Spot { volume: volume * falloff(to.len(), near, reach), pan: pan_of(to, right) }
+}
+
+test "a sound fades from full strength at near to nothing at reach" {
+    assert falloff(3.0, 10.0, 60.0) == 1.0
+    assert falloff(10.0, 10.0, 60.0) == 1.0
+    assert (falloff(35.0, 10.0, 60.0) - 0.25).abs() < 0.0001
+    assert falloff(60.0, 10.0, 60.0) == 0.0
+    assert falloff(90.0, 10.0, 60.0) == 0.0
+}
+
+test "a sound is panned to its side and centred straight ahead" {
+    // Forward is +z, so right is -x (forward x up, as in right_of).
+    let right: Vec3 = v3(-1.0, 0.0, 0.0)
+    assert pan_of(v3(-5.0, 0.0, 0.0), right) > 0.6
+    assert pan_of(v3(5.0, 0.0, 0.0), right) < -0.6
+    assert pan_of(v3(0.0, 0.0, 5.0), right).abs() < 0.0001
+}
+
+test "a sound in the player's head is neither faded nor panned" {
+    let ear: Vec3 = v3(0.0, 0.0, 0.0)
+    let right: Vec3 = v3(-1.0, 0.0, 0.0)
+    let far: Spot = heard(ear, right, v3(-500.0, 0.0, 0.0), false, 4.0, 60.0, 0.7)
+    assert far.volume == 0.7 && far.pan == 0.0
+    let near: Spot = heard(ear, right, v3(-500.0, 0.0, 0.0), true, 4.0, 60.0, 0.7)
+    assert near.volume == 0.0 && near.pan > 0.0
+}
