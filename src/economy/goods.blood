@@ -1,0 +1,233 @@
+// Port of crates/oc-economy/src/goods.rs: what each shop sells, what it costs, and what it gives.
+// Food, first aid and bandages are on the shelf but refused: the contract has no message that heals, so eating
+// cannot be done yet. Armour, gun fittings and groceries are refused for the same kind of reason (see `Unported`).
+namespace oc.economy
+
+pub enum Gives {
+    /// Eaten where it is bought, and the health it gives. Refused until the contract has a heal message.
+    Heal { health: f32 }
+    /// A gun, with this many rounds in all (the contract's GiveWeapon).
+    Weapon { gun: str, rounds: u32 }
+    /// Rounds for the gun in hand.
+    Rounds { gun: str, rounds: u32 }
+    /// So many of something to throw.
+    Thrown { what: str, count: u32 }
+    /// Not in this port yet, and why.
+    Unported { why: str }
+}
+
+pub struct Goods {
+    pub id: str
+    pub name: str
+    pub price: i64
+    pub gives: Gives
+}
+
+fn good(id: str, name: str, price: i64, move gives: Gives) -> Goods {
+    Goods { id: id.clone(), name: name.clone(), price, gives }
+}
+fn heal(id: str, name: str, price: i64, health: f32) -> Goods { good(id, name, price, .Heal { health }) }
+fn gun(id: str, name: str, price: i64, weapon: str, rounds: u32) -> Goods {
+    good(id, name, price, .Weapon { gun: weapon.clone(), rounds })
+}
+fn ammo(id: str, name: str, price: i64, weapon: str, rounds: u32) -> Goods {
+    good(id, name, price, .Rounds { gun: weapon.clone(), rounds })
+}
+fn thrown(id: str, name: str, price: i64, what: str, count: u32) -> Goods {
+    good(id, name, price, .Thrown { what: what.clone(), count })
+}
+fn unported(id: str, name: str, price: i64, why: str) -> Goods {
+    good(id, name, price, .Unported { why: why.clone() })
+}
+
+fn market() -> Vec<Goods> {
+    [
+        heal("first_aid", "First aid kit", 25, 50.0),
+        unported("vest", "Stab vest", 60, "Armour is not in this port yet"),
+        heal("snack_bar", "Snack bar", 2, 4.0),
+        heal("sandwich", "Sandwich", 5, 14.0),
+        heal("bread_loaf", "Bread", 3, 12.0),
+        heal("apple", "Apple", 1, 6.0),
+        heal("tin_beans", "Tin of beans", 2, 10.0),
+        heal("water_bottle", "Bottle of water", 2, 5.0),
+        unported("groceries", "Groceries for the fridge", 24, "The fridge at home is not in this port yet"),
+    ]
+}
+
+fn corner() -> Vec<Goods> {
+    [
+        heal("snack_bar", "Snack bar", 2, 4.0),
+        heal("crisps", "Crisps", 2, 3.0),
+        heal("hot_dog", "Hot dog", 4, 12.0),
+        heal("sandwich", "Sandwich", 5, 14.0),
+        heal("tin_beans", "Tin of beans", 2, 10.0),
+        heal("water_bottle", "Bottle of water", 2, 5.0),
+        heal("bandage", "Bandage", 4, 15.0),
+    ]
+}
+
+fn pharmacy() -> Vec<Goods> {
+    [
+        heal("bandage", "Bandage", 4, 15.0),
+        heal("painkillers", "Painkillers", 9, 10.0),
+        heal("antiseptic", "Antiseptic", 6, 8.0),
+        heal("first_aid", "First aid kit", 24, 45.0),
+    ]
+}
+
+fn burgers() -> Vec<Goods> {
+    [
+        heal("burger", "Burger", 7, 20.0),
+        heal("fries", "Fries", 3, 8.0),
+        heal("nuggets", "Nuggets", 5, 14.0),
+        heal("salad", "Salad", 7, 16.0),
+    ]
+}
+
+fn diner() -> Vec<Goods> {
+    [
+        heal("breakfast_plate", "Breakfast plate", 10, 34.0),
+        heal("pancakes", "Pancakes", 8, 24.0),
+        heal("pastry", "Pastry", 3, 8.0),
+        heal("salad", "Salad", 7, 16.0),
+    ]
+}
+
+fn pizza() -> Vec<Goods> {
+    [
+        heal("pizza_slice", "Pizza slice", 4, 14.0),
+        heal("pizza_pie", "Whole pizza", 14, 45.0),
+    ]
+}
+
+fn kiosk() -> Vec<Goods> {
+    [
+        heal("lemonade", "Lemonade", 3, 6.0),
+        heal("water_bottle", "Bottle of water", 2, 5.0),
+        heal("ice_cream", "Ice cream", 4, 10.0),
+        heal("crisps", "Crisps", 2, 3.0),
+    ]
+}
+
+fn grill() -> Vec<Goods> {
+    [
+        heal("skewer", "Grilled skewer", 6, 18.0),
+        heal("fish_roll", "Fish roll", 7, 20.0),
+        heal("corn_cob", "Corn cob", 3, 9.0),
+        heal("lemonade", "Lemonade", 3, 6.0),
+    ]
+}
+
+fn bakery() -> Vec<Goods> {
+    [
+        heal("bread_loaf", "Bread", 3, 12.0),
+        heal("pastry", "Warm pastry", 3, 8.0),
+        heal("coffee", "Coffee", 2, 5.0),
+    ]
+}
+
+fn greens() -> Vec<Goods> {
+    [
+        heal("apple", "Apple", 1, 6.0),
+        heal("berries", "Punnet of berries", 4, 11.0),
+        heal("bread_loaf", "Bread", 3, 12.0),
+    ]
+}
+
+fn bar() -> Vec<Goods> {
+    [
+        heal("ginger_beer", "Ginger beer", 4, 7.0),
+        heal("fruit_punch", "Fruit punch", 6, 10.0),
+        heal("nuts", "Bowl of nuts", 3, 6.0),
+    ]
+}
+
+fn guns() -> Vec<Goods> {
+    [
+        gun("pistol", "Kestrel Service", 95, "pistol", 45),
+        gun("shotgun", "Brant Pump", 260, "shotgun", 18),
+        gun("smg", "Harrier SMG", 320, "smg", 90),
+        gun("rifle", "Corvid AR", 420, "rifle", 90),
+        gun("revolver", "Vesper Six", 140, "revolver", 24),
+        gun("sawnoff", "Cutdown Twin", 190, "sawnoff", 12),
+        gun("taser", "Jolt Stunner", 120, "taser", 8),
+        gun("flaregun", "Beacon Flare Gun", 110, "flaregun", 5),
+        gun("marksman", "Heron Longsight", 1150, "marksman", 20),
+        gun("launcher", "Moth Launcher", 4800, "launcher", 2),
+        thrown("grenade", "Pip Grenade", 75, "grenade", 1),
+        thrown("smoke", "Smoke Can", 40, "smoke", 1),
+        thrown("flare", "Road Flares", 24, "flare", 2),
+        unported("silencer", "Silencer", 240, "Gun fittings are not in this port yet"),
+        unported("magazine", "Larger magazine", 160, "Gun fittings are not in this port yet"),
+        unported("sight", "Red dot sight", 130, "Gun fittings are not in this port yet"),
+        unported("lamp", "Gun lamp", 40, "Gun fittings are not in this port yet"),
+        ammo("pistol-rounds", "15 pistol rounds", 15, "pistol", 15),
+        ammo("shotgun-rounds", "6 shells", 18, "shotgun", 6),
+        ammo("smg-rounds", "30 SMG rounds", 22, "smg", 30),
+        ammo("rifle-rounds", "30 rifle rounds", 30, "rifle", 30),
+        ammo("revolver-rounds", "12 revolver rounds", 20, "revolver", 12),
+        ammo("sawnoff-rounds", "6 shells", 18, "sawnoff", 6),
+        ammo("taser-rounds", "4 dart pairs", 16, "taser", 4),
+        ammo("flaregun-rounds", "3 signal flares", 24, "flaregun", 3),
+        ammo("marksman-rounds", "10 long rounds", 60, "marksman", 10),
+        ammo("launcher-rounds", "Launcher shell", 350, "launcher", 1),
+        unported("vest", "Ballistic vest", 60, "Armour is not in this port yet"),
+        unported("plates", "Plate carrier", 220, "Armour is not in this port yet"),
+    ]
+}
+
+fn pawn() -> Vec<Goods> {
+    [
+        gun("bat", "Ash Bat", 25, "bat", 0),
+        gun("knife", "Shear Field Knife", 60, "knife", 0),
+        gun("hammer", "Claw Hammer", 15, "hammer", 0),
+        gun("crowbar", "Wrecking Bar", 20, "crowbar", 0),
+        gun("golf", "Nine Iron", 35, "golf", 0),
+        thrown("firebottle", "Fire Bottle", 20, "firebottle", 1),
+    ]
+}
+
+/// What a shop of this kind sells. Kinds not listed sell nothing in this port.
+pub fn goods_of(kind: Kind) -> Vec<Goods> {
+    match kind {
+        .Market => market(),
+        .Corner => corner(),
+        .Fuel => corner(),
+        .Liquor => corner(),
+        .Pharmacy => pharmacy(),
+        .Burgers => burgers(),
+        .Diner => diner(),
+        .Pizza => pizza(),
+        .Guns => guns(),
+        .Pawn => pawn(),
+        .Kiosk => kiosk(),
+        .Grill => grill(),
+        .Bakery => bakery(),
+        .Greens => greens(),
+        .Bar => bar(),
+        _ => [],
+    }
+}
+
+/// Why a good cannot be had now, empty when it can: not in this port, not the gun in hand, or too dear for `funds`.
+pub fn goods_refusal(g: Goods, funds: i64, held: str) -> str {
+    let why: str = match g.gives {
+        .Heal { health: _ } => "Not yet: eating needs a heal message in the contract",
+        .Unported { why } => why.clone(),
+        .Weapon { gun: _, rounds: _ } => "",
+        .Rounds { gun, rounds: _ } => if held == gun { "" } else { "Not the gun you hold" },
+        .Thrown { what: _, count: _ } => "",
+    }
+    if why == "" && g.price > funds { return "Can't afford" }
+    why
+}
+
+/// What buying a good gives: a weapon, rounds or a thrown thing (`Give`), or nothing in this port.
+pub fn goods_give(g: Goods) -> Deal {
+    match g.gives {
+        .Weapon { gun, rounds } => .Give { weapon: gun.clone(), rounds },
+        .Rounds { gun, rounds } => .Give { weapon: gun.clone(), rounds },
+        .Thrown { what, count } => .Give { weapon: what.clone(), rounds: count },
+        _ => .Nothing,
+    }
+}

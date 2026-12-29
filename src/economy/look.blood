@@ -1,0 +1,88 @@
+// What the player is offered where he stands: a shop counter, a cash machine, or the workshop bay of the car he drives.
+// Offers a prompt (E) and opens the menu when E is pressed for it. Each prompt has its own rank, the highest wins.
+namespace oc.economy
+
+const RANK_SHOP: u8 = 4
+const RANK_CASH: u8 = 5
+const RANK_WORKS: u8 = 4
+
+/// Which counter a menu of ours is open at.
+@derive(Copy, Eq)
+pub enum Counter {
+    AtShop { at: u64 }
+    AtCash { at: u64 }
+    AtWorks { at: u64 }
+}
+
+/// Called each step while no menu of ours is open.
+pub fn look(mut s: State, mut b: Board) {
+    let me: Person = b.me()
+    if me.id == 0 || me.dead || b.pressed.focus != .Game || b.menu.owner != "" { return }
+    if me.car != 0 {
+        works_look(mut s, mut b, me)
+        return
+    }
+    if me.act is .Cuffed || me.act is .HandsUp || me.act is .Limp { return }
+    if b.held.aiming { return }
+    let here: Vec2 = me.at.flat()
+    if cash_near(s.machines, here, CASH_REACH) is .Some(at) {
+        if b.tapped(RANK_CASH, "E  CASH MACHINE") { open(mut s, mut b, .AtCash { at }) }
+        return
+    }
+    if shop_near(s.shops, here, SHOP_REACH) is .Some(at) {
+        shop_look(mut s, mut b, at)
+    }
+}
+
+/// The counter of a shop: its hours, what it sells, and the prompt for it.
+fn shop_look(mut s: State, mut b: Board, at: u64) {
+    let kind: Kind = s.shops[at].kind
+    let name: str = s.shops[at].name.clone()
+    let hours: (f32, f32) = kind.hours()
+    if !is_open(b.clock.hour, hours) {
+        let when: str = clock(hours.0)
+        b.prompt.offer(RANK_SHOP, "$name · OPENS $when")
+        return
+    }
+    if goods_of(kind).len() == 0 {
+        b.prompt.offer(RANK_SHOP, "$name · NOT IN THIS PORT YET")
+        return
+    }
+    if b.tapped(RANK_SHOP, "E  SHOP · $name") { open(mut s, mut b, .AtShop { at }) }
+}
+
+/// The workshop: the player drives the car into the bay, stops, and presses E.
+fn works_look(mut s: State, mut b: Board, me: Person) {
+    if me.seat != 0 { return }
+    if b.car_index(me.car) is .Some(i) {
+        let c: Car = b.cars[i]
+        if c.velocity.len() >= STILL { return }
+        if works_at(s.works, c.at.flat()) is .Some(at) {
+            let name: str = s.works[at].name.clone()
+            if b.tapped(RANK_WORKS, "E  WORKSHOP · $name") { open(mut s, mut b, .AtWorks { at }) }
+        }
+    }
+}
+
+/// Opens the menu of this counter, and takes the focus for it.
+pub fn open(mut s: State, mut b: Board, c: Counter) {
+    s.open = .Some(c)
+    s.chosen = 0
+    s.asked = 0
+    s.said = ""
+    if b.pressed.focus == .Game { b.pressed.focus = .Menu }
+    b.pressed.just.clear()
+    refresh(s, mut b, c)
+}
+
+/// Closes our menu and gives the focus back to the game.
+pub fn shut(mut s: State, mut b: Board) {
+    s.open = .None
+    s.asked = 0
+    s.said = ""
+    if b.menu.owner == "economy" {
+        b.menu = closed_menu()
+        b.pressed.focus = .Game
+    }
+    b.pressed.just.clear()
+}

@@ -1,0 +1,39 @@
+// Port of crates/oc-economy/src/money.rs: whole dollars, the sums as they read, and what a `Pay` does to the wallet.
+namespace oc.economy
+
+/// The most money there is.
+pub const MOST: i64 = 999999999
+
+/// A `Pay` from anybody: a positive amount comes in to the cash; a negative one goes out of the cash, then the account.
+/// A bill larger than both takes what there is. Returns the wallet as it reads after.
+pub fn pay_wallet(move w: Wallet, amount: i64) -> Wallet {
+    if amount >= 0 {
+        let add: i64 = if amount > MOST { MOST } else { amount }
+        w.cash = min_i64(w.cash + add, MOST)
+    } else {
+        let bill: i64 = if amount < 0 - MOST { MOST } else { 0 - amount }
+        w.take(bill)
+    }
+    w
+}
+
+fn grouped(n: u64) -> str {
+    if n < 1000 { return std.text.show(n) }
+    let out: str = grouped(n / 1000)
+    let low: u64 = n % 1000
+    out.push(",")
+    if low < 100 { out.push("0") }
+    if low < 10 { out.push("0") }
+    out.push(std.text.show(low))
+    out
+}
+
+/// "$1,250", and "-$75" for less than nothing.
+pub fn dollars(amount: i64) -> str {
+    let a: i64 = if amount < 0 - MOST { 0 - MOST } else { amount }
+    let out: str = ""
+    if a < 0 { out.push("-$$") } else { out.push("$$") }
+    let mag: u64 = if a < 0 { (0 - a).to_u64() } else { a.to_u64() }
+    out.push(grouped(mag))
+    out
+}

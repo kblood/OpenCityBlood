@@ -1,0 +1,38 @@
+// What economy keeps in the save: the wallet ("cash account drawn", in its own key "economy" of board.saves).
+// Port of the save part of crates/oc-economy/src/plugin (the account) and crates/oc-cash. Not ported: owned cars and
+// the garages (their fleet is not in this port), and the pockets.
+namespace oc.economy
+
+pub fn wallet_text(w: Wallet) -> str {
+    let out: str = std.text.show(w.cash)
+    out.push(" ")
+    out.push(std.text.show(w.account))
+    out.push(" ")
+    out.push(std.text.show(w.drawn))
+    out
+}
+
+/// Reads the wallet back. Anything broken is a wallet with less than nothing in it: none.
+pub fn wallet_parse(text: str) -> Wallet {
+    let parts: Vec<str> = text.split(" ")
+    if parts.len() < 3 { return Wallet { cash: 0, account: 0, drawn: 0 } }
+    let cash: i64 = std.num.parse_i64(parts[0]) catch { _ => 0 }
+    let account: i64 = std.num.parse_i64(parts[1]) catch { _ => 0 }
+    let drawn: i64 = std.num.parse_i64(parts[2]) catch { _ => 0 }
+    Wallet { cash: max_i64(cash, 0), account: max_i64(account, 0), drawn: max_i64(drawn, 0) }
+}
+
+/// On `.Saving`: the wallet goes into the save.
+pub fn save_to(mut b: Board) {
+    let text: str = wallet_text(b.wallet)
+    b.saves.insert("economy", text)
+}
+
+/// On `.Restored`: the wallet comes back from the save. A save without one has no money in the account.
+pub fn restore(mut b: Board) {
+    if b.saves.lookup("economy") is .Some(text) {
+        b.wallet = wallet_parse(text)
+    } else {
+        b.wallet.account = 0
+    }
+}

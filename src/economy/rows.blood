@@ -1,0 +1,128 @@
+// The rows of a menu: what a counter sells or does, its price, and why it cannot be had now.
+// Port of the row builders of crates/oc-economy (`shops`, `respray`, `dialog`) and crates/oc-cash (`account`).
+namespace oc.economy
+
+/// What a row does when it is bought.
+pub enum Deal {
+    /// Only shown.
+    Nothing
+    /// Closes the menu.
+    Leave
+    /// Pays the price, then the contract's GiveWeapon: a gun with its rounds, rounds for it, or a thrown thing.
+    Give { weapon: str, rounds: u32 }
+    /// Moves money: positive takes out of the account into the cash, negative pays in from the cash.
+    Shift { out: i64 }
+    /// Pays the price; the car is mended.
+    Repair
+    /// Pays the price; the car is mended and painted this colour (0xAABBGGRR).
+    Paint { paint: u32 }
+}
+
+pub struct Row {
+    pub label: str
+    /// What it costs; 0 for nothing.
+    pub price: i64
+    /// The price as the menu shows it at the right.
+    pub right: str
+    /// Why it cannot be had now; empty when it can.
+    pub refusal: str
+    /// Shown while the row is chosen and there is nothing else to say.
+    pub note: str
+    /// The first press only asks "sure?"; the next one does it.
+    pub asks: bool
+    pub deal: Deal
+}
+
+pub fn row(label: str, price: i64, right: str, refusal: str, note: str, asks: bool, move deal: Deal) -> Row {
+    Row { label: label.clone(), price, right: right.clone(), refusal: refusal.clone(), note: note.clone(), asks, deal }
+}
+
+/// The line under the cash machine's menu.
+pub fn cash_note() -> str {
+    "What is in the account stays yours after an arrest or a night in hospital."
+}
+
+/// One row of the cash machine: `out` must be possible with `cash` and `savings`.
+pub fn money_row(label: str, out: i64, cash: i64, savings: i64, right: str) -> Row {
+    let ok: bool = out != 0 && out <= savings && 0 - out <= cash
+    let why: str = if ok { "" } else { "Not that much to move" }
+    row(label, 0, right, why, cash_note(), false, .Shift { out })
+}
+
+/// The cash machine's menu.
+pub fn cash_rows(b: Board) -> Vec<Row> {
+    let cash: i64 = b.wallet.cash
+    let savings: i64 = b.wallet.account
+    [
+        money_row("Take out $$100", 100, cash, savings, ""),
+        money_row("Take out $$500", 500, cash, savings, ""),
+        money_row("Take out everything", savings, cash, savings, dollars(savings)),
+        money_row("Pay in $$100", 0 - 100, cash, savings, ""),
+        money_row("Pay in $$500", 0 - 500, cash, savings, ""),
+        money_row("Pay in everything", 0 - cash, cash, savings, dollars(cash)),
+        row("Take the card and go", 0, "", "", cash_note(), false, .Leave),
+    ]
+}
+
+/// The shop's menu: its goods, and leave.
+pub fn shop_rows(b: Board, kind: Kind) -> Vec<Row> {
+    let list: Vec<Goods> = goods_of(kind)
+    let rows: Vec<Row> = []
+    let funds: i64 = b.wallet.funds()
+    for i in 0..list.len() {
+        let why: str = goods_refusal(list[i], funds, b.held.weapon)
+        let price: i64 = list[i].price
+        rows.push(row(list[i].name.clone(), price, dollars(price), why, "", true, goods_give(list[i])))
+    }
+    rows.push(row("Leave", 0, "", "", "", false, .Leave))
+    rows
+}
+
+/// The paints of the workshop: the name and the colour, 0xRRGGBB.
+pub fn paints() -> Vec<Paint> {
+    [
+        Paint { name: "Sea glass", rgb: 0x34776d },
+        Paint { name: "Dune", rgb: 0xb49565 },
+        Paint { name: "Mulberry", rgb: 0x81475e },
+        Paint { name: "Slate", rgb: 0x4b596a },
+        Paint { name: "Brick", rgb: 0x9a3a2c },
+        Paint { name: "Pitch", rgb: 0x1f2326 },
+    ]
+}
+
+pub struct Paint {
+    pub name: str
+    pub rgb: u32
+}
+
+pub const REPAIR_PRICE: i64 = 90
+pub const RESPRAY_PRICE: i64 = 120
+
+/// The workshop's menu for the car the player is in: repair, the paints, and leave.
+pub fn works_rows(b: Board) -> Vec<Row> {
+    let me: Person = b.me()
+    let rows: Vec<Row> = []
+    if b.car_index(me.car) is .Some(i) {
+        let c: Car = b.cars[i]
+        // The police must not be looking, and the police after him are not lost by the workshop.
+        let common: str = if c.shape <= 0.0 {
+            "Past repair"
+        } else if b.wanted.seen && b.wanted.stars > 0 {
+            "Not with the cops watching"
+        } else {
+            ""
+        }
+        let busy: str = if common != "" { common.clone() } else if b.wanted.stars > 0 { "Lose the police first" } else { "" }
+        let fix: str = if busy != "" { busy.clone() } else if c.shape >= 0.995 { "Nothing to fix" } else { "" }
+        rows.push(row("Repair", REPAIR_PRICE, dollars(REPAIR_PRICE), fix, "Repair included", true, .Repair))
+        let list: Vec<Paint> = paints()
+        for k in 0..list.len() {
+            let rgb: u32 = hex(list[k].rgb)
+            let why: str = if busy != "" { busy.clone() } else if c.paint == rgb { "Current colour" } else { "" }
+            let name: str = list[k].name.clone()
+            rows.push(row("Respray $name", RESPRAY_PRICE, dollars(RESPRAY_PRICE), why, "Repair included", true, .Paint { paint: rgb }))
+        }
+    }
+    rows.push(row("Leave", 0, "", "", "", false, .Leave))
+    rows
+}

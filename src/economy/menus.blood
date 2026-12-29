@@ -1,0 +1,174 @@
+// The menu of a counter while it is open: Up and Down move, Accept buys (a shop row asks once, "sure?", then buys),
+// Back leaves. Port of the desk of crates/oc-economy/src/plugin/mod.rs and crates/oc-cash/src/plugin.rs.
+namespace oc.economy
+
+/// Called each step while a menu of ours is open.
+pub fn drive(mut s: State, mut b: Board, c: Counter) {
+    if b.menu.owner != "economy" || !still_there(s, b, c) {
+        shut(mut s, mut b)
+        return
+    }
+    let rows: Vec<Row> = rows_for(s, b, c)
+    let n: u64 = rows.len()
+    let chosen: u64 = if s.chosen < n { s.chosen } else { 0 }
+    if b.pressed.now(.Back) {
+        shut(mut s, mut b)
+        return
+    }
+    if b.pressed.now(.Down) {
+        s.chosen = wrap(chosen, n, 1)
+        s.asked = 0
+        s.said = ""
+        click(mut b, "menu-move")
+    } else if b.pressed.now(.Up) {
+        s.chosen = wrap(chosen, n, 0 - 1)
+        s.asked = 0
+        s.said = ""
+        click(mut b, "menu-move")
+    } else {
+        s.chosen = chosen
+    }
+    if b.pressed.now(.Accept) {
+        b.pressed.eat(.Accept)
+        accept(mut s, mut b, mut rows, s.chosen)
+        if s.open is .None { return }
+    }
+    refresh(s, mut b, c)
+}
+
+/// The row under the choice: leave, refuse, ask once, or buy.
+fn accept(mut s: State, mut b: Board, mut rows: Vec<Row>, chosen: u64) {
+    let row: Row = rows.swap_remove(chosen) catch { _ => return }
+    if row.deal is .Leave {
+        shut(mut s, mut b)
+        return
+    }
+    if row.refusal != "" {
+        s.said = row.refusal.clone()
+        s.asked = 0
+        click(mut b, "menu-denied")
+        return
+    }
+    if row.asks && s.asked != chosen + 1 {
+        s.asked = chosen + 1
+        s.said = ""
+        click(mut b, "menu-choose")
+        return
+    }
+    s.asked = 0
+    deal(mut s, mut b, row)
+}
+
+/// Does the deal: the money first, then what it gives. The menu says what was done.
+fn deal(mut s: State, mut b: Board, row: Row) {
+    let me: Person = b.me()
+    let label: str = row.label.clone()
+    let price: i64 = row.price
+    let cost: str = dollars(price)
+    match row.deal {
+        .Give { weapon, rounds } => {
+            b.send(.Pay { amount: 0 - price, why: label.clone() })
+            b.send(.GiveWeapon { who: b.player, weapon: weapon.clone(), rounds })
+            s.said = "Bought $label for $cost"
+        }
+        .Shift { out } => {
+            b.wallet.cash += out
+            b.wallet.account -= out
+            let amount: str = dollars(if out < 0 { 0 - out } else { out })
+            s.said = if out > 0 { "Taken out $amount" } else { "Paid in $amount" }
+        }
+        .Repair => {
+            b.send(.Pay { amount: 0 - price, why: "Repair" })
+            if b.car_index(me.car) is .Some(i) { b.cars[i].shape = 1.0 }
+            s.said = "Repaired for $cost"
+        }
+        .Paint { paint } => {
+            b.send(.Pay { amount: 0 - price, why: "Respray" })
+            if b.car_index(me.car) is .Some(i) {
+                b.cars[i].shape = 1.0
+                b.cars[i].paint = paint
+            }
+            s.said = "Resprayed for $cost"
+        }
+        _ => {}
+    }
+    click(mut b, "menu-yes")
+}
+
+/// A click of the menu, in the player's head.
+fn click(mut b: Board, name: str) {
+    let at: Vec3 = b.me().at
+    b.send(.PlaySound { name: name.clone(), near: false, at, volume: 0.6, pitch: 1.0 })
+}
+
+/// Up and down, around the rows.
+fn wrap(i: u64, n: u64, step: i64) -> u64 {
+    let t: i64 = (i.to_i64() + step + n.to_i64()) % n.to_i64()
+    t.to_u64()
+}
+
+/// Whether the player is still where this menu is: at the counter, in reach of the machine, or in the bay.
+fn still_there(s: State, b: Board, c: Counter) -> bool {
+    let me: Person = b.me()
+    if me.id == 0 || me.dead { return false }
+    match c {
+        .AtShop { at } => me.car == 0 && s.shops[at].counter.dist(me.at.flat()) < SHOP_LEAVES && is_open(b.clock.hour, s.shops[at].kind.hours()),
+        .AtCash { at } => me.car == 0 && here_at(s.machines, me.at.flat(), CASH_LEAVES, at),
+        .AtWorks { at } => me.car != 0 && in_bay(b, me.car, s.works[at]),
+    }
+}
+
+fn here_at(list: Vec<Machine>, p: Vec2, reach: f32, at: u64) -> bool {
+    if cash_near(list, p, reach) is .Some(found) { found == at } else { false }
+}
+
+fn in_bay(b: Board, car: u32, w: Works) -> bool {
+    if b.car_index(car) is .Some(i) { return bay_holds(w.at, w.half, w.yaw, b.cars[i].at.flat()) }
+    false
+}
+
+/// The rows of the counter as they are now: prices and refusals change with the money and the car.
+fn rows_for(s: State, b: Board, c: Counter) -> Vec<Row> {
+    match c {
+        .AtShop { at } => shop_rows(b, s.shops[at].kind),
+        .AtCash { at: _ } => cash_rows(b),
+        .AtWorks { at: _ } => works_rows(b),
+    }
+}
+
+fn title_for(s: State, b: Board, c: Counter) -> str {
+    match c {
+        .AtShop { at } => s.shops[at].name.clone(),
+        .AtCash { at: _ } => {
+            let savings: str = dollars(b.wallet.account)
+            "Account · $savings"
+        }
+        .AtWorks { at } => s.works[at].name.clone(),
+    }
+}
+
+/// The line under the rows: the question asked, what was refused or done, or what the row is.
+fn note_for(rows: Vec<Row>, chosen: u64, asked: u64, said: str) -> str {
+    if asked == chosen + 1 {
+        let label: str = rows[chosen].label.clone()
+        let cost: str = dollars(rows[chosen].price)
+        return "$label for $cost? Press again"
+    }
+    if said != "" { return said.clone() }
+    if rows[chosen].refusal != "" { return rows[chosen].refusal.clone() }
+    rows[chosen].note.clone()
+}
+
+/// Draws the rows of the counter into the menu the HUD shows.
+pub fn refresh(s: State, mut b: Board, c: Counter) {
+    let rows: Vec<Row> = rows_for(s, b, c)
+    let n: u64 = rows.len()
+    let chosen: u64 = if s.chosen < n { s.chosen } else { 0 }
+    let note: str = note_for(rows, chosen, s.asked, s.said.clone())
+    let title: str = title_for(s, b, c)
+    let mrows: Vec<MenuRow> = []
+    for i in 0..rows.len() {
+        mrows.push(MenuRow { text: rows[i].label.clone(), right: rows[i].right.clone(), greyed: rows[i].refusal != "" })
+    }
+    b.menu = Menu { owner: "economy", title, rows: mrows, chosen, note, beside: false }
+}

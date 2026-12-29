@@ -1,0 +1,149 @@
+// Port of the tests with numbers in crates/oc-economy/src/tests.rs and crates/oc-cash/src/tests.rs (the parts ported).
+namespace oc.economy
+
+fn price_of(kind: Kind, id: str) -> i64 {
+    let list: Vec<Goods> = goods_of(kind)
+    for i in 0..list.len() {
+        if list[i].id == id { return list[i].price }
+    }
+    0 - 1
+}
+
+fn good_of(move gives: Gives, price: i64) -> Goods {
+    Goods { id: "test", name: "test", price, gives }
+}
+
+/// A board with the player in a car at the Slant Motor Works bay, with `shape` and `paint` and the police as given.
+fn garage(shape: f32, paint: u32, stars: u8, seen: bool) -> Board {
+    let b: Board = new_board(1)
+    b.cars.push(Car { id: 9, owner: .Economy, keeper: .Player, model: 0, paint, at: v3(220.719, 0.0, 122.6), shape })
+    b.people.push(Person { id: 1, owner: .Core, role: .Player, seed: 1, at: v3(220.719, 0.0, 122.6), car: 9 })
+    b.player = 1
+    b.wanted.stars = stars
+    b.wanted.seen = seen
+    b
+}
+
+test "sums read as the Bevy game writes them" {
+    assert dollars(0) == "$$0"
+    assert dollars(999) == "$$999"
+    assert dollars(1000) == "$$1,000"
+    assert dollars(1234567) == "$$1,234,567"
+    assert dollars(0 - 75) == "-$$75"
+}
+
+test "the wallet pays what it has and never goes below zero" {
+    let w: Wallet = pay_wallet(Wallet { cash: 50, account: 0, drawn: 0 }, 0 - 75)
+    assert w.cash == 0 && w.account == 0
+    let x: Wallet = pay_wallet(Wallet { cash: 10, account: 0, drawn: 0 }, 0 - 9000000000000)
+    assert x.cash == 0
+    let y: Wallet = pay_wallet(Wallet { cash: MOST, account: 0, drawn: 0 }, MOST * 5)
+    assert y.cash == MOST
+}
+
+test "a payment out of the cash goes on to the account" {
+    let w: Wallet = pay_wallet(Wallet { cash: 100, account: 50, drawn: 0 }, 0 - 120)
+    assert w.cash == 0 && w.account == 30 && w.drawn == 20
+}
+
+test "shops keep their hours as in the Bevy game" {
+    assert !is_open(6.9, (7.0, 23.0))
+    assert is_open(7.0, (7.0, 23.0))
+    assert !is_open(23.0, (7.0, 23.0))
+    assert is_open(23.9, (11.0, 24.0))
+    assert is_open(1.0, (18.0, 2.0))
+    assert !is_open(12.0, (18.0, 2.0))
+    assert is_open(3.0, (0.0, 24.0))
+    assert is_open(3.0, (9.0, 9.0))
+}
+
+test "the clock on a shop reads as hours and minutes" {
+    assert clock(7.0) == "07:00"
+    assert clock(23.5) == "23:30"
+}
+
+test "goods cost what they did in the Bevy game" {
+    assert price_of(.Market, "first_aid") == 25
+    assert price_of(.Market, "vest") == 60
+    assert price_of(.Guns, "pistol") == 95
+    assert price_of(.Guns, "shotgun") == 260
+    assert price_of(.Guns, "rifle") == 420
+    assert price_of(.Guns, "launcher") > 4000 && price_of(.Guns, "launcher") < 6000
+    assert price_of(.Bank, "anything") == 0 - 1
+}
+
+test "rounds are for the gun in hand and no other" {
+    assert goods_refusal(good_of(.Rounds { gun: "pistol", rounds: 15 }, 15), 1000, "pistol") == ""
+    assert goods_refusal(good_of(.Rounds { gun: "rifle", rounds: 30 }, 30), 1000, "pistol") != ""
+    assert goods_refusal(good_of(.Rounds { gun: "pistol", rounds: 15 }, 15), 1000, "") != ""
+}
+
+test "a thing that costs more than the money there is is refused" {
+    assert goods_refusal(good_of(.Weapon { gun: "pistol", rounds: 45 }, 95), 50, "") == "Can't afford"
+    assert goods_refusal(good_of(.Weapon { gun: "pistol", rounds: 45 }, 95), 95, "") == ""
+}
+
+test "food and first aid are refused until the contract can heal" {
+    assert goods_refusal(good_of(.Heal { health: 50.0 }, 25), 1000, "") != ""
+    assert goods_refusal(good_of(.Unported { why: "later" }, 60), 1000, "") == "later"
+}
+
+test "a cash machine moves only what is there" {
+    assert money_row("a", 750, 5, 750, "").refusal == ""
+    assert money_row("b", 0 - 5, 5, 750, "").refusal == ""
+    assert money_row("c", 100, 500, 99, "").refusal != ""
+    assert money_row("d", 0 - 100, 99, 500, "").refusal != ""
+    assert money_row("e", 0, 5, 0, "").refusal != ""
+    assert money_row("f", 0, 0, 5, "").refusal != ""
+}
+
+test "every cash machine is used from its front and not through the wall" {
+    let list: Vec<Machine> = machines()
+    assert list.len() == 12
+    for i in 0..list.len() {
+        let stand: Vec2 = list[i].stand()
+        assert cash_near(machines(), stand, CASH_REACH).unwrap_or(99) == i
+        let behind: Vec2 = v2(list[i].front.x, list[i].front.y - list[i].out)
+        assert cash_near(machines(), behind, CASH_REACH).is_none()
+    }
+}
+
+test "a workshop bay holds the car in it and not the ground beyond" {
+    let list: Vec<Works> = works_list()
+    assert list.len() == 4
+    for i in 0..list.len() {
+        assert bay_holds(list[i].at, list[i].half, list[i].yaw, list[i].at)
+        let far: Vec2 = v2(list[i].at.x, list[i].at.y + 20.0)
+        assert !bay_holds(list[i].at, list[i].half, list[i].yaw, far)
+    }
+}
+
+test "the workshop mends for 90 and responds for 120" {
+    assert REPAIR_PRICE == 90 && RESPRAY_PRICE == 120
+    let rows: Vec<Row> = works_rows(garage(0.6, 0, 0, false))
+    assert rows[0].price == 90 && rows[1].price == 120
+    assert rows[0].refusal == "" && rows[1].refusal == ""
+    assert rows[0].label == "Repair"
+}
+
+test "the workshop refuses what is not wanted and what is the same" {
+    let paint: u32 = hex(0x81475e)
+    let same: Vec<Row> = works_rows(garage(0.6, paint, 0, false))
+    assert same[3].refusal == "Current colour"
+    let fine: Vec<Row> = works_rows(garage(1.0, 0, 0, false))
+    assert fine[0].refusal == "Nothing to fix"
+    let wrecked: Vec<Row> = works_rows(garage(0.0, 0, 0, false))
+    assert wrecked[0].refusal == "Past repair"
+    let wanted: Vec<Row> = works_rows(garage(0.6, 0, 2, false))
+    assert wanted[0].refusal == "Lose the police first"
+    let seen: Vec<Row> = works_rows(garage(0.6, 0, 2, true))
+    assert seen[1].refusal == "Not with the cops watching"
+}
+
+test "the wallet comes back from the save as it went in" {
+    let w: Wallet = Wallet { cash: 350, account: 1200, drawn: 40 }
+    let back: Wallet = wallet_parse(wallet_text(w))
+    assert back.cash == 350 && back.account == 1200 && back.drawn == 40
+    assert wallet_parse("broken").cash == 0
+    assert wallet_parse("12 x 3").account == 0
+}

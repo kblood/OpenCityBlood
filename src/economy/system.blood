@@ -1,12 +1,87 @@
-// Money, shops, garages and jobs.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// Money, shops and workshops. Port of crates/oc-economy, crates/oc-cash and crates/oc-workshop (the parts listed below),
+// and of their plugins.
+//
+// Ported: the wallet (`.Pay` from anybody), the shops of the city with their hours, signs and blips, the shops' goods
+// (`.GiveWeapon` for guns, rounds and thrown things), the twelve cash machines, the four workshops (repair and respray of
+// the car in the bay), and the save of the wallet.
+// Not ported: jobs (the data has none), robbery and the till, the dealer and car sales, garages and the tow lot, parked
+// cars, tuning, registration of cars, pockets and eating, and the gun fittings and armour. Eating needs a heal message in
+// the contract; the workshop cannot clear the police (the police system writes `wanted`), so it refuses while wanted.
 namespace oc.economy
 
 pub struct State {
     pub seen: u64
+    pub shops: Vec<Shop>
+    pub machines: Vec<Machine>
+    pub works: Vec<Works>
+    /// The meshes of the signs, the machines and the bays, by index in their lists.
+    pub shop_marks: Vec<u32>
+    pub machine_marks: Vec<u32>
+    pub works_marks: Vec<u32>
+    /// The counter whose menu of ours is open.
+    pub open: Option<Counter>
+    /// The row chosen in the open menu.
+    pub chosen: u64
+    /// The row chosen and asked about once; the next press buys it. The row plus one; 0 for none.
+    pub asked: u64
+    /// The line under the menu after a deal or a refusal.
+    pub said: str
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    let s: State = State {
+        seen: 0, shops: shops(), machines: machines(), works: works_list(), shop_marks: [], machine_marks: [], works_marks: [],
+        open: .None, chosen: 0, asked: 0, said: "",
+    }
+    for i in 0..s.shops.len() {
+        let at: Vec2 = s.shops[i].counter
+        let id: str = s.shops[i].id.clone()
+        b.set_blip("economy/shop-$id", v3(at.x, 0.2, at.y), .Shop, false)
+        s.shop_marks.push(lib.add(shop_mark(s.shops[i])))
+    }
+    for i in 0..s.machines.len() {
+        let stand: Vec2 = s.machines[i].stand()
+        let id: str = s.machines[i].id.clone()
+        b.set_blip("economy/cash-$id", v3(stand.x, 0.2, stand.y), .Cash, false)
+        s.machine_marks.push(lib.add(machine_mesh(s.machines[i])))
+    }
+    for i in 0..s.works.len() {
+        let at: Vec2 = s.works[i].at
+        let key: str = s.works[i].key.clone()
+        b.set_blip("economy/$key", v3(at.x, 0.2, at.y), .Garage, false)
+        s.works_marks.push(lib.add(works_mesh(s.works[i])))
+    }
+    s
+}
+
+pub fn think(mut s: State, mut b: Board) {
+    if s.open is .Some(c) {
+        drive(mut s, mut b, c)
+        return
+    }
+    look(mut s, mut b)
+}
+
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    for m in b.read(mut s.seen) {
+        match m {
+            .Pay { amount, why: _ } => b.wallet = pay_wallet(b.wallet, amount),
+            .Saving => save_to(mut b),
+            .Restored => restore(mut b),
+            _ => {}
+        }
+    }
+}
+
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    let eye: Vec2 = scene.lens.eye.flat()
+    for i in 0..s.shop_marks.len() {
+        if eye.dist(s.shops[i].counter) < SEEN { scene.put(s.shop_marks[i], Vec3 {}, 0.0) }
+    }
+    for i in 0..s.machine_marks.len() {
+        if eye.dist(s.machines[i].front) < SEEN { scene.put(s.machine_marks[i], Vec3 {}, 0.0) }
+    }
+    for i in 0..s.works_marks.len() {
+        if eye.dist(s.works[i].at) < SEEN { scene.put(s.works_marks[i], Vec3 {}, 0.0) }
+    }
+}

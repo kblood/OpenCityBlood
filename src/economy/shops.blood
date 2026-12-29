@@ -1,0 +1,197 @@
+// Port of crates/oc-economy/src/shops.rs: the shops of the city, where each counter and keeper stands, and the hours.
+// The stalls keep their hours here (the weather does not close them yet). Not ported: robbery and its till.
+namespace oc.economy
+
+@derive(Copy, Eq)
+pub enum Kind {
+    Market
+    Corner
+    Fuel
+    Liquor
+    Pharmacy
+    Burgers
+    Diner
+    Pizza
+    Guns
+    Pawn
+    Clothes
+    Barber
+    Bank
+    Electronics
+    Jeweller
+    Dealer
+    TowLot
+    Broker
+    Kiosk
+    Grill
+    Bakery
+    Greens
+    Bar
+}
+
+/// From and to, in hours. 24 is midnight; from later than to runs over midnight; the same twice is always open.
+pub fn Kind.hours(k: Kind) -> (f32, f32) {
+    match k {
+        .Corner => (0.0, 24.0),
+        .Fuel => (0.0, 24.0),
+        .TowLot => (0.0, 24.0),
+        .Market => (7.0, 23.0),
+        .Liquor => (10.0, 23.0),
+        .Pharmacy => (8.0, 21.0),
+        .Burgers => (6.0, 24.0),
+        .Diner => (6.0, 23.0),
+        .Pizza => (11.0, 24.0),
+        .Guns => (9.0, 21.0),
+        .Pawn => (9.0, 19.0),
+        .Barber => (9.0, 19.0),
+        .Dealer => (9.0, 19.0),
+        .Jeweller => (9.0, 19.0),
+        .Clothes => (10.0, 20.0),
+        .Electronics => (10.0, 20.0),
+        .Bank => (9.0, 17.0),
+        .Broker => (8.0, 20.0),
+        .Kiosk => (10.0, 23.0),
+        .Grill => (10.0, 23.0),
+        .Bakery => (5.0, 15.0),
+        .Greens => (8.0, 15.0),
+        .Bar => (20.0, 4.0),
+    }
+}
+
+/// The colour of a shop's sign, 0xAABBGGRR.
+pub fn kind_colour(k: Kind) -> u32 {
+    match k {
+        .Market => hex(0x2e8b57),
+        .Corner => hex(0xd9a441),
+        .Fuel => hex(0xd33f2f),
+        .Liquor => hex(0x7b3f9e),
+        .Pharmacy => hex(0x2a9d8f),
+        .Burgers => hex(0xe76f2f),
+        .Diner => hex(0xc0392b),
+        .Pizza => hex(0xe3b505),
+        .Guns => hex(0x3a3a3a),
+        .Pawn => hex(0x8d6e63),
+        .Kiosk => hex(0x3ab0e2),
+        .Grill => hex(0xb5651d),
+        .Bakery => hex(0xf4b860),
+        .Greens => hex(0x6abf4b),
+        .Bar => hex(0x8e44ad),
+        .Bank => hex(0x1f4e79),
+        _ => hex(0x7f8c8d),
+    }
+}
+
+/// Whether a shop with these hours is open at this hour.
+pub fn is_open(hour: f32, hours: (f32, f32)) -> bool {
+    let from: f32 = hours.0
+    let to: f32 = hours.1
+    if from == to { return true }
+    if from < to { hour >= from && hour < to } else { hour >= from || hour < to }
+}
+
+/// "07:00".
+pub fn clock(hour: f32) -> str {
+    let minutes: i32 = (hour * 60.0).to_i32() % 1440
+    let hh: i32 = minutes / 60
+    let mm: i32 = minutes % 60
+    let out: str = ""
+    if hh < 10 { out.push("0") }
+    out.push(std.text.show(hh))
+    out.push(":")
+    if mm < 10 { out.push("0") }
+    out.push(std.text.show(mm))
+    out
+}
+
+pub struct Shop {
+    pub id: str
+    pub name: str
+    pub kind: Kind
+    /// Where the customer stands.
+    pub counter: Vec2
+    /// Where the keeper stands.
+    pub keeper: Vec2
+}
+
+/// The keeper looks at the customer.
+pub fn Shop.keeper_yaw(s: Shop) -> f32 { yaw_of(s.counter.x - s.keeper.x, s.counter.y - s.keeper.y) }
+
+fn sh(id: str, name: str, kind: Kind, cx: f32, cz: f32, kx: f32, kz: f32) -> Shop {
+    Shop { id: id.clone(), name: name.clone(), kind, counter: v2(cx, cz), keeper: v2(kx, kz) }
+}
+
+/// Counters from the city export's anchors (seed 1704), as in the Bevy game.
+pub fn shops() -> Vec<Shop> {
+    [
+        sh("market", "Wren Corner Market", .Market, 72.97, 103.341, 72.97, 105.1),
+        sh("armory", "Latch & Lead", .Guns, 102.97, 104.221, 102.97, 106.1),
+        sh("outfitter", "Thread & Tack", .Clothes, 60.92, 104.341, 62.2, 105.6),
+        sh("barber", "Barber", .Barber, 88.97, 103.891, 87.7, 103.4),
+        sh("bank-1", "Quay Credit Bank", .Bank, 89.97, 153.616, 89.97, 155.45),
+        sh("burger-1", "Gullet Burger", .Burgers, 111.97, 153.616, 111.97, 155.45),
+        sh("diner-1", "Marrow Diner", .Diner, 100.97, 153.616, 100.97, 155.45),
+        sh("liquor-1", "Cask & Crown Liquor", .Liquor, 78.97, 153.616, 78.97, 155.45),
+        sh("pawn-1", "Three Rings Pawn", .Pawn, 67.97, 153.616, 67.97, 155.45),
+        sh("pizza-1", "Slice Cellar", .Pizza, 45.97, 153.616, 45.97, 155.45),
+        sh("volt-1", "Volt & Wire", .Electronics, 56.97, 153.616, 56.97, 155.45),
+        sh("corner-1", "Kettle Corner Shop", .Corner, -489.133, -555.705, -489.133, -553.9),
+        sh("gas-1", "Brindle Fuel", .Fuel, -92.591, -113.283, -92.591, -111.48),
+        sh("grocer-1", "Fennel Grocer", .Market, -339.661, -537.005, -338.6, -535.2),
+        sh("pharmacy-1", "Lantern Pharmacy", .Pharmacy, -214.511, -543.505, -214.511, -540.4),
+        sh("dealer", "Wren Flat Motors", .Dealer, 201.7, 268.5, 199.0, 268.5),
+        sh("tow-lot", "City Tow Lot", .TowLot, 258.5, 143.8, 258.5, 146.2),
+        sh("broker", "Fair Winds Brokerage", .Broker, 586.9, 62.0, 584.2, 62.0),
+        sh("stall-beach", "Sandbar Kiosk", .Kiosk, 617.9, -203.0, 616.0, -203.0),
+        sh("stall-grill", "Smoke & Salt", .Grill, 608.1, 148.0, 610.0, 148.0),
+        sh("stall-ices", "Quay Ices", .Kiosk, 608.1, 172.0, 610.0, 172.0),
+        sh("stall-bakery", "Early Crust", .Bakery, 40.0, 71.9, 40.0, 70.0),
+        sh("stall-greens", "Saturday Greens", .Greens, 80.0, 45.9, 80.0, 44.0),
+        sh("stall-market", "Market Griddle", .Grill, 90.0, 45.9, 90.0, 44.0),
+        sh("stall-fair", "Sugar Reel", .Kiosk, 566.0, -111.1, 566.0, -113.0),
+        sh("stall-club", "The Tin Gull", .Bar, 566.1, -31.0, 568.0, -31.0),
+        sh("breakwater-fuel", "Breakwater Fuel Stop", .Fuel, -554.189, -485.527, -554.189, -487.33),
+        sh("key-lime-stop", "Key Lime Fuel Stop", .Fuel, -89.341, -555.703, -89.341, -553.9),
+        sh("sunfish-fuel", "Sunfish Fuel Stop", .Fuel, -90.139, -485.527, -90.139, -487.33),
+        sh("heron-petrol", "Heron Petrol", .Fuel, -251.681, -404.383, -251.681, -402.58),
+        sh("driftwood-petrol", "Driftwood Petrol", .Fuel, -249.979, -339.687, -249.979, -341.49),
+        sh("ledger-petrol", "Ledger Petrol", .Fuel, -369.171, -258.543, -369.171, -256.74),
+        sh("ibis-fuel", "Ibis Fuel Stop", .Fuel, -72.161, -258.543, -72.161, -256.74),
+        sh("key-lime-go", "Key Lime Fuel & Go", .Fuel, -447.621, -113.283, -447.621, -111.48),
+        sh("sunray-gas", "Sunray Gas", .Fuel, -540.119, -44.857, -540.119, -46.66),
+        sh("brindle-petrol", "Brindle Petrol", .Fuel, -92.539, -44.857, -92.539, -46.66),
+        sh("breakwater-hall", "Breakwater Food Hall", .Market, -509.4, -239.845, -508.34, -238.04),
+        sh("ibis-grocers", "Ibis Grocers", .Market, -339.66, -94.585, -338.6, -92.78),
+        sh("coral-gate", "Coral Gate Grocers", .Market, -261.91, -63.555, -262.97, -65.36),
+        sh("sandpiper", "Sandpiper Plaza", .Market, -150.91, -544.005, -149.85, -542.2),
+        sh("seagrape", "Seagrape Plaza", .Market, -154.16, -351.385, -155.22, -353.19),
+        sh("marsh-hen", "Marsh Hen Plaza", .Market, -150.91, -246.845, -149.85, -245.04),
+        sh("seagrape-pharmacy", "Seagrape Pharmacy", .Pharmacy, -90.559, -351.885, -90.559, -354.99),
+        sh("marsh-hen-pharmacy", "Marsh Hen Pharmacy", .Pharmacy, -214.511, -246.345, -214.511, -243.24),
+        sh("spin-cycle", "Spin Cycle Arms", .Guns, -98.93, -351.885, -98.93, -354.99),
+        sh("rinse-load", "Rinse & Load", .Guns, -206.14, -246.345, -206.14, -243.24),
+        sh("jeweller", "Spun Gold", .Jeweller, -206.14, -543.505, -206.14, -540.4),
+    ]
+}
+
+/// The shop whose counter is nearest to `p`, when it is within `reach`.
+pub fn shop_near(list: Vec<Shop>, p: Vec2, reach: f32) -> Option<u64> {
+    let best: Option<u64> = .None
+    let far: f32 = reach
+    for i in 0..list.len() {
+        let d: f32 = list[i].counter.dist(p)
+        if d < far {
+            far = d
+            best = .Some(i)
+        }
+    }
+    best
+}
+
+/// A sign for a shop: a post with a board on it, at the counter, in the colour of the kind.
+pub fn shop_mark(shop: Shop) -> MeshData {
+    let mesh: MeshData = new_mesh()
+    let c: Vec2 = shop.counter
+    mesh.pillar(v3(c.x, 0.0, c.y), 0.12, 3.2, 0.12, 0.0, hex(0x5a5f66), MAT_PLAIN)
+    mesh.block(v3(c.x, 3.0, c.y), v3(1.6, 0.5, 0.08), shop.keeper_yaw(), 0.0, kind_colour(shop.kind), MAT_SIGN, false)
+    mesh
+}
