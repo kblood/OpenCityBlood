@@ -1,0 +1,78 @@
+// Port of the clock and the sun in crates/oc-sky/src/look.rs, and of the N key (NextHour) of src/game.rs.
+// A day and a night last 48 real minutes; the hour runs from 0 to 24 and the day counts up at midnight.
+namespace oc.sky
+
+/// A day and a night, in real seconds: 48 minutes.
+pub const DAY_SECONDS: f32 = 2880.0
+/// A new game starts here.
+pub const FIRST_HOUR: f32 = 10.0
+pub const SUNRISE: f32 = 6.0
+pub const SUNSET: f32 = 18.0
+
+/// Keeps an hour in 0 to 24, also for negative numbers.
+pub fn wrap_hour(h: f32) -> f32 { h - (h / 24.0).floor() * 24.0 }
+
+/// The clock goes on by `dt` seconds of game time (0 while paused).
+pub fn run_clock(mut b: Board, dt: f32) {
+    b.clock.hour += dt * 24.0 / DAY_SECONDS
+    while b.clock.hour >= 24.0 {
+        b.clock.hour -= 24.0
+        b.clock.day += 1
+    }
+}
+
+/// The way to the sun, towards it: up over the sea (+x) at 6, high at 12, down over the land at 18. The moon is opposite.
+pub fn sun_way(hour: f32) -> Vec3 {
+    let a: f32 = (hour - SUNRISE) / 24.0 * TAU
+    let v: Vec3 = v3(a.cos(), a.sin(), 0.39)
+    v.norm()
+}
+
+/// 0 below `low`, 1 above `high`, and a smooth step between.
+pub fn smooth(low: f32, high: f32, x: f32) -> f32 {
+    let t: f32 = clampf((x - low) / (high - low), 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Which of the three keys of the N key comes next: 0 noon, 1 dusk, 2 midnight. Counted from the hour, with 0.1 h of slack.
+pub fn next_hour_mark(hour: f32) -> u8 {
+    if 13.0 > hour + 0.1 { 0 } else if 18.1 > hour + 0.1 { 1 } else if 23.0 > hour + 0.1 { 2 } else { 0 }
+}
+pub fn mark_hour(m: u8) -> f32 {
+    if m == 0 { 13.0 } else if m == 1 { 18.1 } else { 23.0 }
+}
+/// The line the HUD shows for it.
+pub fn mark_name(m: u8) -> str {
+    if m == 0 { "DAY" } else if m == 1 { "DUSK" } else { "NIGHT" }
+}
+
+test "the hour runs 0 to 24 and wraps" {
+    assert wrap_hour(25.0) == 1.0
+    assert wrap_hour(0.0 - 1.0) == 23.0
+    assert wrap_hour(10.0) == 10.0
+}
+
+test "the N key goes to noon, dusk and midnight in turn" {
+    assert next_hour_mark(10.0) == 0 && mark_hour(0) == 13.0
+    assert next_hour_mark(13.5) == 1 && mark_hour(1) == 18.1
+    assert next_hour_mark(20.0) == 2 && mark_hour(2) == 23.0
+    assert next_hour_mark(23.5) == 0 && mark_hour(next_hour_mark(23.5)) == 13.0
+    assert mark_name(0) == "DAY" && mark_name(1) == "DUSK" && mark_name(2) == "NIGHT"
+}
+
+test "a day lasts 48 minutes and the clock starts at ten" {
+    let b: Board = new_board(1)
+    assert b.clock.hour == FIRST_HOUR && b.clock.day == 1 && FIRST_HOUR == 10.0
+    let steps: u64 = 48 * 60 * 32
+    for _ in 0..steps {
+        run_clock(mut b, 1.0 / 32.0)
+    }
+    assert b.clock.day == 2 && (b.clock.hour - FIRST_HOUR).abs() < 0.1
+}
+
+test "the sun comes up at six, is high at noon and sets at eighteen" {
+    assert sun_way(6.0).y.abs() < 0.001 && sun_way(18.0).y.abs() < 0.001
+    assert sun_way(12.0).y > 0.9 && sun_way(0.0).y < -0.7
+    assert sun_way(9.0).x > 0.0 && sun_way(15.0).x < 0.0
+    assert sun_way(3.0).y < 0.0 && sun_way(21.0).y < 0.0
+}

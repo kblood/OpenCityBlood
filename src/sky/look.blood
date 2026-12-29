@@ -1,0 +1,200 @@
+// Port of crates/oc-sky/src/look.rs: the look of a moment, from the hour and the air. Snow is not in it (the plan has none).
+// Keys at a height of the sun: night, blue hour, dusk (dawn in the morning), golden hour, day. Continuous all day.
+namespace oc.sky
+
+/// The air. Everything 0 to 1; wind in metres a second.
+@derive(Copy)
+pub struct Air {
+    pub cloud: f32 = 0.0
+    pub rain: f32 = 0.0
+    pub fog: f32 = 0.0
+    pub storm: f32 = 0.0
+    pub wet: f32 = 0.0
+    pub puddles: f32 = 0.0
+    /// A lightning flash right now.
+    pub flash: f32 = 0.0
+    pub wind: Vec2 = Vec2 {}
+}
+
+/// Everything the picture needs to know about a moment. Colours are display values.
+@derive(Copy)
+pub struct Look {
+    /// Towards the sun as it is drawn.
+    pub sun: Vec3 = Vec3 {}
+    /// The light of the sun, or of the moon by night.
+    pub light: Vec3 = Vec3 {}
+    pub ambient_up: Vec3 = Vec3 {}
+    pub ambient_down: Vec3 = Vec3 {}
+    pub fog: Vec3 = Vec3 {}
+    pub fog_start: f32 = 0.0
+    pub fog_end: f32 = 0.0
+    pub zenith: Vec3 = Vec3 {}
+    /// The warm sky round a low sun, and how much of it.
+    pub glow: Vec3 = Vec3 {}
+    pub glow_amount: f32 = 0.0
+    /// 0 by day, 1 in the dark.
+    pub night: f32 = 0.0
+    /// Street lamps: 0 off, 1 lit.
+    pub lamps: f32 = 0.0
+}
+
+/// The colours at one height of the sun.
+@derive(Copy)
+pub struct Key {
+    pub height: f32
+    pub light: Vec3
+    pub up: Vec3
+    pub down: Vec3
+    pub fog: Vec3
+    pub zenith: Vec3
+    pub start: f32
+    pub end: f32
+    pub night: f32
+}
+
+fn night_key() -> Key {
+    Key { height: -0.26, light: v3(0.10, 0.13, 0.22), up: v3(0.17, 0.20, 0.34), down: v3(0.12, 0.13, 0.22), fog: v3(0.075, 0.09, 0.17), zenith: v3(0.02, 0.03, 0.09), start: 50.0, end: 430.0, night: 1.0 }
+}
+fn blue_key() -> Key {
+    Key { height: -0.10, light: v3(0.13, 0.13, 0.20), up: v3(0.26, 0.27, 0.45), down: v3(0.19, 0.18, 0.28), fog: v3(0.34, 0.26, 0.38), zenith: v3(0.08, 0.09, 0.25), start: 56.0, end: 450.0, night: 0.86 }
+}
+fn dusk_key() -> Key {
+    Key { height: 0.02, light: v3(0.62, 0.32, 0.20), up: v3(0.35, 0.36, 0.55), down: v3(0.25, 0.23, 0.33), fog: v3(0.86, 0.52, 0.40), zenith: v3(0.23, 0.20, 0.44), start: 70.0, end: 480.0, night: 0.55 }
+}
+/// The same moment in the morning: paler and pinker.
+fn dawn_key() -> Key {
+    Key { height: 0.02, light: v3(0.58, 0.38, 0.30), up: v3(0.39, 0.42, 0.57), down: v3(0.28, 0.28, 0.36), fog: v3(0.86, 0.64, 0.58), zenith: v3(0.27, 0.32, 0.55), start: 70.0, end: 480.0, night: 0.55 }
+}
+fn gold_key() -> Key {
+    Key { height: 0.24, light: v3(0.80, 0.57, 0.34), up: v3(0.50, 0.49, 0.56), down: v3(0.38, 0.34, 0.34), fog: v3(0.86, 0.74, 0.62), zenith: v3(0.27, 0.38, 0.62), start: 80.0, end: 500.0, night: 0.10 }
+}
+fn day_key() -> Key {
+    Key { height: 0.55, light: v3(0.66, 0.60, 0.48), up: v3(0.54, 0.58, 0.66), down: v3(0.40, 0.38, 0.38), fog: v3(0.70, 0.78, 0.84), zenith: v3(0.27, 0.47, 0.74), start: 90.0, end: 520.0, night: 0.0 }
+}
+
+fn key_mix(a: Key, b: Key, t: f32) -> Key {
+    Key {
+        height: lerpf(a.height, b.height, t),
+        light: a.light.lerp(b.light, t),
+        up: a.up.lerp(b.up, t),
+        down: a.down.lerp(b.down, t),
+        fog: a.fog.lerp(b.fog, t),
+        zenith: a.zenith.lerp(b.zenith, t),
+        start: lerpf(a.start, b.start, t),
+        end: lerpf(a.end, b.end, t),
+        night: lerpf(a.night, b.night, t),
+    }
+}
+
+/// The colours at a height of the sun (`high`) and where it is along the way (`sun_x`, which tells dawn from dusk).
+pub fn sky_key(high: f32, sun_x: f32) -> Key {
+    let night: Key = night_key()
+    let blue: Key = blue_key()
+    let dusk: Key = key_mix(dusk_key(), dawn_key(), smooth(-0.3, 0.3, sun_x))
+    let gold: Key = gold_key()
+    let day: Key = day_key()
+    if high < night.height { return night }
+    if high <= blue.height { return key_mix(night, blue, smooth(night.height, blue.height, high)) }
+    if high <= dusk.height { return key_mix(blue, dusk, smooth(blue.height, dusk.height, high)) }
+    if high <= gold.height { return key_mix(dusk, gold, smooth(dusk.height, gold.height, high)) }
+    if high <= day.height { return key_mix(gold, day, smooth(gold.height, day.height, high)) }
+    day
+}
+
+/// The air greys the colour: `much` is how much of it the cloud takes, `dark` how dark the rain and storm make it.
+fn grey(c: Vec3, much: f32, cover: f32, dark: f32) -> Vec3 {
+    let l: f32 = c.dot(v3(0.30, 0.55, 0.15))
+    c.lerp(v3(0.95, 1.0, 1.06).scale(l), cover * much).scale(1.0 - dark)
+}
+
+/// The haze of the air as it is drawn: the exponential density that is half of it halfway between the start and the end of the fog.
+pub fn fog_density(start: f32, end: f32) -> f32 {
+    0.6931472 / ((start + end) * 0.5)
+}
+
+/// The look at an hour in some air. Continuous over the whole day, midnight included.
+pub fn look(hour: f32, air: Air) -> Look {
+    let sun: Vec3 = sun_way(hour)
+    let moon: Vec3 = v3(0.0 - sun.x, 0.0 - sun.y, sun.z)
+    let high: f32 = sun.y
+    let k: Key = sky_key(high, sun.x)
+
+    // ---- the air greys and darkens it
+    let cover: f32 = smooth(0.30, 0.92, air.cloud)
+    let day: f32 = 1.0 - k.night
+    let dark: f32 = (0.12 * cover + 0.16 * air.rain + 0.22 * air.storm) * (0.15 + 0.85 * day)
+    let shine: f32 = clampf(1.0 - 0.8 * cover - 0.1 * air.rain - 0.5 * air.fog, 0.10, 1.0)
+    let by_moon: f32 = lerpf(1.0, lerpf(0.4, 1.0, smooth(0.0, 0.4, moon.y)), smooth(-0.02, -0.26, high))
+    let bolt: Vec3 = v3(0.62, 0.68, 0.86).scale(air.flash)
+    let lum: f32 = k.fog.dot(v3(0.30, 0.55, 0.15))
+    let mist: Vec3 = v3(lum * 0.98, lum, lum * 1.03)
+    let fog: Vec3 = grey(k.fog, 0.9, cover, dark).lerp(mist, clampf(air.fog * 0.85, 0.0, 1.0)).add(bolt.scale(0.35))
+
+    let fog_end: f32 = lerpf(lerpf(lerpf(k.end, 320.0, air.rain), 230.0, air.storm), 105.0, air.fog)
+    let fog_start: f32 = lerpf(lerpf(k.start, 34.0, air.rain.max(air.storm)), 3.0, air.fog)
+
+    // Lamps go on with the falling sun, and by day in rain, thick fog and storms.
+    let falls: f32 = smooth(0.08, 0.35, air.rain)
+    let gloom: f32 = falls.max(smooth(0.35, 0.75, air.fog)).max(smooth(0.15, 0.45, air.storm))
+    let lamps: f32 = (1.0 - smooth(0.02, 0.20, high)).max(gloom)
+
+    let warm: f32 = smooth(-0.24, -0.02, high) * (1.0 - smooth(0.12, 0.5, high))
+    let glow_amount: f32 = warm * 0.6 * (1.0 - 0.8 * cover) * (1.0 - air.fog)
+
+    Look {
+        sun,
+        light: k.light.scale(shine * by_moon).add(bolt.scale(0.5)),
+        ambient_up: grey(k.up, 0.7, cover, dark).add(bolt.scale(0.55)),
+        ambient_down: grey(k.down, 0.6, cover, dark).add(bolt.scale(0.3)),
+        fog,
+        fog_start,
+        fog_end,
+        zenith: grey(k.zenith, 0.85, cover, dark).lerp(fog, 0.35 * cover + 0.62 * air.fog).add(bolt.scale(0.4)),
+        glow: v3(1.0, 0.56, 0.28),
+        glow_amount,
+        night: k.night,
+        lamps,
+    }
+}
+
+test "day, dusk and night look as they did in the game" {
+    let air: Air = Air {}
+    let day: Look = look(12.0, air)
+    let dusk: Look = look(17.918, air)
+    let night: Look = look(0.0, air)
+    assert day.light.dist(v3(0.66, 0.60, 0.48)) < 0.01 && day.fog.dist(v3(0.70, 0.78, 0.84)) < 0.01 && day.night == 0.0
+    assert dusk.light.dist(v3(0.62, 0.32, 0.20)) < 0.03 && dusk.fog.dist(v3(0.86, 0.52, 0.40)) < 0.03
+    assert night.light.dist(v3(0.10, 0.13, 0.22)) < 0.01 && night.zenith.dist(v3(0.02, 0.03, 0.09)) < 0.01 && night.night == 1.0
+    assert day.fog_end == 520.0 && night.fog_end == 430.0
+}
+
+test "the night stays readable: the ambient light there is not black" {
+    let night: Look = look(0.0, Air {})
+    let up: f32 = night.ambient_up.dot(v3(0.33, 0.33, 0.33))
+    assert up > 0.12 && up < 0.3
+    let rainy: Look = look(0.0, Air { rain: 1.0, cloud: 1.0, storm: 1.0 })
+    assert rainy.ambient_up.dot(v3(0.33, 0.33, 0.33)) > 0.05
+}
+
+test "lamps are off by day and on by night, in a storm at noon too" {
+    assert look(12.0, Air {}).lamps == 0.0
+    assert look(22.0, Air {}).lamps == 1.0
+    assert look(13.0, Air { cloud: 1.0, rain: 1.0, storm: 1.0 }).lamps > 0.9
+    assert look(13.0, Air { cloud: 0.5 }).lamps == 0.0
+}
+
+/// Four kinds of air for the jump test: clear, cloudy, rain, fog.
+fn sample_air(n: u64) -> Air {
+    if n == 0 { Air {} } else if n == 1 { Air { cloud: 0.5 } } else if n == 2 { Air { cloud: 0.9, rain: 0.6, wet: 1.0, puddles: 0.5 } } else { Air { fog: 1.0, cloud: 0.55 } }
+}
+
+test "the look never jumps, midnight included" {
+    for n in 0..4 {
+        let last: Look = look(23.995, sample_air(n))
+        for i in 0..4800 {
+            let now: Look = look(i.to_f32() * 0.005, sample_air(n))
+            assert now.light.dist(last.light) < 0.08 && now.zenith.dist(last.zenith) < 0.08
+            last = now
+        }
+    }
+}

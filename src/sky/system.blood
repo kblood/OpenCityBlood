@@ -1,12 +1,131 @@
-// The day clock, sun, sky, weather and street lamps.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// Port of crates/oc-sky/src/plugin.rs (the clock and the weather) and the N key of src/game.rs. Drawing is in draw.blood.
+//
+//   think  the N key, the clock, the weather (and thunder), the board's weather, the save and the restore
+//   react  nothing: the sky has no answers to give
+//   draw   the sky, the street lamps and the rain
+//
+// Not ported: the snow (no season, no orders), the windows and shops (no night life yet), the sky's own cloud pictures
+// (the host draws its clouds from the colours), and the weather orders of a sequence.
 namespace oc.sky
 
 pub struct State {
     pub seen: u64
+    pub sky: Skies
+    /// Where the rain drops are, each as a position in a box of 24 by 24 metres and 16 high, in 0 to 1.
+    pub drops: Vec<Vec3>
+    /// The mesh of one streak of rain.
+    pub streak: u32
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
+const SEED_BITS: u64 = 4294967296
+
+/// The weather the rest of the game sees, from the air.
+pub fn weather_of(air: Air) -> Weather {
+    Weather { rain: air.rain, fog: air.fog, cloud: air.cloud, wet: air.wet, wind: air.wind }
+}
+
+/// Starts the day at ten, makes the plan from the board's dice and the rain's streak.
+pub fn init(mut b: Board, mut lib: Library) -> State {
+    b.clock.hour = FIRST_HOUR
+    b.clock.day = 1
+    let high: u64 = b.dice.roll().to_u64()
+    let low: u64 = b.dice.roll().to_u64()
+    let seed: u64 = high * SEED_BITS + low
+    let drops: Vec<Vec3> = []
+    for _ in 0..RAIN_DROPS {
+        let x: f32 = b.dice.unit()
+        let y: f32 = b.dice.unit()
+        let z: f32 = b.dice.unit()
+        drops.push(v3(x, y, z))
+    }
+    let streak: u32 = lib.add(streak_mesh())
+    let s: State = State { seen: 0, sky: new_skies(seed), drops, streak }
+    b.weather = weather_of(s.sky.air())
+    s
+}
+
+/// The N key: on to the next of noon, dusk and midnight, with its name on the HUD.
+fn next_hour(mut b: Board) {
+    let m: u8 = next_hour_mark(b.clock.hour)
+    let h: f32 = mark_hour(m)
+    if h < b.clock.hour {
+        b.clock.day += 1
+    }
+    b.clock.hour = h
+    b.notice(mark_name(m))
+}
+
+/// Writes the clock and the sky to the save: the day, the hour in thousandths, the kind, the road in thousandths.
+fn save_sky(s: State, mut b: Board) {
+    let day: u32 = b.clock.day
+    let hour: i64 = (b.clock.hour * 1000.0).round().to_i64()
+    let kind: str = kind_name(s.sky.kind)
+    let wet: i64 = (s.sky.wet * 1000.0).round().to_i64()
+    let puddles: i64 = (s.sky.puddles * 1000.0).round().to_i64()
+    let text: str = "$day $hour $kind $wet $puddles"
+    b.saves.insert("sky", text)
+}
+
+/// A whole number from its digits, or -1 when the text is not one (or is too long to be one here).
+fn number_of(text: str) -> i64 {
+    if text.len() == 0 || text.len() > 12 { return -1 }
+    let n: i64 = 0
+    for i in 0..text.len() {
+        let c: u8 = text.byte(i)
+        if c < 48 || c > 57 { return -1 }
+        n = n * 10 + (c - 48).to_i64()
+    }
+    n
+}
+
+/// Reads the save back. A save that does not read is ignored.
+fn load_sky(mut s: State, mut b: Board) {
+    if b.saves.lookup("sky") is .Some(text) {
+        let parts: Vec<str> = text.split(" ")
+        if parts.len() != 5 { return }
+        let day: i64 = number_of(parts[0])
+        let hour: i64 = number_of(parts[1])
+        let wet: i64 = number_of(parts[3])
+        let puddles: i64 = number_of(parts[4])
+        if day < 0 || hour < 0 || wet < 0 || puddles < 0 { return }
+        if kind_named(parts[2]) is .Some(kind) {
+            b.clock.day = day.to_u32()
+            b.clock.hour = wrap_hour(hour.to_f32() / 1000.0)
+            s.sky.resume(kind, wet.to_f32() / 1000.0, puddles.to_f32() / 1000.0)
+        }
+    }
+}
+
+pub fn think(mut s: State, mut b: Board) {
+    let asked: bool = false
+    let told: bool = false
+    for m in b.read(mut s.seen) {
+        match m {
+            .Saving => { asked = true }
+            .Restored => { told = true }
+            _ => {}
+        }
+    }
+    if asked { save_sky(s, mut b) }
+    if told { load_sky(mut s, mut b) }
+
+    if b.pressed.focus == .Game && b.pressed.now(.NextHour) {
+        next_hour(mut b)
+    }
+
+    let dt: f32 = b.clock.dt
+    run_clock(mut b, dt)
+
+    let fresh: Vec<Strike> = s.sky.advance(dt)
+    for i in 0..fresh.len() {
+        let st: Strike = fresh[i]
+        let n: u32 = st.distance.to_u32() % 5 + 1
+        let me: Vec3 = b.me().at
+        let at: Vec3 = me.add(v3(st.bearing.sin() * st.distance, 0.0, st.bearing.cos() * st.distance))
+        b.send(.PlaySound { name: "thunder/thunder_$n", near: true, at, volume: 0.5 + 0.5 * st.power, pitch: 1.0 })
+    }
+
+    b.weather = weather_of(s.sky.air())
+}
+
 pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}

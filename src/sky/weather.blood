@@ -1,0 +1,401 @@
+// Port of crates/oc-sky/src/weather.rs without snow (the plan never asks for snow unless a season or an order does, and
+// this port has neither). Weather by a plan: a seed gives the same days at any frame rate. One kind follows another
+// slowly; wind veers and gusts, the road gets wet in minutes and dries in quarters of an hour, and a storm throws lightning.
+namespace oc.sky
+
+const TICK: f32 = 0.25
+const FRAC_PI_2: f32 = 1.5707964
+
+@derive(Copy, Eq)
+pub enum WeatherKind {
+    Clear
+    Cloudy
+    Overcast
+    Rain
+    Storm
+    Fog
+}
+
+pub fn kind_name(k: WeatherKind) -> str {
+    match k {
+        .Clear => "clear",
+        .Cloudy => "cloudy",
+        .Overcast => "overcast",
+        .Rain => "rain",
+        .Storm => "storm",
+        .Fog => "fog",
+    }
+}
+
+pub fn kind_named(name: str) -> Option<WeatherKind> {
+    if name == "clear" { .Some(.Clear) } else if name == "cloudy" { .Some(.Cloudy) } else if name == "overcast" { .Some(.Overcast) } else if name == "rain" { .Some(.Rain) } else if name == "storm" { .Some(.Storm) } else if name == "fog" { .Some(.Fog) } else { .None }
+}
+
+/// What a kind is like: cloud, rain, fog, storm (0 to 1), mean wind in metres a second, and how gusty it is.
+@derive(Copy)
+pub struct Level {
+    pub cloud: f32
+    pub rain: f32
+    pub fog: f32
+    pub storm: f32
+    pub wind: f32
+    pub gust: f32
+}
+
+fn level_of(k: WeatherKind) -> Level {
+    match k {
+        .Clear => Level { cloud: 0.06, rain: 0.0, fog: 0.0, storm: 0.0, wind: 2.5, gust: 0.15 },
+        .Cloudy => Level { cloud: 0.52, rain: 0.0, fog: 0.0, storm: 0.0, wind: 4.0, gust: 0.25 },
+        .Overcast => Level { cloud: 0.88, rain: 0.0, fog: 0.04, storm: 0.0, wind: 4.5, gust: 0.25 },
+        .Rain => Level { cloud: 0.92, rain: 0.55, fog: 0.08, storm: 0.0, wind: 6.0, gust: 0.4 },
+        .Storm => Level { cloud: 1.0, rain: 1.0, fog: 0.14, storm: 1.0, wind: 12.0, gust: 0.9 },
+        .Fog => Level { cloud: 0.55, rain: 0.0, fog: 1.0, storm: 0.0, wind: 1.2, gust: 0.05 },
+    }
+}
+
+/// How long a kind stays (seconds, low and high).
+fn stays_of(k: WeatherKind) -> Vec2 {
+    match k {
+        .Clear => v2(300.0, 900.0),
+        .Cloudy => v2(180.0, 480.0),
+        .Overcast => v2(180.0, 420.0),
+        .Rain => v2(150.0, 420.0),
+        .Storm => v2(90.0, 240.0),
+        .Fog => v2(150.0, 360.0),
+    }
+}
+
+/// A kind that may come next, and its weight.
+@derive(Copy)
+pub struct Pick {
+    pub kind: WeatherKind
+    pub weight: f32
+}
+
+fn pick(k: WeatherKind, weight: f32) -> Pick { Pick { kind: k, weight } }
+
+/// What may follow a kind, with the weights.
+fn follows(k: WeatherKind) -> Vec<Pick> {
+    let v: Vec<Pick> = []
+    match k {
+        .Clear => {
+            v.push(pick(.Cloudy, 0.55))
+            v.push(pick(.Fog, 0.10))
+            v.push(pick(.Overcast, 0.10))
+            v.push(pick(.Rain, 0.05))
+        }
+        .Cloudy => {
+            v.push(pick(.Clear, 0.35))
+            v.push(pick(.Overcast, 0.30))
+            v.push(pick(.Rain, 0.15))
+            v.push(pick(.Fog, 0.08))
+        }
+        .Overcast => {
+            v.push(pick(.Cloudy, 0.25))
+            v.push(pick(.Rain, 0.35))
+            v.push(pick(.Fog, 0.15))
+            v.push(pick(.Clear, 0.10))
+            v.push(pick(.Storm, 0.05))
+        }
+        .Rain => {
+            v.push(pick(.Overcast, 0.40))
+            v.push(pick(.Cloudy, 0.15))
+            v.push(pick(.Storm, 0.20))
+            v.push(pick(.Fog, 0.10))
+            v.push(pick(.Clear, 0.05))
+        }
+        .Storm => {
+            v.push(pick(.Rain, 0.65))
+            v.push(pick(.Overcast, 0.25))
+            v.push(pick(.Cloudy, 0.10))
+        }
+        .Fog => {
+            v.push(pick(.Clear, 0.40))
+            v.push(pick(.Cloudy, 0.35))
+            v.push(pick(.Overcast, 0.20))
+            v.push(pick(.Rain, 0.05))
+        }
+    }
+    v
+}
+
+/// One lightning strike: up to three strokes close together.
+@derive(Copy)
+pub struct Strike {
+    pub seconds: f64
+    pub strokes: u32
+    pub gap: f32
+    pub power: f32
+    pub distance: f32
+    /// From the listener, on the ground: x is sin, z is cos.
+    pub bearing: f32
+}
+
+/// The light of a strike at a time: each stroke flashes and dies away in about a twentieth of a second.
+pub fn Strike.flash(s: Strike, seconds: f64) -> f32 {
+    let total: f32 = 0.0
+    for i in 0..s.strokes {
+        let age: f32 = (seconds - s.seconds).to_f32() - i.to_f32() * s.gap
+        if age >= 0.0 {
+            total += s.power * (1.0 - 0.28 * i.to_f32()) * (0.0 - age / 0.055).exp()
+        }
+    }
+    total
+}
+
+/// The natural logarithm of x in (0, 1]: halved until it is near 1, then the series of atanh.
+fn ln01(x: f32) -> f32 {
+    let m: f32 = x
+    let halvings: f32 = 0.0
+    while m < 0.5 {
+        m *= 2.0
+        halvings += 1.0
+    }
+    let z: f32 = (m - 1.0) / (m + 1.0)
+    let z2: f32 = z * z
+    let term: f32 = z
+    let sum: f32 = 0.0
+    for i in 0..8u32 {
+        sum += term / (2.0 * i.to_f32() + 1.0)
+        term *= z2
+    }
+    2.0 * sum - halvings * 0.6931472
+}
+
+/// The wait to the next bolt in a storm, from a uniform `u` in [0, 1) and the mean; a few seconds to a minute and a half.
+fn bolt_wait(u: f32, mean: f32) -> f32 {
+    clampf(0.0 - ln01(1.0 - u) * mean, 2.0, 80.0)
+}
+
+fn ease(a: f32, b: f32, up_low: f32, up_high: f32, down_low: f32, down_high: f32, t: f32) -> f32 {
+    if b > a { a + (b - a) * smooth(up_low, up_high, t) } else { a + (b - a) * smooth(down_low, down_high, t) }
+}
+
+/// The plan: what the sky is, how it is turning, the road, the wind and the lightning.
+pub struct Skies {
+    pub kind: WeatherKind
+    /// The level the change began from.
+    pub from: Level
+    /// Seconds into the change, and how long it takes; then how long the kind stays.
+    pub turned: f32
+    pub turning: f32
+    pub stays: f32
+    pub wet: f32
+    pub puddles: f32
+    pub heading: f32
+    pub goal: f32
+    /// Four phases for the gusts.
+    pub phases: Vec<f32>
+    /// The streams: the plan (kinds and times), the wind, and the lightning. Each is its own, so one more gust never changes the plan.
+    pub plan: Dice
+    pub blow: Dice
+    pub bolts: Dice
+    pub bolt_on: bool
+    pub bolt_left: f32
+    pub strikes: Vec<Strike>
+    pub seconds: f64
+    /// Time that has come but not yet been taken in ticks.
+    pub rest: f32
+}
+
+/// A new sky, the clear one, from a seed.
+pub fn new_skies(seed: u64) -> Skies {
+    let plan: Dice = dice(seed)
+    let blow: Dice = dice(seed ^ 0x5711_AD5E_ED00_0001)
+    let bolts: Dice = dice(seed ^ 0xB017_0000_B017_0000)
+    let k: WeatherKind = .Clear
+    let heading: f32 = blow.between(0.0, TAU)
+    let phases: Vec<f32> = []
+    for _ in 0..4 {
+        phases.push(blow.between(0.0, TAU))
+    }
+    let span: Vec2 = stays_of(k)
+    let stays: f32 = plan.between(span.x, span.y)
+    Skies {
+        kind: k, from: level_of(k), turned: 1.0, turning: 1.0, stays, wet: 0.0, puddles: 0.0, heading, goal: heading,
+        phases, plan, blow, bolts, bolt_on: false, bolt_left: 0.0, strikes: [], seconds: 0.0, rest: 0.0,
+    }
+}
+
+/// The same sky as it was saved: the kind and the road. The lightning and the turning start afresh.
+pub fn Skies.resume(mut k: Skies, kind: WeatherKind, wet: f32, puddles: f32) {
+    k.kind = kind
+    k.from = level_of(kind)
+    k.turned = 1.0
+    k.turning = 1.0
+    k.wet = clampf(wet, 0.0, 1.0)
+    k.puddles = clampf(puddles, 0.0, 1.0)
+}
+
+/// The level now: the kind it turns to, eased from the one before.
+pub fn Skies.level(k: Skies) -> Level {
+    let a: Level = k.from
+    let b: Level = level_of(k.kind)
+    let t: f32 = clampf((k.turned + k.rest) / k.turning, 0.0, 1.0)
+    Level {
+        cloud: ease(a.cloud, b.cloud, 0.0, 1.0, 0.0, 1.0, t),
+        rain: ease(a.rain, b.rain, 0.3, 1.0, 0.0, 0.7, t),
+        fog: ease(a.fog, b.fog, 0.0, 1.0, 0.0, 1.0, t),
+        storm: ease(a.storm, b.storm, 0.5, 1.0, 0.0, 0.5, t),
+        wind: ease(a.wind, b.wind, 0.0, 1.0, 0.0, 1.0, t),
+        gust: ease(a.gust, b.gust, 0.0, 1.0, 0.0, 1.0, t),
+    }
+}
+
+/// Turns to a kind over `seconds`.
+pub fn Skies.turn(mut k: Skies, kind: WeatherKind, seconds: f32) {
+    k.from = k.level()
+    k.kind = kind
+    k.turned = 0.0
+    k.turning = seconds
+    let span: Vec2 = stays_of(kind)
+    k.stays = k.plan.between(span.x, span.y)
+    k.goal = k.heading + k.blow.between(-1.0, 1.0) * FRAC_PI_2
+}
+
+/// Seconds since this sky began, as the strikes count them.
+pub fn Skies.now(k: Skies) -> f64 {
+    k.seconds + k.rest.to_f64()
+}
+
+/// One fixed tick of the plan.
+pub fn Skies.tick(mut k: Skies) {
+    k.seconds += TICK.to_f64()
+    k.turned += TICK
+    if k.turned > k.turning {
+        k.stays -= TICK
+        if k.stays <= 0.0 {
+            let list: Vec<Pick> = follows(k.kind)
+            let total: f32 = 0.0
+            for i in 0..list.len() {
+                total += list[i].weight
+            }
+            let left: f32 = k.plan.unit() * total
+            let chosen: WeatherKind = list[0].kind
+            let found: bool = false
+            for i in 0..list.len() {
+                if !found {
+                    left -= list[i].weight
+                    if left < 0.0 {
+                        chosen = list[i].kind
+                        found = true
+                    }
+                }
+            }
+            let seconds: f32 = k.plan.between(40.0, 80.0)
+            k.turn(chosen, seconds)
+        }
+    }
+    let now: Level = k.level()
+    k.heading += (k.goal - k.heading) * (1.0 - (0.0 - TICK / 45.0).exp())
+
+    // ---- the road: wet in minutes, dry in quarters of an hour, puddles where it rains hard
+    if now.rain < 0.05 {
+        let dry: f32 = (1.0 + 0.5 * now.wind / 12.0) * (1.0 - 0.6 * now.cloud)
+        k.wet -= TICK / 240.0 * dry
+        k.puddles -= TICK / 700.0 * dry
+    }
+    k.wet += (now.rain * 0.05 + now.fog * 0.002) * TICK
+    k.puddles = clampf(k.puddles + (now.rain - 0.22).max(0.0) / 150.0 * TICK, 0.0, 1.0)
+    k.wet = clampf(k.wet, 0.9 * k.puddles, 1.0)
+
+    // ---- lightning: only in a storm that is nearly there
+    if now.storm <= 0.2 {
+        k.bolt_on = false
+        return
+    }
+    let mean: f32 = 45.0 + (8.0 - 45.0) * now.storm
+    let first: f32 = if k.bolt_on { k.bolt_left } else { bolt_wait(k.bolts.unit(), mean) }
+    let left: f32 = first - TICK
+    k.bolt_on = true
+    if left > 0.0 {
+        k.bolt_left = left
+    } else {
+        k.bolt_left = bolt_wait(k.bolts.unit(), mean)
+        let far: f32 = k.bolts.unit()
+        let distance: f32 = 250.0 + far * far * 6000.0
+        let strokes: u32 = 1 + (k.bolts.unit() * 3.0).to_u32()
+        let gap: f32 = k.bolts.between(0.09, 0.21)
+        let power: f32 = clampf((0.45 + 0.55 * k.bolts.unit()) * (1.15 - distance / 9000.0), 0.15, 1.0)
+        let bearing: f32 = k.bolts.between(0.0, TAU)
+        k.strikes.push(Strike { seconds: k.seconds, strokes, gap, power, distance, bearing })
+    }
+}
+
+/// Goes on by `dt` seconds in fixed ticks. Returns the lightning that began in them.
+pub fn Skies.advance(mut k: Skies, dt: f32) -> Vec<Strike> {
+    let fresh: Vec<Strike> = []
+    k.rest += clampf(dt, 0.0, 30.0)
+    while k.rest >= TICK {
+        k.rest -= TICK
+        let kept: Vec<Strike> = []
+        for i in 0..k.strikes.len() {
+            let x: Strike = k.strikes[i]
+            if k.seconds - x.seconds < 1.0 { kept.push(x) }
+        }
+        k.strikes = kept
+        let before: u64 = k.strikes.len()
+        k.tick()
+        for i in before..k.strikes.len() {
+            fresh.push(k.strikes[i])
+        }
+    }
+    fresh
+}
+
+/// A wave of the clock, from -1 to 1, that never repeats the same way.
+fn wave(t: f32, speed: f32, phase: f32) -> f32 {
+    let a: f32 = t * speed + phase
+    let r: f32 = a - (a / TAU).floor() * TAU
+    r.sin()
+}
+
+/// The air now: the level, the road, the flash of lightning and the wind, which gusts.
+pub fn Skies.air(k: Skies) -> Air {
+    let l: Level = k.level()
+    let t: f32 = k.now().to_f32()
+    let n: f32 = 0.5 + 0.5 * (0.5 * wave(t, 0.9, k.phases[0]) + 0.3 * wave(t, 2.1, k.phases[1]) + 0.2 * wave(t, 4.7, k.phases[2]))
+    let speed: f32 = l.wind * (0.8 + 0.4 * n + 1.1 * smooth(0.45, 0.95, n) * l.gust)
+    let heading: f32 = k.heading + 0.3 * wave(t, 0.05, k.phases[3])
+    let bolt: f32 = 0.0
+    let now: f64 = k.now()
+    for i in 0..k.strikes.len() {
+        bolt += k.strikes[i].flash(now)
+    }
+    Air {
+        cloud: l.cloud,
+        rain: l.rain,
+        fog: l.fog,
+        storm: l.storm,
+        wet: k.wet,
+        puddles: k.puddles,
+        flash: clampf(bolt, 0.0, 1.0),
+        wind: v2(heading.sin(), heading.cos()).scale(speed),
+    }
+}
+
+test "a bolt waits between two and eighty seconds, and the logarithm is right" {
+    assert bolt_wait(0.0, 45.0) == 2.0
+    assert bolt_wait(0.999, 45.0) == 80.0
+    assert (ln01(0.5) + 0.6931472).abs() < 0.0001 && ln01(1.0).abs() < 0.0001
+}
+
+test "every weather has a level, a stay and something that may follow it" {
+    let kinds: Vec<WeatherKind> = []
+    kinds.push(.Clear)
+    kinds.push(.Cloudy)
+    kinds.push(.Overcast)
+    kinds.push(.Rain)
+    kinds.push(.Storm)
+    kinds.push(.Fog)
+    for i in 0..kinds.len() {
+        let k: WeatherKind = kinds[i]
+        let span: Vec2 = stays_of(k)
+        assert span.x > 0.0 && span.y > span.x
+        assert level_of(k).cloud >= 0.0 && level_of(k).cloud <= 1.0
+        assert follows(k).len() >= 2
+    }
+    let fog: Option<WeatherKind> = kind_named("fog")
+    assert fog.is_some() && kind_named("snow").is_none()
+    assert kind_name(.Storm) == "storm"
+}

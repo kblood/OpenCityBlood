@@ -1,0 +1,79 @@
+// What the sky puts in the picture each frame: the sky's colours, the street lamps near the lens, and the rain.
+// Cheap on purpose: the rain is a fixed set of streaks round the lens, and only as many as the rain asks for.
+namespace oc.sky
+
+/// How many streaks of rain there can be round the lens, at the heaviest rain.
+const RAIN_DROPS: u64 = 110
+/// Street lamps that light the picture: at most this many, and only within this reach of the lens.
+const LAMP_LIGHTS: u32 = 24
+const LAMP_REACH: f32 = 45.0
+const LAMP_RADIUS: f32 = 12.0
+
+/// One streak of rain: a thin upright block, one metre long.
+pub fn streak_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    m.block(v3(0.0, 0.35, 0.0), v3(0.03, 0.7, 0.03), 0.0, 0.0, WHITE, MAT_PLAIN, false)
+    m
+}
+
+/// The lamps of the city near the lens, as lights, after dusk. The lamps of tiles far away are not looked at.
+fn lamps_lit(b: Board, mut scene: Scene, eye: Vec3, level: f32) {
+    if level < 0.02 { return }
+    let count: u32 = 0
+    let colour: Vec3 = v3(1.0, 0.74, 0.42).scale(0.6 * level)
+    for i in 0..b.city.tiles.len() {
+        let tile_min_x: f32 = b.city.tiles[i].min_x - LAMP_REACH
+        let tile_max_x: f32 = b.city.tiles[i].max_x + LAMP_REACH
+        let tile_min_z: f32 = b.city.tiles[i].min_z - LAMP_REACH
+        let tile_max_z: f32 = b.city.tiles[i].max_z + LAMP_REACH
+        if eye.x > tile_min_x && eye.x < tile_max_x && eye.z > tile_min_z && eye.z < tile_max_z {
+            for k in 0..b.city.tiles[i].lamps.len() {
+                let at: Vec3 = b.city.tiles[i].lamps[k].bulb
+                if count < LAMP_LIGHTS && eye.dist(at) < LAMP_REACH {
+                    scene.light(at, colour, LAMP_RADIUS)
+                    count += 1
+                }
+            }
+        }
+    }
+}
+
+/// The rain: the first streaks of the set, falling round the lens. `amount` is how hard it rains, 0 to 1.
+fn rain_drawn(s: State, mut scene: Scene, eye: Vec3, amount: f32, seconds: f64) {
+    if amount < 0.03 { return }
+    let n: u64 = (amount * RAIN_DROPS.to_f32()).round().to_u64()
+    let t: f32 = seconds.to_f32()
+    for i in 0..n {
+        let d: Vec3 = s.drops[i]
+        let x: f32 = eye.x + (d.x - 0.5) * 24.0
+        let z: f32 = eye.z + (d.z - 0.5) * 24.0
+        let fall: f32 = d.y - t * 0.9
+        let h: f32 = fall - fall.floor()
+        scene.draws.push(DrawItem { mesh: s.streak, at: v3(x, eye.y - 3.0 + 16.0 * h, z), tint: rgba(205, 215, 235, 140), flags: DRAW_BLEND })
+    }
+}
+
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    let air: Air = s.sky.air()
+    let look_now: Look = look(b.clock.hour, air)
+    let eye: Vec3 = scene.lens.eye
+
+    scene.sky.sun = look_now.sun
+    scene.sky.sun_color = look_now.light
+    scene.sky.ambient = look_now.ambient_up.lerp(look_now.ambient_down, 0.5)
+    scene.sky.top = look_now.zenith
+    scene.sky.horizon = look_now.fog.lerp(look_now.glow, 0.6 * look_now.glow_amount)
+    scene.sky.fog = fog_density(look_now.fog_start, look_now.fog_end)
+    scene.sky.night = look_now.night
+    scene.sky.cloud = air.cloud
+    scene.sky.wet = air.wet
+
+    lamps_lit(b, mut scene, eye, look_now.lamps)
+    rain_drawn(s, mut scene, eye, air.rain, b.clock.seconds)
+}
+
+test "the rain is a set of streaks and the streak is upright" {
+    let m: MeshData = streak_mesh()
+    assert m.indices.len() > 0 && m.vertices.len() > 0
+    assert RAIN_DROPS == 110 && LAMP_LIGHTS == 24
+}

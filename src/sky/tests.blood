@@ -1,0 +1,112 @@
+// Port of the weather tests of crates/oc-sky/src/tests.rs and of the save part of crates/oc-sky/src/plugin/tests.rs.
+// The clock, the look and the N key have their tests beside them (clock.blood, look.blood, draw.blood).
+namespace oc.sky
+
+/// Lets so many seconds pass, in ticks of a quarter second, and gives the lightning that began.
+fn wait_skies(mut k: Skies, seconds: u64) -> Vec<Strike> {
+    let all: Vec<Strike> = []
+    for _ in 0..(seconds * 4) {
+        let fresh: Vec<Strike> = k.advance(0.25)
+        for i in 0..fresh.len() {
+            all.push(fresh[i])
+        }
+    }
+    all
+}
+
+test "a seed gives the same weather at any frame rate" {
+    let slow: Skies = new_skies(7)
+    let fast: Skies = new_skies(7)
+    let same: bool = true
+    for _ in 0..60u32 {
+        // Thirty seconds at an eighth of a second, and at a sixty-fourth.
+        for _ in 0..240u32 {
+            let _a: Vec<Strike> = slow.advance(0.125)
+        }
+        for _ in 0..1920u32 {
+            let _b: Vec<Strike> = fast.advance(1.0 / 64.0)
+        }
+        if slow.kind != fast.kind || slow.wet != fast.wet || slow.heading != fast.heading {
+            same = false
+        }
+    }
+    assert same
+    let other: Skies = new_skies(8)
+    let _c: Vec<Strike> = other.advance(30.0)
+    assert other.heading != slow.heading
+}
+
+test "every weather comes, and the sky changes slowly from one moment to the next" {
+    let k: Skies = new_skies(1704)
+    let seen: Vec<WeatherKind> = []
+    seen.push(.Clear)
+    let last: Air = k.air()
+    // Ten hours of play in quarter seconds.
+    for _ in 0..144000u32 {
+        let _n: Vec<Strike> = k.advance(0.25)
+        let air: Air = k.air()
+        assert (air.cloud - last.cloud).abs() < 0.03 && (air.rain - last.rain).abs() < 0.03
+        assert (air.fog - last.fog).abs() < 0.03 && (air.storm - last.storm).abs() < 0.03
+        assert (air.wet - last.wet).abs() < 0.03 && air.wind.len() < 35.0 && air.flash <= 1.0
+        last = air
+        if !seen.contains(k.kind) {
+            seen.push(k.kind)
+        }
+    }
+    assert seen.len() >= 4
+}
+
+test "rain wets the road, and a storm throws lightning that is seen and then gone" {
+    let k: Skies = new_skies(3)
+    k.turn(.Rain, 5.0)
+    let quiet: Vec<Strike> = wait_skies(mut k, 120)
+    assert quiet.len() == 0
+    assert k.air().wet > 0.9 && k.air().puddles > 0.1
+
+    k.turn(.Storm, 5.0)
+    // The storm lasts ninety seconds or more: a minute of it is seen.
+    let struck: Vec<Strike> = wait_skies(mut k, 60)
+    assert struck.len() >= 3 && struck.len() <= 40
+    for i in 0..struck.len() {
+        let st: Strike = struck[i]
+        assert st.distance >= 250.0 && st.distance <= 6250.0
+        assert st.flash(st.seconds) > 0.1 && st.flash(st.seconds + 1.0) < 0.01
+    }
+    assert k.kind == .Storm
+}
+
+test "the save brings the day, the hour and the weather back" {
+    let b: Board = new_board(3)
+    let st: State = State { seen: 0, sky: new_skies(5), drops: [], streak: 0 }
+    b.clock.hour = 20.5
+    b.clock.day = 3
+    st.sky.resume(.Rain, 0.5, 0.25)
+    save_sky(st, mut b)
+    assert b.saves.contains("sky")
+
+    b.clock.hour = 9.0
+    b.clock.day = 1
+    st.sky.resume(.Clear, 0.0, 0.0)
+    load_sky(mut st, mut b)
+    assert b.clock.hour == 20.5 && b.clock.day == 3
+    assert st.sky.kind == .Rain && st.sky.wet == 0.5 && st.sky.puddles == 0.25
+}
+
+test "a save that does not read is ignored" {
+    let b: Board = new_board(3)
+    let st: State = State { seen: 0, sky: new_skies(5), drops: [], streak: 0 }
+    b.saves.insert("sky", "not a save")
+    load_sky(mut st, mut b)
+    assert b.clock.hour == FIRST_HOUR && st.sky.kind == .Clear
+    b.saves.insert("sky", "1 2 rain 3 4x")
+    load_sky(mut st, mut b)
+    assert b.clock.hour == FIRST_HOUR && st.sky.kind == .Clear
+    assert number_of("007") == 7 && number_of("12x") == -1 && number_of("") == -1
+}
+
+test "the weather for the board has the rain, fog, cloud, wet road and wind of the air" {
+    let air: Air = Air { cloud: 0.9, rain: 0.5, fog: 0.1, wet: 0.7, wind: v2(1.0, 2.0) }
+    let w: Weather = weather_of(air)
+    assert w.rain == 0.5 && w.fog == 0.1 && w.cloud == 0.9 && w.wet == 0.7 && w.wind.y == 2.0
+    assert w.snow == 0.0 && w.cover == 0.0
+}
