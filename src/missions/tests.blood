@@ -7,11 +7,11 @@ fn missions_dir() -> str needs { std.sys.Env } {
     "$root/assets/missions"
 }
 
-/// A board with the player on foot at the origin, a tenth of a second per step.
+/// A board with the player on foot at the origin, sixty steps a second.
 fn on_foot(mut b: Board) {
     b.people.push(Person { id: 1, owner: .Core, role: .Player, seed: 1, at: v3(0.0, 0.0, 0.0) })
     b.player = 1
-    b.clock.dt = 0.1
+    b.clock.dt = 1.0 / 60.0
 }
 
 /// A small mission: talk, go, a choice that pays 5 more, then a wait. It pays 100.
@@ -37,9 +37,13 @@ test "a hand-made mission runs to the end, pays its price and its choice, and sa
     let paid: i64 = -1
     let ended: bool = false
     let won: bool = false
-    for _ in 0..300 {
+    let asked: bool = false
+    for _ in 0..3000 {
         b.begin_frame()
-        b.pressed.just = [Action.Accept]
+        // Accept is pressed once, when the menu first stands open: it must not come back.
+        let press: bool = b.menu.owner == "missions" && !asked
+        if press { asked = true }
+        b.pressed.just = if press { [Action.Accept] } else { [] }
         run_step(mut s, mut b)
         for m in b.read(mut seen) {
             match m {
@@ -69,7 +73,7 @@ test "a step over its time limit fails with its reason, and E tries it again" {
     let mission: Mission = parse_mission(text)?
     let s: State = new_state([mission], 0)
     start_run(mut s, mut b, 0)
-    for _ in 0..10 {
+    for _ in 0..60 {
         b.begin_frame()
         run_step(mut s, mut b)
         if s.failed != "" { break }

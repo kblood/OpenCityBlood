@@ -122,6 +122,7 @@ fn begin_step(mut s: State, mut b: Board) {
     }
     s.spent = 0.0
     s.clear_for = 0.0
+    s.picked = false
     s.held = 0.0
     s.line = 0
     s.line_left = 0.0
@@ -189,13 +190,14 @@ fn talk(mut s: State, mut b: Board) -> bool {
             s.line += 1
         }
     }
-    s.line == n && s.line_left <= 0.0
+    near_ok && s.line == n && s.line_left <= 0.0
 }
 
 /// The menu of the picks: it opens for the step, and the player moves with Up and Down and takes one with Accept.
 fn choose(mut s: State, mut b: Board) -> bool {
     let mi = s.mi
     let g = s.goal
+    if s.picked { return true }
     if b.menu.owner == "" {
         let rows: Vec<MenuRow> = []
         for p in s.missions[mi].steps[g].picks {
@@ -214,6 +216,7 @@ fn choose(mut s: State, mut b: Board) -> bool {
     let _added: bool = s.tags.insert(tag)
     s.extra += s.missions[mi].steps[g].picks[pick].pays
     b.menu = closed_menu()
+    s.picked = true
     true
 }
 

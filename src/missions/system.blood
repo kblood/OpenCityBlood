@@ -35,6 +35,8 @@ pub struct State {
     pub spent: f32
     pub held: f32
     pub clear_for: f32
+    /// The choice of this step has been taken: the menu does not open again.
+    pub picked: bool
     pub line: u64
     pub line_left: f32
     pub taken: Vec<bool>
@@ -57,7 +59,7 @@ pub fn new_state(move missions: Vec<Mission>, broken: u64) -> State {
     }
     State {
         seen: 0, missions, done_keys: [], done_counts: [], givers, broken, running: false, mi: 0, goal: 0, failed: "", wait: 0.0,
-        spent: 0.0, held: 0.0, clear_for: 0.0, line: 0, line_left: 0.0, taken: [], tags: Set.new(), cast: [], cars: [], extra: 0,
+        spent: 0.0, held: 0.0, clear_for: 0.0, picked: false, line: 0, line_left: 0.0, taken: [], tags: Set.new(), cast: [], cars: [], extra: 0,
         noticed: false, heat: false, arrested: false,
     }
 }
