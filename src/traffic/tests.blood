@@ -1,0 +1,172 @@
+// Tests of the traffic: the numbers of the Bevy crate's own tests (follow.rs, signals.rs, street.rs) and the real graph.
+namespace oc.traffic
+
+test "a car stops behind a standing one and never touches it" {
+    // follow.rs: 120 m behind a standing car at 14 m/s, 30 s of 0.05 s steps.
+    let gap: f32 = 120.0
+    let speed: f32 = 14.0
+    for _ in 0..600u32 {
+        speed = (speed + follow_accel(speed, 14.0, gap, 0.0) * 0.05).max(0.0)
+        gap -= speed * 0.05
+        assert gap > 1.2
+    }
+    assert speed < 0.05 && gap < 3.0
+}
+
+test "a car on an empty road holds its limit and brakes no harder than 8.5 m/s squared" {
+    assert free_accel(14.0, 14.0).abs() < 0.001
+    assert free_accel(0.0, 14.0) == ACCEL
+    assert follow_accel(20.0, 14.0, 2.0, 0.0) >= 0.0 - MAX_BRAKE
+    assert slow_for(10.0, 0.0, 0.0, 1.0 / 60.0) == 0.0 - MAX_BRAKE
+}
+
+test "a car stops at a red lamp, and at amber only when it can stop comfortably" {
+    assert stops_for(RED, 30.0, 10.0)
+    assert !stops_for(GREEN, 0.5, 10.0)
+    // 10 m/s can stop in 10^2 / (2 * 3.2) = 15.6 m: closer than that it goes on.
+    assert stops_for(AMBER, 30.0, 10.0)
+    assert !stops_for(AMBER, 5.0, 10.0)
+}
+
+test "the main road rests green while nobody waits" {
+    let sig: Signal = new_signal("j:quiet", v2(0.0, 0.0), 0, 2.0)
+    for _ in 0..600u32 {
+        sig.step(0.1, false, false)
+    }
+    assert sig.lamp(0) == GREEN && sig.lamp(1) == RED
+}
+
+test "a side street gets its green when a car waits on it" {
+    // The main road has its green for 9 s at least, then the side street's car gets it within 15 s.
+    let sig: Signal = new_signal("j:side", v2(0.0, 0.0), 0, 2.0)
+    let got: bool = false
+    for _ in 0..150u32 {
+        sig.step(0.1, false, true)
+        if sig.lamp(1) == GREEN { got = true }
+    }
+    assert got
+}
+
+test "a busy junction gives each axis its green and never shows two at once, nor skips amber" {
+    let sig: Signal = new_signal("j:busy", v2(0.0, 0.0), 2, 2.0)
+    let seen0: u32 = 0
+    let seen1: u32 = 0
+    let was0: u8 = RED
+    let was1: u8 = RED
+    for _ in 0..3000u32 {
+        sig.step(0.1, true, true)
+        let l0: u8 = sig.lamp(0)
+        let l1: u8 = sig.lamp(1)
+        assert !(l0 != RED && l1 != RED)
+        assert !(was0 == GREEN && l0 == RED)
+        assert !(was1 == GREEN && l1 == RED)
+        if l0 == GREEN && was0 != GREEN { seen0 += 1 }
+        if l1 == GREEN && was1 != GREEN { seen1 += 1 }
+        was0 = l0
+        was1 = l1
+    }
+    assert seen0 >= 3 && seen1 >= 3
+}
+
+test "a car is made and cleared only out of the camera's sight, outside the spawn ring" {
+    let b: Board = new_board(1)
+    b.view.eye = v3(0.0, 2.0, 0.0)
+    b.view.forward = v3(0.0, 0.0, 1.0)
+    assert hidden(b, v3(0.0, 2.0, -50.0))
+    assert hidden(b, v3(50.0, 2.0, 0.5))
+    assert !hidden(b, v3(0.0, 2.0, 50.0))
+    // Nearer than 6 m the camera always sees it.
+    assert !hidden(b, v3(0.0, 2.0, -3.0))
+    assert !in_ring(27.9) && in_ring(28.0) && in_ring(129.9) && !in_ring(130.0)
+    assert FAR == 160.0
+    assert wanted_cars(0) == 18 && wanted_cars(1) == 30 && wanted_cars(2) == 44
+}
+
+test "a path reads its point and heading along the way" {
+    let p: Path = Path.of([v2(0.0, 0.0), v2(10.0, 0.0), v2(10.0, 5.0)])
+    assert p.total() == 15.0
+    assert p.point(4.0).x == 4.0 && p.point(4.0).y == 0.0
+    assert p.point(12.0).x == 10.0 && p.point(12.0).y == 2.0
+    assert p.heading(12.0).y == 1.0
+    assert p.heading(2.0).x == 1.0
+}
+
+test "the real graph has its 500 lanes, 1292 turns and 61 signals" {
+    provide { std.sys.Host } {
+        let root: str = std.sys.Env.var("OC_ROOT") ?? ""
+        let net: Net = load_net("$root/assets/city/graph.json")?
+        assert net.edges.len() == 1792
+        assert net.lanes.len() == 500
+        assert net.signals.len() == 61
+        assert net.sig_ids.len() == 61
+    }
+}
+
+test "every lane leads on to a turn and every turn to a lane" {
+    provide { std.sys.Host } {
+        let root: str = std.sys.Env.var("OC_ROOT") ?? ""
+        let net: Net = load_net("$root/assets/city/graph.json")?
+        for k in 0..net.edges.len() {
+            assert net.edges[k].next.len() > 0
+            for j in 0..net.edges[k].next.len() {
+                let n: u64 = net.edges[k].next[j]
+                assert net.edges[n].lane != net.edges[k].lane
+            }
+        }
+        let stopped: u64 = 0
+        for k in 0..net.edges.len() {
+            if net.edges[k].signal >= 0 {
+                stopped += 1
+            }
+        }
+        assert stopped > 0
+    }
+}
+
+test "a car on the road drives on, through the lights and the junctions, for 90 seconds" {
+    provide { std.sys.Host } {
+        let root: str = std.sys.Env.var("OC_ROOT") ?? ""
+        let b: Board = new_board(7)
+        let s: State = State { seen: 0, net: load_net("$root/assets/city/graph.json")?, runs: [], leavers: [], timer: 0.0 }
+        let lane: u64 = s.net.lanes[0]
+        let at: Vec3 = v3(0.0, 0.0, 0.0)
+        b.cars.push(Car { id: 5, owner: .Traffic, keeper: .Nobody, model: 0, paint: 0, at, motion: .Guided })
+        s.runs.push(Run { car: 5, driver: 0, model: 0, half: 2.2, edge: lane, s: 1.0, v: 8.0, ready: 2, stuck: 0.0, age: 0.0 })
+        let dt: f32 = 1.0 / 60.0
+        b.clock.dt = dt
+        let travelled: f32 = 0.0
+        let left_lane: bool = false
+        for _ in 0..5400u32 {
+            step_lights(mut s, b, dt)
+            drive_all(mut s, mut b)
+            travelled += s.runs[0].v * dt
+            if s.runs[0].edge != lane { left_lane = true }
+        }
+        // Starts at 8 m/s and never beyond the 17.9 m/s arterial limit: at most 90 * 17.9 metres.
+        assert travelled > 100.0 && travelled < 1611.0
+        assert left_lane
+        assert b.car_index(5).is_some()
+        assert s.runs[0].v <= s.net.edges[s.runs[0].edge].limit + 0.5
+    }
+}
+
+test "the cars made stand out of the camera's sight and inside the spawn ring" {
+    provide { std.sys.Host } {
+        let root: str = std.sys.Env.var("OC_ROOT") ?? ""
+        let b: Board = new_board(11)
+        b.models.push(CarModel { id: "mote_hatch", name: "Mote", half: v3(0.9, 0.7, 2.2), mass: 1200.0, top_speed: 40.0, bike: false })
+        b.view.eye = v3(0.0, 2.0, 0.0)
+        b.view.forward = v3(0.0, 0.0, 1.0)
+        let s: State = State { seen: 0, net: load_net("$root/assets/city/graph.json")?, runs: [], leavers: [], timer: 0.0 }
+        for _ in 0..40u32 {
+            spawn_some(mut s, mut b)
+        }
+        assert s.runs.len() > 0
+        for i in 0..b.msgs.len() {
+            if b.msgs[i] is .MakeCar { car } {
+                assert hidden(b, car.at)
+                assert in_ring(car.at.flat().dist(b.player_at().flat()))
+            }
+        }
+    }
+}

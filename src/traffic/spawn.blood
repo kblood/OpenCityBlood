@@ -1,0 +1,125 @@
+// Making and clearing the traffic cars. A car appears and goes only out of the camera's sight, never in front of it.
+// Port of the spawn ring and the surplus rules of crates/oc-traffic/src/street.rs (RING, FAR, hidden).
+namespace oc.traffic
+
+/// A car is placed between these distances from the player (Bevy RING).
+pub const RING_NEAR: f32 = 28.0
+pub const RING_FAR: f32 = 130.0
+/// Beyond this a car is cleared away when it is out of sight (Bevy FAR).
+pub const FAR: f32 = 160.0
+/// Seconds standing still at a place where nobody looks before a car is cleared away (Bevy held_up 45).
+pub const STUCK_FOR: f32 = 45.0
+/// Nearer than this the camera always sees a thing; a car this close is never hidden.
+pub const NEAR_SEEN: f32 = 6.0
+/// Looking at a point with cos of the angle to the view direction below this, it is out of sight. 0.35 is about 70 degrees.
+pub const OUT_OF_VIEW: f32 = 0.35
+
+/// Whether the camera does not see `at`: behind it, or off to one side beyond the picture's edges.
+pub fn hidden(b: Board, at: Vec3) -> bool {
+    let d: Vec3 = at.sub(b.view.eye)
+    let l: f32 = d.len()
+    if l < NEAR_SEEN { return false }
+    d.scale(1.0 / l).dot(b.view.forward) < OUT_OF_VIEW
+}
+
+/// Whether a distance from the player is one a new car may be made at.
+pub fn in_ring(d: f32) -> bool { d >= RING_NEAR && d < RING_FAR }
+
+/// How many cars there should be: few, middle or many (`board.plenty`).
+pub fn wanted_cars(plenty: u8) -> u64 {
+    if plenty == 0 { 18 } else if plenty == 1 { 30 } else { 44 }
+}
+
+/// A place on the ground, at the height of the road.
+priv fn ground_at(b: Board, p: Vec2) -> Vec3 {
+    v3(p.x, b.solids.ground(p.x, p.y, 0.0, 0.5), p.y)
+}
+
+/// The civil models a traffic car may be (the ones vehicles loads first).
+priv fn civil_names() -> Vec<str> {
+    ["mote_hatch", "vireo_coupe", "halden_suv", "linden_saloon", "skarv_gt", "tolvan_box"]
+}
+
+priv fn paint_of(k: u32) -> u32 {
+    if k == 0 { hex(0xC8C8C8) } else if k == 1 { hex(0x1F3F8F) } else if k == 2 { hex(0x8F1F1F) }
+    else if k == 3 { hex(0x2F6F2F) } else if k == 4 { hex(0xD8B43A) } else { hex(0x3A3A3A) }
+}
+
+/// Makes up to two cars, when there are fewer than wanted, each at a place out of sight and in the ring.
+pub fn spawn_some(mut s: State, mut b: Board) {
+    if b.models.len() == 0 || s.runs.len() >= wanted_cars(b.plenty) { return }
+    let made: u32 = 0
+    for _ in 0..24u32 {
+        if made >= 2 || s.net.lanes.len() == 0 { break }
+        let lane: u64 = s.net.lanes[b.dice.below(s.net.lanes.len().to_u32()).to_u64()]
+        let len: f32 = s.net.edges[lane].path.total()
+        if len > 14.0 {
+            let along: f32 = b.dice.between(6.0, len - 6.0)
+            let p: Vec2 = s.net.edges[lane].path.point(along)
+            let at: Vec3 = ground_at(b, p)
+            let ok: bool = in_ring(b.player_at().flat().dist(p)) && hidden(b, at) && clear_of_cars(b, at, 9.0)
+            if ok {
+                spawn_car(mut s, mut b, lane, along)
+                made += 1
+            }
+        }
+    }
+}
+
+/// True when no car is within `reach` metres of `at`.
+priv fn clear_of_cars(b: Board, at: Vec3, reach: f32) -> bool {
+    for i in 0..b.cars.len() {
+        if b.cars[i].at.dist(at) < reach { return false }
+    }
+    true
+}
+
+/// Asks the board for a car and its driver, and keeps them in a run. The driver is seated by `react` of the next step.
+priv fn spawn_car(mut s: State, mut b: Board, lane: u64, along: f32) {
+    let names: Vec<str> = civil_names()
+    let model: u32 = b.model_index(names[b.dice.below(6).to_u64()])
+    let p: Vec2 = s.net.edges[lane].path.point(along)
+    let heading: Vec2 = s.net.edges[lane].path.heading(along)
+    let yaw: f32 = yaw_of(heading.x, heading.y)
+    let at: Vec3 = ground_at(b, p)
+    let id: u32 = b.new_id()
+    let did: u32 = b.new_id()
+    let paint: u32 = paint_of(b.dice.below(6))
+    let car: Car = Car { id, owner: .Traffic, keeper: .Nobody, model, paint, at, yaw, motion: .Guided, unstarted: false }
+    let driver: Person = Person { id: did, owner: .Traffic, role: .Civilian, seed: b.dice.roll(), at }
+    b.send(.MakeCar { car })
+    b.send(.MakePerson { person: driver })
+    s.runs.push(Run { car: id, driver: did, model, half: half_len(b, model), edge: lane, s: along, v: 0.5 * s.net.edges[lane].limit, ready: 0, stuck: 0.0, age: 0.0 })
+}
+
+/// Clears away the cars that are far off, or stuck where nobody looks, and their drivers; only out of sight.
+/// A run that never got its car or driver is cleared the same way.
+pub fn cull(mut s: State, mut b: Board) {
+    let doomed: Vec<u32> = []
+    for i in 0..s.runs.len() {
+        let r: Run = s.runs[i]
+        let on_board: bool = b.car_index(r.car).is_some()
+        let far: bool = if b.car_index(r.car) is .Some(ci) {
+            let d: f32 = b.cars[ci].at.dist(b.player_at())
+            (d > FAR || (s.runs[i].stuck > STUCK_FOR && d > 20.0)) && hidden(b, b.cars[ci].at)
+        } else { false }
+        let lost: bool = r.ready == 3 || (!on_board && r.age > 8.0) || (r.ready == 1 && r.age > 12.0)
+        if lost || far {
+            doomed.push(r.car)
+        }
+    }
+    for k in 0..doomed.len() {
+        drop_car(mut s, mut b, doomed[k])
+    }
+}
+
+/// Takes one car and its driver off the board, and the run.
+pub fn drop_car(mut s: State, mut b: Board, car: u32) {
+    for i in 0..s.runs.len() {
+        if s.runs[i].car == car {
+            b.remove_person(s.runs[i].driver)
+        }
+    }
+    b.remove_car(car)
+    s.runs.retain { x => x.car != car }
+}

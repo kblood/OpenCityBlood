@@ -1,0 +1,87 @@
+// The traffic lights of one junction: two axes, green for one at a time, amber, then all red.
+// Port of crates/oc-traffic/src/signals.rs for a junction with the two axes (no arrows, no walk lamps yet).
+namespace oc.traffic
+
+/// All red after amber, in seconds (Bevy ALL_RED).
+pub const ALL_RED: f32 = 0.7
+
+/// Lamp values: what one axis shows.
+pub const RED: u8 = 0
+pub const AMBER: u8 = 1
+pub const GREEN: u8 = 2
+
+/// Green time of an axis (Bevy MAIN, SIDE, EVEN). `main` is 0 x, 1 z, or 2 for no main road.
+pub fn green_min(main: u8, axis: u8) -> f32 {
+    if main == 2 { 6.0 } else if main == axis { 9.0 } else { 5.0 }
+}
+pub fn green_max(main: u8, axis: u8) -> f32 {
+    if main == 2 { 14.0 } else if main == axis { 22.0 } else { 11.0 }
+}
+/// Seconds without a car at the line before the green is given up.
+pub fn green_gap(main: u8, axis: u8) -> f32 {
+    if main == 2 { 2.4 } else if main == axis { 2.6 } else { 2.2 }
+}
+
+/// One junction's lights.
+pub struct Signal {
+    pub id: str
+    /// The middle of the junction on the ground.
+    pub at: Vec2
+    /// The main road's axis (0 x, 1 z), or 2 when neither arm is an arterial.
+    pub main: u8
+    /// Seconds of amber.
+    pub amber: f32
+    /// The axis that has the green, or the amber, now.
+    pub stage: u8
+    /// 0 green, 1 amber, 2 all red.
+    pub show: u8
+    /// Seconds in this show.
+    pub time: f32
+    /// Seconds since a car last waited at the line of the green axis.
+    pub idle: f32
+    /// The axis that gets the green after the red.
+    pub next: u8
+}
+
+pub fn new_signal(move id: str, at: Vec2, main: u8, amber: f32) -> Signal {
+    let stage: u8 = if main == 1 { 1 } else { 0 }
+    Signal { id, at, main, amber, stage, show: 0, time: 0.0, idle: 0.0, next: stage }
+}
+
+/// Moves the lights on by `dt`. `want0` and `want1` say a car waits at the line of that axis.
+pub fn Signal.step(mut sig: Signal, dt: f32, want0: bool, want1: bool) {
+    sig.time += dt
+    let axis: u8 = sig.stage
+    let other: u8 = 1 - axis
+    let here: bool = if axis == 0 { want0 } else { want1 }
+    let there: bool = if other == 0 { want0 } else { want1 }
+    if sig.show == 0 {
+        if here { sig.idle = 0.0 } else { sig.idle += dt }
+        let done: bool = sig.time >= green_min(sig.main, axis)
+            && (sig.time >= green_max(sig.main, axis) || sig.idle >= green_gap(sig.main, axis))
+        if done {
+            // The other axis if it waits, else back to the main road.
+            let to: u8 = if there { other } else if sig.main < 2 { sig.main } else { axis }
+            if to != axis {
+                sig.next = to
+                sig.show = 1
+                sig.time = 0.0
+            }
+        }
+    } else if sig.show == 1 {
+        if sig.time >= sig.amber {
+            sig.show = 2
+            sig.time = 0.0
+        }
+    } else if sig.time >= ALL_RED {
+        sig.stage = sig.next
+        sig.show = 0
+        sig.time = 0.0
+        sig.idle = 0.0
+    }
+}
+
+/// What the lamp of an axis shows now: RED, AMBER or GREEN.
+pub fn Signal.lamp(sig: Signal, axis: u8) -> u8 {
+    if axis != sig.stage || sig.show == 2 { RED } else if sig.show == 0 { GREEN } else { AMBER }
+}

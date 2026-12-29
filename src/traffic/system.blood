@@ -1,12 +1,157 @@
-// Cars that drive the streets, and traffic lights.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// Cars that drive the streets near the player, and the traffic lights.
+// Port of crates/oc-traffic (plugin.rs joins it). Steps: init reads the net; think moves the lights and the cars;
+// react makes and clears cars and sees who got in; draw lights the lamps on the signal poles.
+// Not ported yet: lane changes, yield and stop signs, pedestrian crossings and their walk lamps, the mission rules.
 namespace oc.traffic
 
-pub struct State {
-    pub seen: u64
+/// A driver who got out of a car the player took: they walk off and are cleared away when out of sight.
+@derive(Copy)
+pub struct Leaver {
+    pub person: u32
+    pub car: u32
+    /// Clock seconds after which they may be cleared away (once out of sight).
+    pub until: f64
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+pub struct State {
+    pub seen: u64 = 0
+    pub net: Net
+    pub runs: Vec<Run> = []
+    pub leavers: Vec<Leaver> = []
+    /// Seconds until the next try to make a car.
+    pub timer: f32 = 0.0
+}
+
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    let net: Net = load_net("assets/city/graph.json") catch { _ => empty_net() }
+    State { seen: 0, net, runs: [], leavers: [], timer: 0.0 }
+}
+
+/// Moves the lights and the cars. Before the things move.
+pub fn think(mut s: State, mut b: Board) {
+    step_lights(mut s, b, b.clock.dt)
+    ask_in(mut s, mut b)
+    drive_all(mut s, mut b)
+    walk_off(mut s, mut b)
+}
+
+/// Keeps the lights going: a junction's axis that has a car on its approach is the one that waits.
+priv fn step_lights(mut s: State, b: Board, dt: f32) {
+    let n: u64 = s.net.signals.len()
+    let w0: Vec<bool> = []
+    let w1: Vec<bool> = []
+    for _ in 0..n {
+        w0.push(false)
+        w1.push(false)
+    }
+    for i in 0..s.runs.len() {
+        let r: Run = s.runs[i]
+        let edge: u64 = r.edge
+        if r.ready == 2 && s.net.edges[edge].lane && s.net.edges[edge].signal >= 0 && s.net.edges[edge].path.total() - r.s < 40.0 {
+            let k: u64 = s.net.edges[edge].signal.to_u64()
+            if s.net.edges[edge].axis == 0 { w0[k] = true } else { w1[k] = true }
+        }
+    }
+    for k in 0..n {
+        s.net.signals[k].step(dt, w0[k], w1[k])
+    }
+}
+
+/// Asks the driver to get into the seat once the car is on the board.
+priv fn ask_in(mut s: State, mut b: Board) {
+    for i in 0..s.runs.len() {
+        let r: Run = s.runs[i]
+        if r.ready == 0 && b.car_index(r.car).is_some() && b.person_index(r.driver).is_some() {
+            b.send(.GetIn { who: r.driver, car: r.car, seat: 0, force: false })
+            s.runs[i].ready = 1
+        }
+    }
+}
+
+/// Drivers who got out walk off the road, and are cleared away once out of sight.
+priv fn walk_off(mut s: State, mut b: Board) {
+    let now: f64 = b.clock.seconds
+    let gone: Vec<u32> = []
+    for k in 0..s.leavers.len() {
+        let l: Leaver = s.leavers[k]
+        if b.person_index(l.person) is .Some(pi) {
+            let p: Person = b.people[pi]
+            if p.car == 0 {
+                let away: Vec3 = if b.car_index(l.car) is .Some(ci) { p.at.sub(b.cars[ci].at).with_y(0.0) } else { v3(1.0, 0.0, 0.0) }
+                b.people[pi].walk = Walk { way: away.flat().norm(), speed: 1.3 }
+            }
+            // Only out of sight: a driver is never cleared away in front of the camera.
+            if now >= l.until && hidden(b, p.at) {
+                gone.push(l.person)
+            }
+        } else {
+            gone.push(l.person)
+        }
+    }
+    for k in 0..gone.len() {
+        b.remove_person(gone[k])
+    }
+    s.leavers.retain { x => !gone.contains(x.person) }
+}
+
+/// Answers the facts of this step: a driver who got in, a player who took one of our cars. Then clears away cars.
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    spawn_some(mut s, mut b)
+    for m in b.read(mut s.seen) {
+        match m {
+            .GotIn { who, car, pulled_out, .. } => got_in(mut s, mut b, who, car, pulled_out),
+            _ => {}
+        }
+    }
+    cull(mut s, mut b)
+}
+
+/// Someone got into a car. A driver of ours is now driving; the player taking one of ours releases it to the player.
+priv fn got_in(mut s: State, mut b: Board, who: u32, car: u32, pulled_out: u32) {
+    if who == b.player {
+        for i in 0..s.runs.len() {
+            if s.runs[i].car == car {
+                take_over(mut s, mut b, i, pulled_out)
+            }
+        }
+    } else {
+        for i in 0..s.runs.len() {
+            if s.runs[i].car == car && s.runs[i].driver == who {
+                s.runs[i].ready = 2
+            }
+        }
+    }
+}
+
+/// The player took a car of the traffic: it is free to drive by hand, and its driver, if still in it, gets out and reacts.
+priv fn take_over(mut s: State, mut b: Board, i: u64, pulled_out: u32) {
+    let r: Run = s.runs[i]
+    if b.car_index(r.car) is .Some(ci) {
+        b.cars[ci].motion = .Free
+        b.cars[ci].pedals = Pedals {}
+    }
+    if pulled_out != r.driver {
+        b.send(.GetOut { who: r.driver, dive: false })
+    }
+    b.send(.Utter { who: r.driver, what: .Insulted })
+    s.leavers.push(Leaver { person: r.driver, car: r.car, until: b.clock.seconds + 25.0 })
+    s.runs.retain { x => x.car != r.car }
+}
+
+/// Lights the lamps of the signal poles near the player, red, amber or green for the axis the pole faces.
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    let eye: Vec3 = b.view.eye
+    for t in b.city.tiles {
+        for p in t.poles {
+            let lamp_at: Vec3 = v3(p.x, 5.3, p.z)
+            if lamp_at.dist(eye) < FAR {
+                if s.net.sig_ids.lookup(p.intersection.clone()) is .Some(k) {
+                    let axis: u8 = if p.dx.abs() > p.dz.abs() { 0 } else { 1 }
+                    let lit: u8 = s.net.signals[k].lamp(axis)
+                    let colour: Vec3 = if lit == GREEN { v3(0.2, 1.0, 0.35) } else if lit == AMBER { v3(1.0, 0.65, 0.1) } else { v3(1.0, 0.12, 0.08) }
+                    scene.light(lamp_at, colour, 5.0)
+                }
+            }
+        }
+    }
+}
