@@ -76,6 +76,36 @@ pub fn hurt_crime(mut s: State, mut b: Board, victim: u32, now: f64) {
     b.send(.Crime { kind, by: b.player, victim, at })
 }
 
+/// An attack from farther than this is made with a gun.
+pub const SHOT_FROM: f32 = 2.5
+
+/// Somebody (not the player) shoots at a place: with a clear line, the nearest body there is hit more often the better
+/// they shoot.
+pub fn fire_at(mut s: State, mut b: Board, att: Person, target: Vec3, skill: f32, now: f64) {
+    let eyes: Vec3 = att.at.add(v3(0.0, 1.55, 0.0))
+    if !b.solids.sees(eyes, target) { return }
+    s.punched.insert(att.id, now + 0.9)
+    set_act(mut b, att.id, Act.Fire(0.0))
+    let vid: u32 = 0
+    let vat: Vec3 = Vec3 {}
+    let vgap: f32 = 1.2
+    for p in b.people {
+        if p.id == att.id || p.dead || p.car != 0 { continue }
+        let gap: f32 = v2(p.at.x - target.x, p.at.z - target.z).len()
+        if gap < vgap {
+            vgap = gap
+            vid = p.id
+            vat = p.at
+        }
+    }
+    let hit: u32 = if vid != 0 && b.dice.unit() < 0.3 + 0.5 * skill { vid } else { 0 }
+    b.send(.Fired { by: att.id, from: eyes, to: target, hit })
+    if hit != 0 {
+        let push: Vec3 = v3(vat.x - att.at.x, 0.0, vat.z - att.at.z).norm()
+        b.send(.Hurt { who: hit, by: att.id, amount: 14.0, how: .Shot, at: vat, push })
+    }
+}
+
 /// Somebody (not the player) punches at a place: the nearest body to it that the blow reaches takes the blow.
 /// A guard in front of the player cuts it (see guard_share); a blow that breaks the guard leaves the player unguarded.
 pub fn attacked(mut s: State, mut b: Board, who: u32, target: Vec3, skill: f32, now: f64) {
@@ -86,6 +116,11 @@ pub fn attacked(mut s: State, mut b: Board, who: u32, target: Vec3, skill: f32, 
     let ai: u64 = b.person_index(who).unwrap_or(0)
     let att: Person = b.people[ai]
     if att.dead { return }
+    // From farther than an arm it is a shot, not a punch.
+    if v2(target.x - att.at.x, target.z - att.at.z).len() > SHOT_FROM {
+        fire_at(mut s, mut b, att, target, skill, now)
+        return
+    }
     s.punched.insert(who, now + 0.9)
     set_act(mut b, who, Act.Punch(0))
     let jab: Strike = blow(0, .None)

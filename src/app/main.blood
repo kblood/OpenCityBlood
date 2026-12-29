@@ -110,6 +110,8 @@ fn run(o: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio, oc.host.Native } {
     let frame: u64 = 0
     let last: u64 = oc.host.Native.time_us()
     let owed: f32 = 0.0
+    // How far the save requests have been read.
+    let read_to: u64 = 0
     let worst: u64 = 0
     let spent: u64 = 0
     let slow: u64 = 0
@@ -133,17 +135,19 @@ fn run(o: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio, oc.host.Native } {
             let still: bool = b.pressed.focus == .Paused || b.filming
             b.clock.dt = if still { 0.0 } else { STEP }
             if !still { b.clock.seconds += STEP.to_f64() }
-            let asked: u64 = b.msg_base + b.msgs.len()
             step(mut systems, mut b, mut lib)
             // Saving and loading: the parts are in board.saves.
-            let from: u64 = if asked > b.msg_base { asked - b.msg_base } else { 0 }
             let save_now: bool = false
             let load_now: bool = false
-            for i in from..b.msgs.len() {
-                if b.msgs[i] is .SaveRequest { load } {
-                    if load { load_now = true } else { save_now = true }
+            // The cursor lives across steps, so the .Saving sent below is seen after the systems have answered it.
+            for m in b.read(mut read_to) {
+                match m {
+                    .SaveRequest { load } => {
+                        if load { load_now = true } else { save_now = true }
+                    }
+                    .Saving => save(b),
+                    _ => {}
                 }
-                if b.msgs[i] is .Saving { save(b) }
             }
             if save_now { b.send(.Saving) }
             if load_now && load(mut b) { b.send(.Restored) }

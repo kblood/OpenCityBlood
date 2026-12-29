@@ -92,8 +92,11 @@ pub fn unit_step(mut b: Board, mut u: Unit, there: Vec3, aim: Vec3, stars: u8, k
     }
     let found: Option<u64> = b.car_index(u.car)
     let .Some(ci) = found else {
+        // The car is gone: the officer is sent away too, and the unit ends once they are out of sight.
         if now - u.since > 3.0 {
-            u.gone = true
+            u.car = 0
+            u.phase = .Leaving
+            u.gone = u.officer == 0
         }
         return u
     }
@@ -127,6 +130,11 @@ pub fn unit_step(mut b: Board, mut u: Unit, there: Vec3, aim: Vec3, stars: u8, k
         return u
     }
     let p: Person = b.people[pi]
+    // A dead officer warns and arrests nobody.
+    if p.dead {
+        u.phase = .Leaving
+        return u
+    }
     let to_player: Vec2 = there.flat().sub(p.at.flat())
     let d: f32 = to_player.len()
     let speed: f32 = if d > 12.0 { 3.0 } else if d > NEAR { 1.6 } else { 0.0 }

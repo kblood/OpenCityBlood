@@ -113,12 +113,12 @@ pub fn works_rows(b: Board) -> Vec<Row> {
             ""
         }
         let busy: str = if common != "" { common.clone() } else if b.wanted.stars > 0 { "Lose the police first" } else { "" }
-        let fix: str = if busy != "" { busy.clone() } else if c.shape >= 0.995 { "Nothing to fix" } else { "" }
+        let fix: str = if busy != "" { busy.clone() } else if c.shape >= 0.995 { "Nothing to fix" } else if b.wallet.funds() < REPAIR_PRICE { "Can't afford" } else { "" }
         rows.push(row("Repair", REPAIR_PRICE, dollars(REPAIR_PRICE), fix, "Repair included", true, .Repair))
         let list: Vec<Paint> = paints()
         for k in 0..list.len() {
             let rgb: u32 = hex(list[k].rgb)
-            let why: str = if busy != "" { busy.clone() } else if c.paint == rgb { "Current colour" } else { "" }
+            let why: str = if busy != "" { busy.clone() } else if c.paint == rgb { "Current colour" } else if b.wallet.funds() < RESPRAY_PRICE { "Can't afford" } else { "" }
             let name: str = list[k].name.clone()
             rows.push(row("Respray $name", RESPRAY_PRICE, dollars(RESPRAY_PRICE), why, "Repair included", true, .Paint { paint: rgb }))
         }

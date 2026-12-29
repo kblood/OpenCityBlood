@@ -55,7 +55,6 @@ pub fn think(mut s: State, mut b: Board) {}
 
 /// Each step: the messages become cues, at most `CUES` of them.
 pub fn react(mut s: State, mut b: Board, mut lib: Library) {
-    s.cues = []
     for m in b.read(mut s.seen) {
         match m {
             .PlaySound { name, near, at, volume, pitch } => {

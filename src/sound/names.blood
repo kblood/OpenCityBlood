@@ -47,8 +47,8 @@ pub fn takes_of(name: str) -> Vec<str> {
     if name == "body_rifle" { return ["guns/body_rifle_01", "guns/body_rifle_02", "guns/body_rifle_03"] }
     if name == "body_shotgun" { return ["guns/body_shotgun_01", "guns/body_shotgun_02", "guns/body_shotgun_03"] }
     if name == "echo" { return ["guns/tail_street_01", "guns/tail_street_02", "guns/tail_street_03"] }
-    if name == "slide" { return ["guns/mech_slide_01", "guns/mech_slide_02", "guns/mech_slide_03"] }
-    if name == "pump" { return ["guns/mech_pump_01", "guns/mech_pump_02", "guns/mech_pump_03"] }
+    if name == "slide" || name == "guns/mech_slide" { return ["guns/mech_slide_01", "guns/mech_slide_02", "guns/mech_slide_03"] }
+    if name == "pump" || name == "guns/mech_pump" { return ["guns/mech_pump_01", "guns/mech_pump_02", "guns/mech_pump_03"] }
     if name == "carrier" { return ["guns/mech_carrier_01", "guns/mech_carrier_02", "guns/mech_carrier_03"] }
     // Steps.
     if name == "step_stone" { return ["steps/concrete_01", "steps/concrete_02", "steps/concrete_03", "steps/concrete_04", "steps/concrete_05", "steps/concrete_06"] }

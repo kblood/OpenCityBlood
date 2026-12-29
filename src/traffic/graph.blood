@@ -139,6 +139,14 @@ pub fn load_net(path: str) -> Net needs { std.sys.Fs } fails { std.sys.IoError, 
     parse_net(std.sys.Fs.read_text(path)?)?
 }
 
+/// A true or false under a key, false when it is not there.
+priv fn flag(v: std.json.Value, key: str) -> bool {
+    if v.get_view(key) is .Some(x) {
+        if x.as_bool() is .Some(t) { return t }
+    }
+    false
+}
+
 /// The lanes, the turns and the signals of graph.json.
 pub fn parse_net(text: str) -> Net fails { std.json.Bad, GraphError } {
     let doc: std.json.Value = std.json.Value.parse(text)?
@@ -154,8 +162,8 @@ pub fn parse_net(text: str) -> Net fails { std.json.Bad, GraphError } {
         let is_lane: bool = kind == "lane"
         let id: str = text_of(e, "id")?
         let path: Path = Path.of(points_of(field(e, "path")?)?)
-        // A turn that comes back the way it came: its heading at the start and at the end point against each other.
-        let uturn: bool = !is_lane && path.heading(0.0).dot(path.heading(path.total())) < -0.7
+        // The export marks the turns that come back the way they came.
+        let uturn: bool = !is_lane && flag(e, "uTurn")
         let limit: f32 = if e.get_view("speedLimit") is .Some(_) { number(e, "speedLimit")?.to_f32() } else { 5.0 }
         let axis: u8 = if !is_lane { 2 } else if text_of(e, "axis")? == "x" { 0 } else { 1 }
         let arterial: bool = is_lane && text_of(e, "class")? == "arterial"
