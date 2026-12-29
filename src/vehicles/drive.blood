@@ -66,7 +66,7 @@ pub fn drive_one(sp: Spec, mut c: Car, mut run: Run, dt: f32) -> Car {
             } else if now_rpm < sp.shift_down && run.gear > 0 {
                 run.gear = run.gear - 1
             }
-        } else if drive < 0.0 && fwd < -0.5 {
+        } else if drive < 0.0 && fwd <= 0.5 {
             // Reversing: a little torque, up to a speed limit.
             if 0.0 - fwd < sp.reverse_limit {
                 force = drive * torque_at(sp, sp.launch_rpm) * sp.reverse_ratio * sp.final_drive * sp.efficiency * sp.engine_gain / sp.radius
@@ -196,17 +196,19 @@ test "a car on full throttle picks up speed and changes gear" {
     assert run.gear > 0
 }
 
-test "braking stops a moving car without reversing it" {
+test "braking stops a moving car, and held on it backs off" {
     let sp: Spec = Spec {}
     let c: Car = Car { id: 1, owner: .Other, keeper: .Nobody, model: 0, paint: 0, at: v3(0.0, 0.0, 0.0), motion: .Free, kind: .Road, unstarted: false }
     c.velocity = v3(0.0, 0.0, 20.0)
     c.pedals = Pedals { drive: -1.0, steer: 0.0, handbrake: false }
     let run: Run = Run {}
-    for i in 0..360 {
+    let halted: bool = false
+    for i in 0..600 {
         c = drive_one(sp, mut c, mut run, 1.0 / 120.0)
+        if c.speed().abs() < 0.5 { halted = true }
     }
-    assert c.speed().abs() < 0.5
-    assert c.speed() > -0.5
+    assert halted
+    assert c.speed() < -1.0 && c.speed() > 0.0 - sp.reverse_limit - 1.0
 }
 
 test "steering left turns the car left" {

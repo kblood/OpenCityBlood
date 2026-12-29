@@ -40,3 +40,13 @@ test "a parked car stands a few metres from the spawn point" {
     assert near > 2.0
     assert near < 12.0
 }
+
+test "a parked car wakes when the player takes the wheel, and drives" {
+    let b: Board = new_board(1)
+    let s: State = new_state()
+    b.people.push(Person { id: 1, owner: .Core, role: .Player, seed: 1, at: v3(0.0, 0.0, 0.0), car: 7, seat: 0 })
+    b.player = 1
+    b.cars.push(Car { id: 7, owner: .Core, keeper: .Nobody, model: 0, paint: 0xffffff, at: v3(0.0, 0.0, 0.0), motion: .Still })
+    think(mut s, mut b)
+    assert b.cars[0].motion == .Free && b.cars[0].spared
+}

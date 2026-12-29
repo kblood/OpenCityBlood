@@ -34,8 +34,11 @@ pub fn blast(mut b: Board, at: Vec3, by: u32, size: f32) {
             let k: f32 = 1.0 - d / r
             let away: Vec3 = b.cars[i].at.sub(at).with_y(0.0)
             let dir: Vec3 = if away.len() > 0.01 { away.norm() } else { v3(1.0, 0.0, 0.0) }
-            b.cars[i].velocity = b.cars[i].velocity.add(dir.scale(9.0 * size * k))
-            b.cars[i].motion = .Free
+            // A car driven along a lane stays with whoever drives it; a parked one is set rolling.
+            if b.cars[i].motion != .Guided {
+                b.cars[i].velocity = b.cars[i].velocity.add(dir.scale(9.0 * size * k))
+                b.cars[i].motion = .Free
+            }
             b.cars[i].shape = clampf(b.cars[i].shape - 0.4 * size * k, 0.0, 1.0)
             if b.cars[i].shape < 0.3 { b.cars[i].stalled = true }
             if size >= 1.0 && d < r * 0.4 { b.cars[i].on_fire = true }

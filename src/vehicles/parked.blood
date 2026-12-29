@@ -122,32 +122,58 @@ priv fn slot_flat(slot: Slot) -> Vec2 {
     slot.from.add(d.norm().scale(slot.s))
 }
 
-/// Keeps the lot once a second: a free slot far from the player gets a car; a slot the player has left behind is emptied.
+/// Parked cars stand within this far of the player, and are cleared a little farther out.
+const LOT_NEAR: f32 = 45.0
+const LOT_FAR: f32 = 150.0
+const LOT_DROP: f32 = 170.0
+
+/// Whether a place is out of the camera's picture.
+priv fn unseen(b: Board, at: Vec2) -> bool {
+    let d: Vec2 = at.sub(v2(b.view.eye.x, b.view.eye.z))
+    let l: f32 = d.len()
+    if l < 1.0 { return false }
+    d.scale(1.0 / l).dot(v2(b.view.forward.x, b.view.forward.z).norm()) < 0.5
+}
+
+/// Puts a car in a free slot and asks for it.
+priv fn fill_slot(mut s: State, mut b: Board, k: u64) {
+    let slot: Slot = s.slots[k]
+    let at: Vec2 = slot_flat(slot)
+    let y: f32 = b.solids.ground(at.x, at.y, 0.0, 0.5)
+    let along: Vec2 = slot.to.sub(slot.from).norm()
+    let car: Car = new_parked(mut b, slot.model, slot.paint, v3(at.x, y, at.y), yaw_of(along.x, along.y))
+    s.slots[k].car = car.id
+    b.send(.MakeCar { car })
+}
+
+/// Keeps the lot twice a second. The first time, before anything has been seen, every slot near is filled;
+/// after that at most two cars a time appear, never in view. Cars the player has left far behind are cleared.
 pub fn lot(mut s: State, mut b: Board, dt: f32) {
     s.lot_timer = s.lot_timer + dt
-    if s.lot_timer < 1.0 { return }
+    if s.filled && s.lot_timer < 0.5 { return }
     s.lot_timer = 0.0
+    let first: bool = !s.filled
+    s.filled = true
     let me: Vec2 = b.player_at().flat()
+    let made: u32 = 0
     for k in 0..s.slots.len() {
         let slot: Slot = s.slots[k]
-        let d: f32 = slot_flat(slot).dist(me)
+        let at: Vec2 = slot_flat(slot)
+        let d: f32 = at.dist(me)
         if slot.car != 0 {
-            if d > 200.0 && b.car_index(slot.car) is .Some(i) {
-                if !b.cars[i].spared && b.cars[i].seat0 == 0 {
+            if b.car_index(slot.car) is .Some(i) {
+                if d > LOT_DROP && !b.cars[i].spared && b.cars[i].seat0 == 0 && unseen(b, at) {
                     b.remove_car(slot.car)
                     s.slots[k].car = 0
                 }
-            } else if d > 200.0 {
+            } else {
                 s.slots[k].car = 0
             }
-        } else if d > 120.0 && d < 400.0 && b.models.len() > 0 {
-            let model: u32 = slot.model
-            let sp_at: Vec2 = slot_flat(slot)
-            let y: f32 = b.solids.ground(sp_at.x, sp_at.y, 0.0, 0.5)
-            let yaw: f32 = yaw_of(s.slots[k].to.sub(s.slots[k].from).norm().x, s.slots[k].to.sub(s.slots[k].from).norm().y)
-            let car: Car = new_parked(mut b, model, slot.paint, v3(sp_at.x, y, sp_at.y), yaw)
-            s.slots[k].car = car.id
-            b.send(.MakeCar { car })
+        } else if d < LOT_FAR && b.models.len() > 0 && (first || (made < 2 && d > LOT_NEAR && unseen(b, at))) {
+            // The first cars stand by the spawn already.
+            if first && d < 30.0 { continue }
+            fill_slot(mut s, mut b, k)
+            made = made + 1
         }
     }
 }

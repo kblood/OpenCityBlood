@@ -17,12 +17,14 @@ pub struct State {
     /// The parking slots of the lot.
     pub slots: Vec<Slot> = []
     pub lot_timer: f32 = 0.0
+    /// The first fill of the lot has been done.
+    pub filled: bool = false
     /// When each person was last struck, by person id (seconds).
     pub struck: Map<u32, f64>
 }
 
 pub fn new_state() -> State {
-    State { seen: 0, specs: [], bodies: [], wheel: 0, runs: Map.new(), slots: [], lot_timer: 0.0, struck: Map.new() }
+    State { seen: 0, specs: [], bodies: [], wheel: 0, runs: Map.new(), slots: [], lot_timer: 0.0, filled: false, struck: Map.new() }
 }
 
 /// The civil models, loaded first from assets/cars.
@@ -115,20 +117,17 @@ pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
     s
 }
 
-/// Reads the player's pedals while the player drives; keeps the lot.
+/// The car the player sits at the wheel of starts to move by its pedals (core writes them), and is kept; keeps the lot.
 pub fn think(mut s: State, mut b: Board) {
     let me: Person = b.me()
     if me.car != 0 && me.seat == 0 {
         if b.car_index(me.car) is .Some(i) {
-            let spared: Car = b.cars[i]
-            b.cars[i].pedals = Pedals {
-                drive: b.pressed.step.y,
-                steer: 0.0 - b.pressed.step.x,
-                handbrake: b.pressed.holds(.Handbrake),
+            if b.cars[i].motion == .Still { b.cars[i].motion = .Free }
+            if !b.cars[i].spared {
+                // Only the car last taken is kept: the one before goes back to the lot's care.
+                for k in 0..b.cars.len() { b.cars[k].spared = false }
+                b.cars[i].spared = true
             }
-            b.cars[i].horn = b.pressed.holds(.Horn)
-            if b.pressed.now(.Headlights) { b.cars[i].lights = !spared.lights }
-            b.cars[i].spared = true
         }
     }
     lot(mut s, mut b, b.clock.dt)
