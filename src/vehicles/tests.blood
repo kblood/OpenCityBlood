@@ -1,0 +1,39 @@
+// Tests on the real car files (OC_ROOT is the repository folder; test.sh sets it) and on parked cars.
+namespace oc.vehicles
+
+test "the civil model mote hatch reads from its file" {
+    provide { std.sys.Host } {
+        let base: str = std.sys.Env.var("OC_ROOT") ?? ""
+        if read_model("$base/assets/cars/mote_hatch.json", "mote_hatch", "assets/cars/mote_hatch.png") is .Some(m) {
+            assert m.spec.size.z > 2.0
+            assert m.spec.mass > 500.0
+            assert m.spec.wheels.len() == 4
+            assert m.spec.ratios.len() > 1
+            assert m.body.indices.len() > 0
+        } else {
+            assert false
+        }
+    }
+}
+
+test "a parked car stands a few metres from the spawn point" {
+    let b: Board = new_board(7)
+    b.city.parking.push(Parking { from: v2(0.0, 0.0), to: v2(60.0, 0.0), length: 60.0 })
+    b.city.spawn = v3(30.0, 0.0, 3.0)
+    let s: State = new_state()
+    for k in 0..6 {
+        b.models.push(CarModel { id: "test", name: "test", half: v3(0.9, 0.7, 2.2), mass: 1000.0, top_speed: 40.0, bike: false })
+        s.specs.push(Spec {})
+        s.bodies.push(0)
+    }
+    park(mut s, mut b)
+    assert b.cars.len() == 6
+    assert s.slots.len() > 0
+    let near: f32 = 1.0e9
+    for i in 0..b.cars.len() {
+        let d: f32 = b.cars[i].at.flat().dist(b.city.spawn.flat())
+        if d < near { near = d }
+    }
+    assert near > 2.0
+    assert near < 12.0
+}

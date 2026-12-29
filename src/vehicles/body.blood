@@ -1,0 +1,36 @@
+// The body mesh of a model: its triangles from the car file, painted by the tint of each draw.
+namespace oc.vehicles
+
+/// Reads the corners of the body: a flat list of eight numbers per corner (position, normal, u, v).
+/// Every three corners make a triangle; the mesh keeps them in order.
+pub fn body_mesh(doc: std.json.Value, texture: str) -> MeshData {
+    let mesh: MeshData = new_mesh()
+    mesh.texture = texture.clone()
+    let nums: Vec<f32> = numbers(doc, "vertices")
+    let corners: u64 = nums.len() / 8
+    let k: u64 = 0
+    while k + 2 < corners {
+        let a: u32 = corner(mut mesh, nums, k)
+        let b: u32 = corner(mut mesh, nums, k + 1)
+        let c: u32 = corner(mut mesh, nums, k + 2)
+        mesh.tri(a, b, c)
+        k = k + 3
+    }
+    mesh
+}
+
+/// Adds one corner from the flat list, at corner index k, and returns its vertex index.
+priv fn corner(mut mesh: MeshData, nums: Vec<f32>, k: u64) -> u32 {
+    let o: u64 = k * 8
+    let p: Vec3 = v3(nums[o], nums[o + 1], nums[o + 2])
+    let n: Vec3 = v3(nums[o + 3], nums[o + 4], nums[o + 5])
+    mesh.vert(p, n, WHITE, nums[o + 6], nums[o + 7], MAT_SKIN)
+}
+
+test "a body with six corners makes two triangles" {
+    let doc: std.json.Value = std.json.decode<std.json.Value>("{\"vertices\": [0,0,0,0,1,0,0,0, 1,0,0,0,1,0,1,0, 0,0,1,0,1,0,0,1, 1,0,1,0,1,0,1,1, 0,1,0,0,1,0,0,0, 1,1,0,0,1,0,1,0]}") ?? .Null
+    let mesh: MeshData = body_mesh(doc, "x.png")
+    assert mesh.indices.len() == 6
+    assert mesh.vertices.len() == 6
+    assert mesh.texture == "x.png"
+}

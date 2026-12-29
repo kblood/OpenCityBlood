@@ -1,0 +1,153 @@
+// Parked cars: a few placed along the nearest parking runs at the start, and a lot of slots along every run
+// that fills and empties as the player moves about.
+namespace oc.vehicles
+
+/// Paint colours of the parked cars, 0xRRGGBB.
+priv fn paints() -> Vec<u32> {
+    [0xc8402f, 0x3d6fb0, 0xe0ddd0, 0x3a3f46, 0xd9a02c, 0x4c7a58, 0x8fa3b0, 0x7a2f4a, 0x2f8f8a, 0xb8b2a4]
+}
+
+/// A place along a parking run where one parked car stands (car 0 when the slot is empty).
+@derive(Copy)
+pub struct Slot {
+    pub from: Vec2
+    pub to: Vec2
+    pub s: f32 = 0.0
+    pub model: u32 = 0
+    pub paint: u32 = 0
+    pub car: u32 = 0
+}
+
+/// Distance from a point to a run, and the distance along the run to the nearest point.
+priv fn near(p: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
+    let d: Vec2 = b.sub(a)
+    let len2: f32 = d.dot(d)
+    let t: f32 = if len2 > 0.0 { clampf(p.sub(a).dot(d) / len2, 0.0, 1.0) } else { 0.0 }
+    let q: Vec2 = a.add(d.scale(t))
+    (q.dist(p), t * d.len())
+}
+
+/// The run nearest the point, other than the run `skip` (u64.MAX for none). Returns its index and the distance along it.
+priv fn nearest_run(b: Board, p: Vec2, skip: u64) -> (u64, f32, f32) {
+    let best: u64 = 0
+    let best_d: f32 = 1.0e9
+    let best_s: f32 = 0.0
+    for k in 0..b.city.parking.len() {
+        if k != skip {
+            let run: Parking = b.city.parking[k]
+            let (d, s) = near(p, run.from, run.to)
+            if d < best_d {
+                best = k
+                best_d = d
+                best_s = s
+            }
+        }
+    }
+    (best, best_d, best_s)
+}
+
+/// The world place and yaw of a car standing on a run `s` metres from its start, kept clear of both ends.
+priv fn place_on(b: Board, sp: Spec, run: Parking, s: f32) -> (Vec3, f32) {
+    let d: Vec2 = run.to.sub(run.from)
+    let along: Vec2 = d.norm()
+    let room: f32 = sp.size.z * 0.5 + 0.6
+    let len: f32 = d.len()
+    let at_s: f32 = clampf(s, room, (len - room).max(room))
+    let p: Vec2 = run.from.add(along.scale(at_s))
+    let y: f32 = b.solids.ground(p.x, p.y, 0.0, 0.5)
+    (v3(p.x, y, p.y), yaw_of(along.x, along.y))
+}
+
+/// A new parked car on the lot: owned by nobody who drives it, still until someone moves it.
+pub fn new_parked(mut b: Board, model: u32, paint: u32, at: Vec3, yaw: f32) -> Car {
+    Car {
+        id: b.new_id(),
+        owner: .Other,
+        keeper: .Nobody,
+        model,
+        paint,
+        at,
+        yaw,
+        motion: .Still,
+        unstarted: true,
+    }
+}
+
+/// Places the first cars near the spawn point, then lays out the slots of the lot.
+pub fn park(mut s: State, mut b: Board) {
+    if b.city.parking.len() == 0 { return }
+    let spawn: Vec2 = b.city.spawn.flat()
+    let (first, _d0, s0) = nearest_run(b, spawn, 9999)
+    let (second, _d1, s1) = nearest_run(b, spawn, first)
+    let offsets: Vec<f32> = [6.5, -14.0, 14.5, 4.0, 23.0, -11.0]
+    let on_second: Vec<bool> = [false, false, false, true, false, true]
+    for m in 0..6 {
+        if m < b.models.len() {
+
+            let run_idx: u64 = if on_second[m] { second } else { first }
+            let s_on: f32 = if on_second[m] { s1 } else { s0 }
+            let run: Parking = b.city.parking[run_idx]
+            let (at, yaw) = place_on(b, s.specs[m], run, s_on + offsets[m])
+            let car: Car = new_parked(mut b, m.to_u32(), hex(paints()[m]), at, yaw)
+            b.cars.push(car)
+        }
+    }
+    lay_slots(mut s, b)
+}
+
+/// Makes a slot at every place along the runs at least 9 m long, with a civil model and a paint.
+priv fn lay_slots(mut s: State, b: Board) {
+    let pts: Vec<u32> = paints()
+    let civil: u64 = if b.models.len() < 6 { b.models.len() } else { 6 }
+    let k: u64 = 0
+    for r in 0..b.city.parking.len() {
+        let run: Parking = b.city.parking[r]
+        if run.length > 9.0 && civil > 0 {
+            let room: f32 = 3.5
+            let at_s: f32 = room
+            while at_s + room <= run.length {
+                let model: u32 = ((k * 5 + 3) % civil).to_u32()
+                let paint: u32 = hex(pts[((k * 3 + model.to_u64()) % 10)])
+                s.slots.push(Slot { from: run.from, to: run.to, s: at_s, model, paint, car: 0 })
+                at_s = at_s + 7.0
+                k = k + 1
+            }
+        }
+    }
+}
+
+/// Where a slot stands, on the ground plane.
+priv fn slot_flat(slot: Slot) -> Vec2 {
+    let d: Vec2 = slot.to.sub(slot.from)
+    slot.from.add(d.norm().scale(slot.s))
+}
+
+/// Keeps the lot once a second: a free slot far from the player gets a car; a slot the player has left behind is emptied.
+pub fn lot(mut s: State, mut b: Board, dt: f32) {
+    s.lot_timer = s.lot_timer + dt
+    if s.lot_timer < 1.0 { return }
+    s.lot_timer = 0.0
+    let me: Vec2 = b.player_at().flat()
+    for k in 0..s.slots.len() {
+        let slot: Slot = s.slots[k]
+        let d: f32 = slot_flat(slot).dist(me)
+        if slot.car != 0 {
+            if d > 200.0 && b.car_index(slot.car) is .Some(i) {
+                if !b.cars[i].spared && b.cars[i].seat0 == 0 {
+                    b.remove_car(slot.car)
+                    s.slots[k].car = 0
+                }
+            } else if d > 200.0 {
+                s.slots[k].car = 0
+            }
+        } else if d > 120.0 && d < 400.0 && b.models.len() > 0 {
+            let model: u32 = slot.model
+            let sp_at: Vec2 = slot_flat(slot)
+            let y: f32 = b.solids.ground(sp_at.x, sp_at.y, 0.0, 0.5)
+            let yaw: f32 = yaw_of(s.slots[k].to.sub(s.slots[k].from).norm().x, s.slots[k].to.sub(s.slots[k].from).norm().y)
+            let car: Car = new_parked(mut b, model, slot.paint, v3(sp_at.x, y, sp_at.y), yaw)
+            s.slots[k].car = car.id
+            b.send(.MakeCar { car })
+        }
+    }
+}

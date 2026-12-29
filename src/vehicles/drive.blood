@@ -1,0 +1,240 @@
+// How a car drives: engine, gears, brakes, drag, tyre grip with slides, steering, the ground, walls and other cars.
+// Coordinates: yaw 0 is +z (forward); left is +x at yaw 0 (dir_of(yaw) is forward, the left vector is (cos, 0, -sin)).
+namespace oc.vehicles
+
+const GRAVITY: f32 = 9.81
+const GRIP_MU: f32 = 1.28
+
+/// The state of the drivetrain and steering that the car keeps between frames.
+@derive(Copy)
+pub struct Run {
+    /// Index into the spec's gear ratios.
+    pub gear: u32 = 0
+    /// The front wheels' actual angle, radians, left positive.
+    pub steer: f32 = 0.0
+}
+
+/// The forward direction and the left direction of a yaw.
+pub fn left_of(yaw: f32) -> Vec3 { v3(yaw.cos(), 0.0, 0.0 - yaw.sin()) }
+
+/// Torque (N m) at an engine speed, from the spec's torque curve.
+priv fn torque_at(sp: Spec, rpm: f32) -> f32 {
+    let n: u64 = sp.torque_rpm.len()
+    if rpm <= sp.torque_rpm[0] { return sp.torque_nm[0] }
+    for i in 0..n - 1 {
+        if rpm <= sp.torque_rpm[i + 1] {
+            let t: f32 = (rpm - sp.torque_rpm[i]) / (sp.torque_rpm[i + 1] - sp.torque_rpm[i])
+            return lerpf(sp.torque_nm[i], sp.torque_nm[i + 1], t)
+        }
+    }
+    sp.torque_nm[n - 1]
+}
+
+/// tanh, clamped so exp stays finite.
+priv fn tanh_of(x: f32) -> f32 {
+    let e: f32 = (2.0 * clampf(x, -10.0, 10.0)).exp()
+    (e - 1.0) / (e + 1.0)
+}
+
+/// Advances one car by dt seconds on its own axes: engine, brakes, drag, slides, steering, then position.
+/// `run` keeps the gear and the steering angle between calls.
+pub fn drive_one(sp: Spec, mut c: Car, mut run: Run, dt: f32) -> Car {
+    let f: Vec3 = dir_of(c.yaw)
+    let l: Vec3 = left_of(c.yaw)
+    let fwd: f32 = c.velocity.dot(f)
+    let lat: f32 = c.velocity.dot(l)
+    let r: f32 = c.yaw_rate
+    let speed: f32 = fwd.abs()
+    // Steering: full lock at rest, less at speed.
+    let lock: f32 = sp.max_steer / (1.0 + (speed / 15.0) * (speed / 15.0).sqrt())
+    let target: f32 = c.pedals.steer * lock
+    let rate: f32 = if target.abs() > run.steer.abs() { 5.5 } else { 2.6 }
+    run.steer = approach(run.steer, target, rate * dt)
+    // Engine and brakes. Pedal drive: 1 full throttle, -1 brake, then reverse.
+    let drive: f32 = c.pedals.drive
+    let g: f32 = sp.ratios[run.gear] * sp.final_drive
+    let wheel_rpm: f32 = speed / sp.radius * 60.0 / TAU
+    let force: f32 = 0.0
+    let brake: f32 = 0.0
+    if !c.stalled {
+        if drive > 0.0 {
+            let rpm: f32 = (wheel_rpm * g).max(sp.launch_rpm)
+            force = drive * torque_at(sp, rpm) * g * sp.efficiency * sp.engine_gain / sp.radius
+            let now_rpm: f32 = wheel_rpm * g
+            if now_rpm > sp.shift_up && run.gear + 1 < sp.ratios.len() {
+                run.gear = run.gear + 1
+            } else if now_rpm < sp.shift_down && run.gear > 0 {
+                run.gear = run.gear - 1
+            }
+        } else if drive < 0.0 && fwd < -0.5 {
+            // Reversing: a little torque, up to a speed limit.
+            if 0.0 - fwd < sp.reverse_limit {
+                force = drive * torque_at(sp, sp.launch_rpm) * sp.reverse_ratio * sp.final_drive * sp.efficiency * sp.engine_gain / sp.radius
+            }
+        }
+    }
+    if drive < 0.0 && fwd > 0.5 {
+        brake = (0.0 - drive) * 4.0 * sp.brake * GRIP_MU * sp.grip
+    }
+    if c.pedals.handbrake { brake = brake + sp.handbrake }
+    let rear_grip: f32 = if c.pedals.handbrake { sp.handbrake_grip } else { 1.0 }
+    // Along the car: engine, drag, rolling resistance, brakes, and the coriolis push from turning.
+    let rolling: f32 = if fwd > 0.0 { sp.rolling } else if fwd < 0.0 { 0.0 - sp.rolling } else { 0.0 }
+    let resist: f32 = sp.drag * fwd * speed + rolling
+    let a_f: f32 = (force - resist) / sp.mass + lat * r
+    if fwd > 0.0 { a_f = a_f - brake / sp.mass }
+    if fwd < 0.0 { a_f = a_f + brake / sp.mass }
+    // Across the car: tyre side forces, with slip angles and a grip limit that bends smoothly.
+    let half_base: f32 = sp.wheelbase * 0.5
+    let along: f32 = speed.max(1.0)
+    let alpha_f: f32 = (lat + half_base * r).atan2(along) - run.steer
+    let alpha_r: f32 = (lat - half_base * r).atan2(along)
+    let axle: f32 = sp.mass * GRAVITY * 0.5
+    let room_f: f32 = (sp.grip * GRIP_MU * axle).max(1.0)
+    let room_r: f32 = (sp.grip * GRIP_MU * axle * rear_grip).max(1.0)
+    let stiff: f32 = 2.7 * sp.cornering
+    let fy_f: f32 = 0.0 - room_f * tanh_of(stiff * alpha_f / room_f)
+    let fy_r: f32 = 0.0 - room_r * tanh_of(stiff * alpha_r / room_r)
+    let a_lat: f32 = (fy_f + fy_r) / sp.mass - fwd * r
+    let inertia: f32 = (sp.mass * (sp.size.x * sp.size.x + sp.size.z * sp.size.z) / 12.0).max(1.0)
+    let a_r: f32 = (half_base * fy_f - half_base * fy_r) / inertia
+    // Integrate.
+    let nf: f32 = fwd + a_f * dt
+    if fwd > 0.0 && nf < 0.0 && brake > 0.0 { nf = 0.0 }
+    if fwd < 0.0 && nf > 0.0 && brake > 0.0 { nf = 0.0 }
+    let nl: f32 = lat + a_lat * dt
+    let nr: f32 = r + a_r * dt
+    nr = nr - 0.6 * nr * dt
+    if drive == 0.0 && nf.abs() < 0.05 && nl.abs() < 0.05 {
+        nf = 0.0
+        nl = 0.0
+    }
+    c.yaw_rate = nr
+    c.yaw = wrap_angle(c.yaw + nr * dt)
+    let f2: Vec3 = dir_of(c.yaw)
+    let l2: Vec3 = left_of(c.yaw)
+    c.velocity = f2.scale(nf).add(l2.scale(nl)).with_y(c.velocity.y)
+    c.wheel_turn = c.wheel_turn + nf * dt / sp.radius
+    c.at = c.at.add(c.velocity.scale(dt))
+    c
+}
+
+/// The world position of one wheel's hub: wheel k of the spec, on the car at its current place.
+pub fn wheel_at(sp: Spec, c: Car, k: u64) -> Vec3 {
+    let f: Vec3 = dir_of(c.yaw)
+    let l: Vec3 = left_of(c.yaw)
+    let ahead: f32 = (sp.rear + sp.front) * 0.5
+    let w: Vec3 = sp.wheels[k]
+    c.at.add(f.scale(w.z - ahead)).add(l.scale(w.x)).with_y(c.at.y + w.y)
+}
+
+/// Sets the car on the ground: the ground under its wheels gives its height, pitch and roll; it falls when in the air.
+pub fn settle(sp: Spec, mut c: Car, solids: Solids, dt: f32) -> Car {
+    let h: Vec<f32> = []
+    let left: f32 = 0.0
+    let right: f32 = 0.0
+    for k in 0..4 {
+        let p: Vec3 = wheel_at(sp, c, k)
+        let g: f32 = solids.ground(p.x, p.z, c.at.y + 0.3, 0.8)
+        h.push(g)
+        if sp.wheels[k].x > 0.0 { left = left + g * 0.5 } else { right = right + g * 0.5 }
+    }
+    let avg: f32 = (h[0] + h[1] + h[2] + h[3]) * 0.25
+    let front: f32 = (h[0] + h[1]) * 0.5
+    let rear: f32 = (h[2] + h[3]) * 0.5
+    let base: f32 = (sp.front - sp.rear).max(0.5)
+    c.pitch = 0.0 - ((front - rear) / base).atan()
+    c.roll = ((left - right) / sp.track.max(0.5)).atan()
+    if c.at.y > avg + 0.02 {
+        // In the air: fall.
+        c.velocity = c.velocity.add(v3(0.0, 0.0 - GRAVITY * 1.4 * dt, 0.0))
+        c.at = c.at.with_y(c.at.y + c.velocity.y * dt)
+    }
+    if c.at.y <= avg + 0.02 {
+        c.at = c.at.with_y(avg)
+        if c.velocity.y < 0.0 { c.velocity = c.velocity.with_y(0.0) }
+    }
+    c
+}
+
+/// Lets a car bounce off: pushes it out by the depth and reflects the speed into the obstacle. Returns the impact speed.
+pub fn respond(mut c: Car, n: Vec2, depth: f32) -> f32 {
+    c.at = c.at.add(v3(n.x * depth, 0.0, n.y * depth))
+    let vn: f32 = c.velocity.flat().dot(n)
+    if vn >= 0.0 { return 0.0 }
+    c.velocity = c.velocity.sub(v3(n.x, 0.0, n.y).scale(1.18 * vn))
+    0.0 - vn
+}
+
+/// Bumps a car against the walls. Returns the impact speed, 0 when it touches nothing.
+pub fn wall_hit(sp: Spec, mut c: Car, solids: Solids) -> f32 {
+    let half: Vec2 = v2(sp.size.x * 0.46, sp.size.z * 0.5)
+    if solids.contact(c.at.flat(), half, c.yaw, c.at.y + 0.2, c.at.y + 1.2) is .Some(k) {
+        return respond(mut c, k.normal, k.depth)
+    }
+    0.0
+}
+
+/// Loses shape on a hard hit; a wreck stops running.
+pub fn damage(mut c: Car, impact: f32) {
+    if impact > 3.0 {
+        c.shape = clampf(c.shape - (impact - 3.0) * 0.03, 0.0, 1.0)
+        if c.shape < 0.3 { c.stalled = true }
+    }
+}
+
+test "a car on full throttle picks up speed and changes gear" {
+    let sp: Spec = Spec {}
+    let c: Car = Car { id: 1, owner: .Other, keeper: .Nobody, model: 0, paint: 0, at: v3(0.0, 0.0, 0.0), motion: .Free, kind: .Road, unstarted: false }
+    c.pedals = Pedals { drive: 1.0, steer: 0.0, handbrake: false }
+    let run: Run = Run {}
+    for i in 0..3600 {
+        c = drive_one(sp, mut c, mut run, 1.0 / 120.0)
+    }
+    assert c.speed() > 25.0
+    assert c.speed() < 90.0
+    assert run.gear > 0
+}
+
+test "braking stops a moving car without reversing it" {
+    let sp: Spec = Spec {}
+    let c: Car = Car { id: 1, owner: .Other, keeper: .Nobody, model: 0, paint: 0, at: v3(0.0, 0.0, 0.0), motion: .Free, kind: .Road, unstarted: false }
+    c.velocity = v3(0.0, 0.0, 20.0)
+    c.pedals = Pedals { drive: -1.0, steer: 0.0, handbrake: false }
+    let run: Run = Run {}
+    for i in 0..360 {
+        c = drive_one(sp, mut c, mut run, 1.0 / 120.0)
+    }
+    assert c.speed().abs() < 0.5
+    assert c.speed() > -0.5
+}
+
+test "steering left turns the car left" {
+    let sp: Spec = Spec {}
+    let c: Car = Car { id: 1, owner: .Other, keeper: .Nobody, model: 0, paint: 0, at: v3(0.0, 0.0, 0.0), motion: .Free, kind: .Road, unstarted: false }
+    c.velocity = v3(0.0, 0.0, 10.0)
+    c.pedals = Pedals { drive: 0.0, steer: 1.0, handbrake: false }
+    let run: Run = Run {}
+    for i in 0..120 {
+        c = drive_one(sp, mut c, mut run, 1.0 / 120.0)
+    }
+    assert c.yaw > 0.2
+    assert c.yaw_rate > 0.0
+}
+
+test "a wall stops a car that drives into it" {
+    let sp: Spec = Spec {}
+    let solids: Solids = new_solids()
+    solids.add(obb(v3(0.0, 0.5, 20.0), v3(40.0, 1.0, 1.0), 0.0, 0.0, .Solid))
+    let c: Car = Car { id: 1, owner: .Other, keeper: .Nobody, model: 0, paint: 0, at: v3(0.0, 0.0, 0.0), motion: .Free, kind: .Road, unstarted: false }
+    c.velocity = v3(0.0, 0.0, 20.0)
+    c.pedals = Pedals { drive: 0.0, steer: 0.0, handbrake: false }
+    let run: Run = Run {}
+    for i in 0..360 {
+        c = drive_one(sp, mut c, mut run, 1.0 / 120.0)
+        c = settle(sp, mut c, solids, 1.0 / 120.0)
+        let hit: f32 = wall_hit(sp, mut c, solids)
+        if hit > 0.0 { c.velocity = c.velocity.scale(0.5) }
+    }
+    assert c.at.z < 19.5
+}

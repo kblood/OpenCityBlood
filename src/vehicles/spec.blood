@@ -1,0 +1,192 @@
+// The car models. Each file of assets/cars and the car kinds of assets/vehicles (schema opencity-bevy.car.v1) gives
+// its size, its wheels, its tuning and its body mesh. Bikes and other schemas are not read yet.
+namespace oc.vehicles
+
+/// Driving numbers of one model, in SI units (metres, kilograms, seconds, newtons, radians).
+pub struct Spec {
+    pub id: str = ""
+    pub name: str = ""
+    /// Width, height and length.
+    pub size: Vec3 = Vec3 {}
+    /// The rear end and the front end, metres along the car's own z from its origin.
+    pub rear: f32 = -2.0
+    pub front: f32 = 2.0
+    /// Front left, front right, rear left, rear right: x (left positive), hub height (the radius), z.
+    pub wheels: Vec<Vec3> = [v3(0.75, 0.3, 1.3), v3(-0.75, 0.3, 1.3), v3(0.75, 0.3, -1.3), v3(-0.75, 0.3, -1.3)]
+    pub radius: f32 = 0.3
+    pub mass: f32 = 1000.0
+    pub wheelbase: f32 = 2.5
+    pub track: f32 = 1.5
+    /// Height and forward position of the middle of mass.
+    pub centre_h: f32 = 0.5
+    pub centre_z: f32 = 0.0
+    pub grip: f32 = 1.0
+    pub cornering: f32 = 29500.0
+    pub brake: f32 = 4400.0
+    pub handbrake: f32 = 5000.0
+    pub handbrake_grip: f32 = 0.55
+    pub max_steer: f32 = 0.56
+    pub drag: f32 = 0.4
+    pub rolling: f32 = 22.0
+    pub rear_drive: f32 = 0.0
+    pub final_drive: f32 = 4.0
+    pub reverse_ratio: f32 = 3.3
+    pub efficiency: f32 = 0.9
+    pub reverse_limit: f32 = 9.0
+    pub engine_gain: f32 = 1.0
+    /// Gear ratios, first gear first.
+    pub ratios: Vec<f32> = [3.7, 2.0, 1.3, 1.0, 0.8]
+    /// The torque curve: engine speed (rpm) and torque (N m), two lists of equal length.
+    pub torque_rpm: Vec<f32> = [850.0, 3500.0, 6600.0]
+    pub torque_nm: Vec<f32> = [98.0, 172.0, 0.0]
+    pub launch_rpm: f32 = 1800.0
+    pub shift_up: f32 = 5900.0
+    pub shift_down: f32 = 2300.0
+}
+
+/// A model read from its file: the numbers, and the mesh of its body.
+pub struct Loaded {
+    pub spec: Spec
+    pub body: MeshData
+}
+
+/// A number under a key of an object, 0 when it is not there.
+priv fn number(v: std.json.Value, key: str) -> f32 {
+    if v.get_view(key) is .Some(x) {
+        if x.as_f64() is .Some(d) { return d.to_f32() }
+    }
+    0.0
+}
+
+/// The number at an index of a list, 0 when it is not there.
+priv fn item(v: std.json.Value, i: u64) -> f32 {
+    if v.at_view(i) is .Some(x) {
+        if x.as_f64() is .Some(d) { return d.to_f32() }
+    }
+    0.0
+}
+
+/// The numbers of a list under a key.
+priv fn numbers(v: std.json.Value, key: str) -> Vec<f32> {
+    let out: Vec<f32> = []
+    if v.get_view(key) is .Some(list) {
+        for i in 0..list.len() { out.push(item(list, i)) }
+    }
+    out
+}
+
+/// The text under a key, empty when it is not there.
+priv fn text_of(v: std.json.Value, key: str) -> str {
+    if v.get_view(key) is .Some(x) {
+        if x.as_str() is .Some(t) { return t }
+    }
+    ""
+}
+
+/// The numbers of a list under the key `tuning`.
+priv fn tuned(doc: std.json.Value, key: str) -> Vec<f32> {
+    if doc.get_view("tuning") is .Some(t) { return numbers(t, key) }
+    []
+}
+
+/// One number under the key `tuning`.
+priv fn tune(doc: std.json.Value, key: str) -> f32 {
+    if doc.get_view("tuning") is .Some(t) { return number(t, key) }
+    0.0
+}
+
+/// A list of three numbers under a key, as a Vec3 (zero when it is short).
+priv fn vector(v: std.json.Value, key: str) -> Vec3 {
+    let n: Vec<f32> = numbers(v, key)
+    if n.len() < 3 { return Vec3 {} }
+    v3(n[0], n[1], n[2])
+}
+
+/// The torque curve under `tuning`: engine speeds and torques, in two lists.
+priv fn curve(doc: std.json.Value) -> (Vec<f32>, Vec<f32>) {
+    let rpm: Vec<f32> = []
+    let nm: Vec<f32> = []
+    if doc.get_view("tuning") is .Some(t) {
+        if t.get_view("torqueCurve") is .Some(list) {
+            for i in 0..list.len() {
+                if list.at_view(i) is .Some(p) {
+                    rpm.push(item(p, 0))
+                    nm.push(item(p, 1))
+                }
+            }
+        }
+    }
+    (rpm, nm)
+}
+
+/// The wheels: each a list of x, hub height and z.
+priv fn wheel_list(v: std.json.Value, key: str) -> Vec<Vec3> {
+    let out: Vec<Vec3> = []
+    if v.get_view(key) is .Some(list) {
+        for i in 0..list.len() {
+            if list.at_view(i) is .Some(w) {
+                out.push(v3(item(w, 0), item(w, 1), item(w, 2)))
+            }
+        }
+    }
+    out
+}
+
+/// Reads a model's file with its body mesh. None when the file is missing or is not a car of this version.
+/// `id` names the model; `texture` is the PNG the body is painted with, as the host reads it.
+pub fn read_model(path: str, id: str, texture: str) -> Option<Loaded> needs { std.sys.Fs } {
+    let text: str = std.sys.Fs.read_text(path) ?? ""
+    if text == "" { return .None }
+    let doc: std.json.Value = std.json.decode<std.json.Value>(text) ?? .Null
+    if text_of(doc, "schema") != "opencity-bevy.car.v1" { return .None }
+    let zs: Vec<f32> = numbers(doc, "z")
+    let wheels: Vec<Vec3> = wheel_list(doc, "wheels")
+    let radius: f32 = number(doc, "wheelRadius")
+    while wheels.len() < 4 { wheels.push(v3(0.0, radius, 0.0)) }
+    let ratios: Vec<f32> = tuned(doc, "ratios")
+    let torque: (Vec<f32>, Vec<f32>) = curve(doc)
+    let spec: Spec = Spec {
+        id: id.clone(),
+        name: text_of(doc, "name"),
+        size: vector(doc, "size"),
+        rear: if zs.len() > 1 { zs[0] } else { -2.0 },
+        front: if zs.len() > 1 { zs[1] } else { 2.0 },
+        wheels,
+        radius,
+        mass: tune(doc, "massKg"),
+        wheelbase: tune(doc, "wheelbaseM"),
+        track: tune(doc, "trackM"),
+        centre_h: tune(doc, "centerM"),
+        centre_z: 0.0,
+        grip: tune(doc, "grip"),
+        cornering: tune(doc, "corneringStiffnessN"),
+        brake: tune(doc, "brakeN"),
+        handbrake: tune(doc, "handbrakeN"),
+        handbrake_grip: tune(doc, "handbrakeGrip"),
+        max_steer: tune(doc, "maxSteerRad"),
+        drag: tune(doc, "drag"),
+        rolling: tune(doc, "rollingN"),
+        rear_drive: tune(doc, "rearDrive"),
+        final_drive: tune(doc, "finalDrive"),
+        reverse_ratio: tune(doc, "reverseRatio"),
+        efficiency: tune(doc, "efficiency"),
+        reverse_limit: tune(doc, "reverseLimitMps"),
+        engine_gain: number(doc, "engineGain"),
+        ratios: if ratios.len() > 0 { ratios } else { [3.0] },
+        torque_rpm: if torque.0.len() > 1 { torque.0 } else { [1000.0, 6000.0] },
+        torque_nm: if torque.1.len() > 1 { torque.1 } else { [100.0, 100.0] },
+        launch_rpm: tune(doc, "launchRpm"),
+        shift_up: tune(doc, "shiftUpRpm"),
+        shift_down: tune(doc, "shiftDownRpm"),
+    }
+    .Some(Loaded { spec, body: body_mesh(doc, texture.clone()) })
+}
+
+test "a tuning list that is missing reads as empty" {
+    let doc: std.json.Value = std.json.decode<std.json.Value>("{\"schema\": \"x\", \"size\": [1, 2, 3]}") ?? .Null
+    assert tuned(doc, "ratios").len() == 0
+    assert tune(doc, "massKg") == 0.0
+    assert vector(doc, "size").x == 1.0
+    assert vector(doc, "size").z == 3.0
+    assert text_of(doc, "schema") == "x"
+}

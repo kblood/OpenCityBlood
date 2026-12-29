@@ -1,0 +1,54 @@
+// Cars running people down, and blasts that push cars and hurt people.
+namespace oc.vehicles
+
+/// Strikes the people a moving car runs down: at most once a second for each person, at more than 1.5 m/s.
+priv fn strike_people(mut s: State, mut b: Board, c: Car, model: u64) {
+    let speed: f32 = c.speed().abs()
+    if speed < 1.5 { return }
+    let now: f64 = b.clock.seconds
+    let right: Vec2 = v2(0.0 - c.yaw.cos(), c.yaw.sin())
+    let fwd: Vec2 = v2(c.yaw.sin(), c.yaw.cos())
+    let hw: f32 = s.specs[model].size.x * 0.5 + 0.3
+    let hl: f32 = s.specs[model].size.z * 0.5
+    for k in 0..b.people.len() {
+        let p: Person = b.people[k]
+        if !p.dead && p.car == 0 {
+            let d: Vec2 = p.at.flat().sub(c.at.flat())
+            if d.dot(right).abs() < hw && d.dot(fwd).abs() < hl {
+                let last: f64 = s.struck.lookup(p.id) ?? -10.0
+                if now - last > 1.0 {
+                    s.struck.insert(p.id, now)
+                    b.send(.Struck { who: p.id, car: c.id, speed, at: p.at })
+                }
+            }
+        }
+    }
+}
+
+/// A blast of the given size (1 is a car's worth): cars near it are thrown, dented and may be wrecked; people are hurt.
+pub fn blast(mut b: Board, at: Vec3, by: u32, size: f32) {
+    let r: f32 = 4.0 + 6.0 * size
+    for i in 0..b.cars.len() {
+        let d: f32 = b.cars[i].at.dist(at)
+        if d < r {
+            let k: f32 = 1.0 - d / r
+            let away: Vec3 = b.cars[i].at.sub(at).with_y(0.0)
+            let dir: Vec3 = if away.len() > 0.01 { away.norm() } else { v3(1.0, 0.0, 0.0) }
+            b.cars[i].velocity = b.cars[i].velocity.add(dir.scale(9.0 * size * k))
+            b.cars[i].motion = .Free
+            b.cars[i].shape = clampf(b.cars[i].shape - 0.4 * size * k, 0.0, 1.0)
+            if b.cars[i].shape < 0.3 { b.cars[i].stalled = true }
+            if size >= 1.0 && d < r * 0.4 { b.cars[i].on_fire = true }
+        }
+    }
+    for k in 0..b.people.len() {
+        let p: Person = b.people[k]
+        let d: f32 = p.at.dist(at)
+        if d < r && !p.dead {
+            let f: f32 = 1.0 - d / r
+            let away: Vec3 = p.at.sub(at).with_y(0.0)
+            let dir: Vec3 = if away.len() > 0.01 { away.norm() } else { v3(1.0, 0.0, 0.0) }
+            b.send(.Hurt { who: p.id, by, amount: 90.0 * size * f, how: .Blast, at, push: dir.scale(6.0 * size * f) })
+        }
+    }
+}

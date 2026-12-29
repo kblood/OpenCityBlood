@@ -1,15 +1,191 @@
 // Car models, how cars drive and collide, their drawing, parked cars.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// The steps: init loads the models and parks the first cars; think reads the player's pedals and keeps the lot;
+// move_all drives the moving cars; react answers blasts; draw paints the cars near the lens.
 namespace oc.vehicles
 
+/// What the vehicles system keeps between frames.
 pub struct State {
-    pub seen: u64
+    pub seen: u64 = 0
+    /// One spec per board model, same order.
+    pub specs: Vec<Spec> = []
+    /// One body mesh per board model, same order.
+    pub bodies: Vec<u32> = []
+    /// The shared wheel mesh, a unit disc whose axis is x.
+    pub wheel: u32 = 0
+    /// The gear and steering of each moving car, by car id.
+    pub runs: Map<u32, Run>
+    /// The parking slots of the lot.
+    pub slots: Vec<Slot> = []
+    pub lot_timer: f32 = 0.0
+    /// When each person was last struck, by person id (seconds).
+    pub struck: Map<u32, f64>
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+pub fn new_state() -> State {
+    State { seen: 0, specs: [], bodies: [], wheel: 0, runs: Map.new(), slots: [], lot_timer: 0.0, struck: Map.new() }
+}
 
-/// Moves the cars, after every system has thought.
-pub fn move_all(mut s: State, mut b: Board) {}
+/// The civil models, loaded first from assets/cars.
+priv fn civil_ids() -> Vec<str> {
+    ["mote_hatch", "vireo_coupe", "halden_suv", "linden_saloon", "skarv_gt", "tolvan_box"]
+}
+
+/// The other car kinds, from assets/vehicles.
+priv fn vehicle_ids() -> Vec<str> {
+    ["ambulance_van", "bobbin_city", "brannock_muscle", "burdock_tractor", "carter_van", "city_bus",
+     "city_taxi", "dray_box", "fire_engine", "harrow_pickup", "marlow_cabrio", "merrow_sedan",
+     "police_saloon", "sirel_sport", "tarn_offroad", "tow_truck"]
+}
+
+/// Loads one model from its file into the board's list of models, with its body mesh. Skips a file that is missing.
+priv fn add_model(mut s: State, mut b: Board, mut lib: Library, id: str, dir: str) needs { std.sys.Fs } {
+    let path: str = "$dir/$id.json"
+    let texture: str = "$dir/$id.png"
+    if read_model(path, id, texture) is .Some(loaded) {
+        let top: f32 = top_speed(loaded.spec)
+        b.models.push(CarModel {
+            id: id.clone(),
+            name: loaded.spec.name.clone(),
+            half: v3(loaded.spec.size.x * 0.5, loaded.spec.size.y * 0.5, loaded.spec.size.z * 0.5),
+            mass: loaded.spec.mass,
+            top_speed: top,
+            bike: false,
+        })
+        s.bodies.push(lib.add(move loaded.body))
+        s.specs.push(loaded.spec)
+    }
+}
+
+/// A rough top speed: the speed at which the top gear reaches the shift-up engine speed.
+priv fn top_speed(sp: Spec) -> f32 {
+    let last: f32 = sp.ratios[sp.ratios.len() - 1]
+    (sp.shift_up * TAU / 60.0 * sp.radius / (last * sp.final_drive)).min(70.0)
+}
+
+/// A unit wheel: a disc of twelve sides, axis along x, with a tyre width of 0.2.
+priv fn wheel_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    let n: u64 = 12
+    for i in 0..n {
+        let a0: f32 = i.to_f32() * TAU / n.to_f32()
+        let a1: f32 = (i + 1).to_f32() * TAU / n.to_f32()
+        let p0: Vec3 = v3(-0.1, a0.cos(), a0.sin())
+        let p1: Vec3 = v3(0.1, a0.cos(), a0.sin())
+        let p2: Vec3 = v3(0.1, a1.cos(), a1.sin())
+        let p3: Vec3 = v3(-0.1, a1.cos(), a1.sin())
+        let n0: Vec3 = v3(0.0, a0.cos(), a0.sin())
+        let n1: Vec3 = v3(0.0, a1.cos(), a1.sin())
+        let v0: u32 = m.vert(p0, n0, BLACK, 0.0, 0.0, MAT_PLAIN)
+        let v1: u32 = m.vert(p1, n0, BLACK, 0.0, 0.0, MAT_PLAIN)
+        let v2: u32 = m.vert(p2, n1, BLACK, 0.0, 0.0, MAT_PLAIN)
+        let v3i: u32 = m.vert(p3, n1, BLACK, 0.0, 0.0, MAT_PLAIN)
+        m.tri(v0, v1, v2)
+        m.tri(v0, v2, v3i)
+    }
+    m
+}
+
+/// Loads the models, the wheel mesh, and parks the first cars.
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    let s: State = new_state()
+    for id in civil_ids() {
+        add_model(mut s, mut b, mut lib, id, "assets/cars")
+    }
+    for id in vehicle_ids() {
+        add_model(mut s, mut b, mut lib, id, "assets/vehicles")
+    }
+    s.wheel = lib.add(move wheel_mesh())
+    park(mut s, mut b)
+    s
+}
+
+/// Reads the player's pedals while the player drives; keeps the lot.
+pub fn think(mut s: State, mut b: Board) {
+    let me: Person = b.me()
+    if me.car != 0 && me.seat == 0 {
+        if b.car_index(me.car) is .Some(i) {
+            let spared: Car = b.cars[i]
+            b.cars[i].pedals = Pedals {
+                drive: b.pressed.step.y,
+                steer: 0.0 - b.pressed.step.x,
+                handbrake: b.pressed.holds(.Handbrake),
+            }
+            b.cars[i].horn = b.pressed.holds(.Horn)
+            if b.pressed.now(.Headlights) { b.cars[i].lights = !spared.lights }
+            b.cars[i].spared = true
+        }
+    }
+    lot(mut s, mut b, b.clock.dt)
+}
+
+/// Drives the moving cars, with two half steps a frame, the ground, walls, other cars, and people struck.
+pub fn move_all(mut s: State, mut b: Board) {
+    let dt: f32 = b.clock.dt
+    for i in 0..b.cars.len() {
+        let c0: Car = b.cars[i]
+        if c0.motion == .Free && c0.model.to_u64() < s.specs.len() {
+            step_car(mut s, mut b, i, dt)
+        }
+    }
+}
+
+/// One moving car: drive, settle, hit walls and cars, strike people.
+priv fn step_car(mut s: State, mut b: Board, i: u64, dt: f32) {
+    let c: Car = b.cars[i]
+    let model: u64 = c.model.to_u64()
+    let run: Run = s.runs.lookup(c.id) ?? Run {}
+    c = drive_one(s.specs[model], mut c, mut run, dt * 0.5)
+    c = drive_one(s.specs[model], mut c, mut run, dt * 0.5)
+    c = settle(s.specs[model], mut c, b.solids, dt)
+    let impact: f32 = wall_hit(s.specs[model], mut c, b.solids)
+    if impact > 2.0 { b.send(.Crash { car: c.id, other: 0, speed: impact, at: c.at }) }
+    damage(mut c, impact)
+    hit_cars(mut b, mut c, s.specs, i)
+    strike_people(mut s, mut b, c, model)
+    b.cars[i] = c
+    s.runs.insert(c.id, run)
+}
+
+/// The footprint of a car: half width and half length.
+priv fn footprint(sp: Spec) -> Vec2 { v2(sp.size.x * 0.46, sp.size.z * 0.5) }
+
+/// Bumps the car against the other cars. A parked car it touches is set rolling and pushed.
+priv fn hit_cars(mut b: Board, mut c: Car, specs: Vec<Spec>, i: u64) {
+    let half: Vec2 = footprint(specs[c.model.to_u64()])
+    let right: Vec2 = v2(0.0 - c.yaw.cos(), c.yaw.sin())
+    let fwd: Vec2 = v2(c.yaw.sin(), c.yaw.cos())
+    for j in 0..b.cars.len() {
+        let o: Car = b.cars[j]
+        if j != i && o.model.to_u64() < specs.len() {
+            let oh: Vec2 = footprint(specs[o.model.to_u64()])
+            let oright: Vec2 = v2(0.0 - o.yaw.cos(), o.yaw.sin())
+            let ofwd: Vec2 = v2(o.yaw.sin(), o.yaw.cos())
+            if rect_contact(c.at.flat(), right, fwd, half, o.at.flat(), oright, ofwd, oh) is .Some(k) {
+                let imp: f32 = respond(mut c, k.normal, k.depth)
+                if imp > 1.0 {
+                    b.send(.Crash { car: c.id, other: o.id, speed: imp, at: c.at })
+                    damage(mut c, imp)
+                    if o.motion == .Still { b.cars[j].motion = .Free }
+                    b.cars[j].velocity = b.cars[j].velocity.add(v3(k.normal.x, 0.0, k.normal.y).scale(0.0 - imp * 0.5))
+                }
+            }
+        }
+    }
+}
+
+/// Answers the blasts of the round.
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    for m in b.read(mut s.seen) {
+        match m {
+            .Blast { at, by, size } => {
+                if size > 0.0 { blast(mut b, at, by, size) }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Paints the cars near the lens.
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    draw_cars(s, b, mut scene)
+}

@@ -1,0 +1,36 @@
+// The cars on screen: body with paint tint, four wheels that turn and spin, and lamps.
+namespace oc.vehicles
+
+/// Draws one car: its body, its four wheels, and its headlamps or fire.
+priv fn draw_one(sp: Spec, c: Car, body: u32, wheel: u32, steer: f32, mut scene: Scene) {
+    let f: Vec3 = dir_of(c.yaw)
+    let ahead: f32 = (sp.rear + sp.front) * 0.5
+    let origin: Vec3 = c.at.sub(f.scale(ahead))
+    scene.draws.push(DrawItem { mesh: body, at: origin, yaw: c.yaw, pitch: c.pitch, roll: c.roll, tint: c.paint })
+    for w in 0..4 {
+        let p: Vec3 = wheel_at(sp, c, w)
+        let turn: f32 = if w < 2 { c.yaw + steer } else { c.yaw }
+        scene.draws.push(DrawItem { mesh: wheel, at: p, yaw: turn, pitch: c.wheel_turn, scale: v3(1.0, sp.radius, sp.radius) })
+    }
+    if c.lights {
+        let lamp: Vec3 = c.at.add(f.scale(sp.front - ahead)).with_y(c.at.y + 0.7)
+        scene.light(lamp, v3(1.0, 0.95, 0.8), 12.0)
+    }
+    if c.on_fire {
+        let flame: Vec3 = c.at.with_y(c.at.y + 1.2)
+        scene.light(flame, v3(1.0, 0.45, 0.1), 8.0)
+    }
+}
+
+/// Draws the cars within 160 m of the player.
+pub fn draw_cars(s: State, b: Board, mut scene: Scene) {
+    let me: Vec2 = b.player_at().flat()
+    for i in 0..b.cars.len() {
+        let c: Car = b.cars[i]
+        let k: u64 = c.model.to_u64()
+        if k < s.bodies.len() && k < s.specs.len() && c.at.flat().dist(me) < 160.0 {
+            let steer: f32 = if s.runs.lookup(c.id) is .Some(r) { r.steer } else { 0.0 }
+            draw_one(s.specs[k], c, s.bodies[k], s.wheel, steer, mut scene)
+        }
+    }
+}
