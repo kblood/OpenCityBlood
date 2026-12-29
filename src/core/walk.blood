@@ -42,10 +42,9 @@ pub fn is_lie(a: Act) -> bool {
     }
 }
 
-/// Keeps a place inside the city: not past the quay into the bay, nor past the edge of the map.
-/// The coast and the lake of the old game are not here yet.
+/// Keeps a place inside the map. The bay past the quay is open: swimming and boats are the water system's.
 pub fn in_city(p: Vec2) -> Vec2 {
-    v2(clampf(p.x, 0.0 - EDGE, QUAY - RADIUS), clampf(p.y, 0.0 - EDGE, EDGE - RADIUS))
+    v2(clampf(p.x, 0.0 - EDGE, EDGE - RADIUS), clampf(p.y, 0.0 - EDGE, EDGE - RADIUS))
 }
 
 /// The feet on the ground at a place, and out of any wall beside it.

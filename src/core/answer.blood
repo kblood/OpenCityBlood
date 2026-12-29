@@ -1,6 +1,6 @@
 // Answers to the requests that make, change, move and hurt people and cars: MakePerson, MakeCar, Release, GetIn,
 // GetOut, Teleport and Hurt (which sends Died). Port of answer_make, answer_release, answer_teleport, answer_get_in,
-// answer_get_out and suffer; the door walk and the police holds are not here yet.
+// answer_get_out and suffer; the police holds are not here yet.
 namespace oc.core
 
 /// The seat at a car's side: the even seats on the one side, the odd ones on the other.
@@ -53,7 +53,13 @@ pub fn leave(mut s: State, mut b: Board, pi: u64, ci: u64, dive: bool) {
     put_in_seat(mut b, ci, p.seat, 0)
     let side: f32 = side_of_seat(p.seat)
     let right: Vec3 = right_of(c.yaw)
-    let out: Vec3 = stand_at(b, c.at.add(right.scale(side * 1.2)))
+    let door: Vec3 = door_of(b, c, p.seat)
+    // A boat is left where it floats; anything else stands on the ground beside the door.
+    let out: Vec3 = if c.kind == .Boat { door } else { stand_at(b, door) }
+    if p.seat == 0 {
+        b.cars[ci].pedals = Pedals {}
+        b.cars[ci].horn = false
+    }
     b.people[pi].car = 0
     b.people[pi].seat = 0
     b.people[pi].at = out
@@ -69,7 +75,10 @@ pub fn leave(mut s: State, mut b: Board, pi: u64, ci: u64, dive: bool) {
     } else {
         b.people[pi].velocity = Vec3 {}
         if !p.dead {
-            b.people[pi].act = .Move
+            let from: Vec3 = seat_of(c, p.seat)
+            b.people[pi].at = from
+            b.people[pi].act = .GetOut
+            s.doors.push(Boarding { who: p.id, car: c.id, seat: p.seat, force: false, phase: 2, t: 0.0, span: CLIMB, from, to: out })
         }
     }
     b.send(.GotOut { who: p.id, car: c.id })
@@ -93,39 +102,57 @@ pub fn get_out(mut s: State, mut b: Board, who: u32, dive: bool) {
     }
 }
 
-/// Into a seat of a car. A seat that is taken goes to whoever is asked for by `force`, who is pulled out first.
+/// Asks for a seat of a car: the person walks to the door and climbs in (see doors.blood). Somebody made inside the
+/// car (a driver put there out of sight) takes the seat at once. A taken seat goes to whoever asks by `force`.
 pub fn get_in(mut s: State, mut b: Board, who: u32, car: u32, seat: u8, force: bool) {
     if b.person_index(who) is .Some(pi) {
         if b.car_index(car) is .Some(ci) {
             let p: Person = b.people[pi]
             let c: Car = b.cars[ci]
-            if p.dead || p.car != 0 || c.shape <= 0.0 || seat > 3 {
+            if p.dead || p.car != 0 || c.shape <= 0.0 || seat > 3 || c.velocity.len() > HOLD_SPEED {
                 return
             }
             let holder: u32 = c.seat(seat)
-            let pulled: u32 = 0
-            if holder != 0 && holder != who {
-                if !force {
-                    return
-                }
-                if b.person_index(holder) is .Some(hi) {
-                    leave(mut s, mut b, hi, ci, false)
-                }
-                pulled = holder
+            if holder != 0 && holder != who && !force {
+                return
             }
-            put_in_seat(mut b, ci, seat, who)
-            b.people[pi].car = car
-            b.people[pi].seat = seat
-            b.people[pi].act = .Sit
-            b.people[pi].walk = Walk {}
-            b.people[pi].velocity = Vec3 {}
-            b.people[pi].at = b.cars[ci].at
-            if who == b.player {
-                s.sitting = 0.0
+            let_go(mut s, mut b, who)
+            if holder == 0 && p.at.flat().dist(c.at.flat()) < 1.0 {
+                take_seat(mut s, mut b, pi, ci, seat)
+                return
             }
-            b.send(.GotIn { who, car, seat, pulled_out: pulled })
+            let going: Boarding = Boarding { who, car, seat, force, phase: 0, t: 0.0, span: CLIMB, from: p.at, to: p.at }
+            // A boat lies off the ground one walks on: it is climbed into from where one stands.
+            if c.kind == .Boat {
+                going.phase = 1
+                going.to = seat_of(c, seat)
+                going.span = (p.at.flat().dist(going.to.flat()) / 3.0).max(CLIMB)
+            }
+            s.doors.push(going)
         }
     }
+}
+
+/// Puts a person into the seat and tells everybody.
+pub fn take_seat(mut s: State, mut b: Board, pi: u64, ci: u64, seat: u8) {
+    let who: u32 = b.people[pi].id
+    let car: u32 = b.cars[ci].id
+    let holder: u32 = b.cars[ci].seat(seat)
+    let pulled: u32 = if holder != who { holder } else { 0 }
+    if pulled != 0 && b.person_index(pulled) is .Some(hi) {
+        leave(mut s, mut b, hi, ci, false)
+    }
+    put_in_seat(mut b, ci, seat, who)
+    b.people[pi].car = car
+    b.people[pi].seat = seat
+    b.people[pi].act = .Sit
+    b.people[pi].walk = Walk {}
+    b.people[pi].velocity = Vec3 {}
+    b.people[pi].at = b.cars[ci].at
+    if who == b.player {
+        s.sitting = 0.0
+    }
+    b.send(.GotIn { who, car, seat, pulled_out: pulled })
 }
 
 /// A teleport: a person is put on the ground at the place, and out of their car; a car is put down there.
@@ -135,6 +162,10 @@ pub fn teleport(s: State, mut b: Board, who: u32, at: Vec3, yaw: f32) {
         if p.car != 0 {
             if b.car_index(p.car) is .Some(ci) {
                 put_in_seat(mut b, ci, p.seat, 0)
+                if p.seat == 0 {
+                    b.cars[ci].pedals = Pedals {}
+                    b.cars[ci].horn = false
+                }
             }
             b.send(.GotOut { who, car: p.car })
         }
@@ -167,8 +198,12 @@ pub fn suffer(mut s: State, mut b: Board, who: u32, by: u32, amount: f32, how: H
         b.people[i].armour = left.1
         s.hurt_at.insert(who, b.clock.seconds)
         let shoves: bool = push.len() > 0.0
+        // An ordinary hit only nudges along the ground; a car or a death throws.
         if shoves && p.car == 0 {
-            b.people[i].velocity = p.velocity.add(push.scale(0.25))
+            let thrown: bool = how == .Car || left.0 <= 0.0
+            let kick: Vec3 = if thrown { push.scale(0.25) } else { v3(push.x, 0.0, push.z).scale(0.06) }
+            let hard: f32 = kick.len()
+            b.people[i].velocity = p.velocity.add(if hard > 9.0 { kick.scale(9.0 / hard) } else { kick })
         }
         if left.0 <= 0.0 {
             b.people[i].health = 0.0

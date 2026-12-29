@@ -83,6 +83,8 @@ test "F gets in beside a car and out again, and a dive throws the driver out" {
     b.pressed.just.push(.EnterCar)
     think(mut s, mut b)
     react(mut s, mut b, mut lib)
+    assert b.my_car() == 0 && b.me().at.flat().len() < 0.1
+    frames(mut s, mut b, 240u32)
     assert b.my_car() == 7 && b.cars[0].seat0 == b.player && sent(b, "GotIn") == 1
 
     frames(mut s, mut b, 30u32)
@@ -93,11 +95,12 @@ test "F gets in beside a car and out again, and a dive throws the driver out" {
     assert b.my_car() == 0 && b.cars[0].seat0 == 0 && sent(b, "GotOut") == 1
 
     // Back in, and out at speed: a dive, and the diver lies down.
+    frames(mut s, mut b, 60u32)
     b.pressed.just = []
     b.pressed.just.push(.EnterCar)
     think(mut s, mut b)
     react(mut s, mut b, mut lib)
-    frames(mut s, mut b, 30u32)
+    frames(mut s, mut b, 240u32)
     b.cars[0].velocity = v3(0.0, 0.0, 10.0)
     b.pressed.just = []
     b.pressed.just.push(.EnterCar)
@@ -130,4 +133,26 @@ test "a person made by a message stands on the ground and joins the board" {
     b.send(.MakePerson { person: Person { id, owner: .Crowd, role: .Civilian, seed: 3, at: v3(5.0, 2.0, 5.0) } })
     react(mut s, mut b, mut lib)
     assert b.people.len() == 2 && b.people[1].at.y.abs() < 0.01 && b.people[1].owner == .Crowd
+}
+
+test "nobody hops in: from the far side the walk goes round the car, and every step is short" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.cars.push(Car { id: 7, owner: .Core, keeper: .Nobody, model: 0, paint: 0xffffff, at: v3(2.0, 0.0, 0.0) })
+    b.pressed.just.push(.EnterCar)
+    think(mut s, mut b)
+    react(mut s, mut b, mut lib)
+    let last: Vec3 = b.me().at
+    let worst: f32 = 0.0
+    for _ in 0..600u32 {
+        if b.my_car() != 0 { break }
+        frames(mut s, mut b, 1u32)
+        if b.my_car() == 0 {
+            worst = worst.max(b.me().at.flat().dist(last.flat()))
+            last = b.me().at
+        }
+    }
+    assert b.my_car() == 7 && b.cars[0].seat0 == b.player
+    assert worst < 0.12
 }

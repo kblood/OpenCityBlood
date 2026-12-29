@@ -1,7 +1,7 @@
 // People and cars: the player is made here, the player's keys walk and drive them, and the requests that make, move,
 // get in and out, and hurt them are answered. Port of src/core.rs, src/doors.rs and src/player.rs (see the parts below).
 // Sections: walk.blood (walking, walls, kerbs), keys.blood (the player's keys), answer.blood (the messages), tests.blood.
-// Not ported yet: the walk to and from the door, climbing and ledges, bikes, police holds and the owner taking a car.
+// Not ported yet: climbing and ledges, bikes, police holds and the owner taking a car.
 namespace oc.core
 
 pub struct State {
@@ -12,10 +12,12 @@ pub struct State {
     pub hurt_at: Map<u32, f64>
     /// Until when each person lies down after a dive, by id.
     pub lies_until: Map<u32, f64>
+    /// Everybody on the way into or out of a seat.
+    pub doors: Vec<Boarding>
 }
 
 pub fn new_state() -> State {
-    State { seen: 0, sitting: 0.0, hurt_at: Map.new(), lies_until: Map.new() }
+    State { seen: 0, sitting: 0.0, hurt_at: Map.new(), lies_until: Map.new(), doors: [] }
 }
 
 /// Makes the player person on the spawn, facing the spawn's way, and gives the board its id.
@@ -41,8 +43,9 @@ pub fn move_all(mut s: State, mut b: Board) {
     if dt <= 0.0 {
         return
     }
+    work_doors(mut s, mut b, dt)
     for i in 0..b.people.len() {
-        if b.people[i].car == 0 {
+        if b.people[i].car == 0 && !climbing(s, b.people[i].id) {
             step_person(s, mut b, i, dt)
             mend_person(s, mut b, i)
         }
@@ -58,7 +61,10 @@ pub fn react(mut s: State, mut b: Board, mut lib: Library) {
             .Release { id, to } => release(mut b, id, to),
             .GetIn { who, car, seat, force } => get_in(mut s, mut b, who, car, seat, force),
             .GetOut { who, dive } => get_out(mut s, mut b, who, dive),
-            .Teleport { who, at, yaw } => teleport(s, mut b, who, at, yaw),
+            .Teleport { who, at, yaw } => {
+                let_go(mut s, mut b, who)
+                teleport(s, mut b, who, at, yaw)
+            }
             .Hurt { who, by, amount, how, push, .. } => suffer(mut s, mut b, who, by, amount, how, push),
             _ => {}
         }

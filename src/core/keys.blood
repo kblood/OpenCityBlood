@@ -1,6 +1,6 @@
 // The player's keys: walking (relative to the way the camera looks), running, crouching and jumping; the pedals and
 // horn of the car they drive; F to get in beside a car, or out of one (a dive at speed); U to unstick.
-// Port of player_wishes and player_at_door in src/core.rs and src/doors.rs (simplified: no door walk, no police).
+// Port of player_wishes and player_at_door in src/core.rs and src/doors.rs (simplified: no police; the door walk is in doors.blood).
 namespace oc.core
 
 /// A car is entered from this far off its side (metres, from the feet to the car's side).
@@ -36,7 +36,7 @@ pub fn nearest_car(b: Board, at: Vec3) -> Option<u64> {
         if c.shape <= 0.0 || c.seat0 != 0 || c.velocity.len() > HOLD_SPEED {
             continue
         }
-        let gap: f32 = at.flat().dist(c.at.flat()) - half_length(b, c)
+        let gap: f32 = gap_to(b, c, at)
         if gap <= best {
             best = gap
             found = .Some(i)
@@ -101,7 +101,7 @@ pub fn on_foot_keys(mut s: State, mut b: Board, i: u64, able: bool, step: Vec2) 
     let r: Vec3 = right_of(b.view.yaw)
     let way: Vec2 = v2(f.x * step.y + r.x * step.x, f.z * step.y + r.z * step.x)
     b.people[i].walk = Walk { way, speed, facing: false, face: 0.0, jump: able && b.pressed.now(.Jump) }
-    if b.pressed.focus == .Game && !p.dead {
+    if able {
         if nearest_car(b, p.at) is .Some(ci) {
             b.prompt.offer(20, "F  GET IN")
             if b.pressed.now(.EnterCar) {

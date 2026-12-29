@@ -1,0 +1,158 @@
+// The car door: nobody hops in or out. Getting in is a walk to the door at the seat's side (round the end of the car
+// from the far side), then a short climb to the seat; getting out is the same climb the other way.
+namespace oc.core
+
+/// A climb between the door and the seat takes at least this long, seconds.
+pub const CLIMB: f32 = 0.45
+/// A walk to a door that has not arrived after this long is given up.
+pub const GIVE_UP: f32 = 7.0
+
+/// Somebody on the way into a seat or out of one.
+@derive(Copy)
+pub struct Boarding {
+    pub who: u32
+    pub car: u32
+    pub seat: u8
+    pub force: bool
+    /// 0 walking to the door, 1 climbing in, 2 climbing out.
+    pub phase: u8
+    pub t: f32
+    pub span: f32
+    pub from: Vec3
+    pub to: Vec3
+}
+
+/// Half the width of a car's model; a small hull for a boat, whose model is outside the list.
+pub fn half_width(b: Board, c: Car) -> f32 {
+    let mi: u64 = c.model.to_u64()
+    if mi < b.models.len() { b.models[mi].half.x } else { 1.1 }
+}
+
+/// Where one stands to get at a seat.
+pub fn door_of(b: Board, c: Car, seat: u8) -> Vec3 {
+    c.at.add(right_of(c.yaw).scale(side_of_seat(seat) * (half_width(b, c) + 0.45)))
+}
+
+/// The place in the car from which the seat is taken.
+pub fn seat_of(c: Car, seat: u8) -> Vec3 {
+    c.at.add(right_of(c.yaw).scale(side_of_seat(seat) * 0.4))
+}
+
+/// From the feet to the side of the car, on the ground.
+pub fn gap_to(b: Board, c: Car, at: Vec3) -> f32 {
+    let d: Vec3 = at.sub(c.at)
+    let right: Vec3 = right_of(c.yaw)
+    let fwd: Vec3 = dir_of(c.yaw)
+    let x: f32 = ((d.x * right.x + d.z * right.z).abs() - half_width(b, c)).max(0.0)
+    let z: f32 = ((d.x * fwd.x + d.z * fwd.z).abs() - half_length(b, c)).max(0.0)
+    v2(x, z).len()
+}
+
+/// The next place to walk to: the door, or the end of the car when the car stands between.
+pub fn way_point(b: Board, c: Car, seat: u8, at: Vec3) -> Vec3 {
+    let d: Vec3 = at.sub(c.at)
+    let right: Vec3 = right_of(c.yaw)
+    let fwd: Vec3 = dir_of(c.yaw)
+    let side: f32 = side_of_seat(seat)
+    let across: f32 = (d.x * right.x + d.z * right.z) * side
+    if across > half_width(b, c) { return door_of(b, c, seat) }
+    let along: f32 = d.x * fwd.x + d.z * fwd.z
+    let end: f32 = if along < 0.0 { -1.0 } else { 1.0 }
+    let past: f32 = half_length(b, c) + 0.6
+    // First out past the end on the side one is on, then over to the seat's side.
+    let over: f32 = if along.abs() > half_length(b, c) + 0.3 { side } else if across < 0.0 { 0.0 - side } else { side }
+    c.at.add(fwd.scale(end * past)).add(right.scale(over * (half_width(b, c) + 0.55)))
+}
+
+/// Whether this person is between a door and a seat, and so is not walked by the ordinary step.
+pub fn climbing(s: State, who: u32) -> bool {
+    for i in 0..s.doors.len() {
+        if s.doors[i].who == who && s.doors[i].phase > 0 { return true }
+    }
+    false
+}
+
+/// Forgets whatever this person was doing at a door.
+pub fn let_go(mut s: State, mut b: Board, who: u32) {
+    if climbing(s, who) {
+        if b.person_index(who) is .Some(i) {
+            if !b.people[i].dead && b.people[i].car == 0 { b.people[i].act = .Move }
+        }
+    }
+    s.doors.retain { d => d.who != who }
+}
+
+/// Starts the climb into the seat from where the person stands, pulling out whoever holds it.
+priv fn start_climb(mut s: State, mut b: Board, d: Boarding, pi: u64, ci: u64) -> Boarding {
+    let c: Car = b.cars[ci]
+    let holder: u32 = c.seat(d.seat)
+    if holder != 0 && holder != d.who && b.person_index(holder) is .Some(hi) {
+        leave(mut s, mut b, hi, ci, false)
+    }
+    let next: Boarding = d
+    next.phase = 1
+    next.t = 0.0
+    next.from = b.people[pi].at
+    next.to = seat_of(c, d.seat)
+    next.span = (next.from.flat().dist(next.to.flat()) / 3.0).max(CLIMB)
+    next
+}
+
+/// One step of everybody at a door. Runs before the walking.
+pub fn work_doors(mut s: State, mut b: Board, dt: f32) {
+    let k: u64 = 0
+    while k < s.doors.len() {
+        let d: Boarding = s.doors[k]
+        let keep: bool = false
+        if b.person_index(d.who) is .Some(pi) {
+            let p: Person = b.people[pi]
+            if d.phase == 2 {
+                let t: f32 = d.t + dt
+                if !p.dead && p.car == 0 {
+                    b.people[pi].at = d.from.lerp(d.to, (t / d.span).min(1.0))
+                    b.people[pi].velocity = Vec3 {}
+                    b.people[pi].walk = Walk {}
+                    b.people[pi].act = if t < d.span { .GetOut } else { .Move }
+                    s.doors[k].t = t
+                    keep = t < d.span
+                }
+            } else if b.car_index(d.car) is .Some(ci) {
+                let c: Car = b.cars[ci]
+                let holder: u32 = c.seat(d.seat)
+                let steered: bool = d.who == b.player && b.pressed.step.len() > 0.1
+                let open: bool = !p.dead && p.car == 0 && c.shape > 0.0 && c.velocity.len() <= HOLD_SPEED
+                    && (holder == 0 || holder == d.who || d.force)
+                if open && d.phase == 0 && !steered && d.t < GIVE_UP {
+                    keep = true
+                    s.doors[k].t = d.t + dt
+                    if p.at.flat().dist(door_of(b, c, d.seat).flat()) < 0.4 {
+                        let next: Boarding = start_climb(mut s, mut b, d, pi, ci)
+                        s.doors[k] = next
+                    } else {
+                        let to: Vec3 = way_point(b, c, d.seat, p.at)
+                        let way: Vec2 = to.flat().sub(p.at.flat()).norm()
+                        b.people[pi].walk = Walk { way, speed: WALK_SPEED, facing: false, face: 0.0, jump: false }
+                    }
+                } else if open && d.phase == 1 {
+                    let t: f32 = d.t + dt
+                    if t < d.span {
+                        keep = true
+                        s.doors[k].t = t
+                        b.people[pi].at = d.from.lerp(seat_of(c, d.seat), t / d.span)
+                        b.people[pi].yaw = c.yaw
+                        b.people[pi].velocity = Vec3 {}
+                        b.people[pi].walk = Walk {}
+                        b.people[pi].act = .GetIn
+                    } else {
+                        take_seat(mut s, mut b, pi, ci, d.seat)
+                    }
+                } else if d.phase == 1 && !p.dead {
+                    b.people[pi].act = .Move
+                }
+            }
+        }
+        if !keep { s.doors[k].who = 0 }
+        k += 1
+    }
+    s.doors.retain { d => d.who != 0 }
+}
