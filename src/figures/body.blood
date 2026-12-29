@@ -1,0 +1,312 @@
+// The body: its joints in the world, its part meshes (built once, white, tinted per draw) and the looks of each person.
+// Lengths are for a body of size 1 (1.78 m); `k` scales a body, and a part's mesh is drawn with the same scale.
+namespace oc.figures
+
+const THIGH: f32 = 0.43
+const SHIN: f32 = 0.418
+const UPPER: f32 = 0.285
+const FORE: f32 = 0.255
+const ANKLE: f32 = 0.082
+/// Half the width between the hips and between the shoulders, and the joints' heights above the hips.
+const HIP_HALF: f32 = 0.095
+const SHOULDER_HALF: f32 = 0.19
+const SHOULDER_UP: f32 = 0.49
+const NECK_UP: f32 = 0.565
+
+/// Where one part's own origin (its joint) is, and how it is turned.
+@derive(Copy)
+pub struct Joint {
+    pub at: Vec3
+    pub turn: Turn
+}
+
+/// Every part of one body, in the world.
+pub struct Skeleton {
+    pub torso: Joint
+    pub head: Joint
+    pub arm_l: Joint
+    pub fore_l: Joint
+    pub arm_r: Joint
+    pub fore_r: Joint
+    pub leg_l: Joint
+    pub shin_l: Joint
+    pub foot_l: Joint
+    pub leg_r: Joint
+    pub shin_r: Joint
+    pub foot_r: Joint
+}
+
+/// The part meshes, ids from the library. All white: the draw tints them.
+@derive(Copy)
+pub struct BodyMeshes {
+    pub head: u32
+    pub hair_short: u32
+    pub hair_long: u32
+    pub torso: u32
+    pub upper_arm: u32
+    pub fore_arm: u32
+    pub upper_leg: u32
+    pub lower_leg: u32
+    pub shoe: u32
+}
+
+/// The colours a person's clothes and skin are picked from.
+pub struct Palette {
+    pub skins: Vec<u32>
+    pub hairs: Vec<u32>
+    pub shirts: Vec<u32>
+    pub trousers: Vec<u32>
+    pub shoes: Vec<u32>
+}
+
+/// What a person wears and looks like, from its seed and role.
+@derive(Copy)
+pub struct Dress {
+    pub skin: u32
+    pub hair: u32
+    pub shirt: u32
+    pub trousers: u32
+    pub shoe: u32
+    pub long_hair: bool
+}
+
+/// A hash of a seed and a salt: the same seed gives the same person, each salt a different choice.
+pub fn mix(seed: u32, salt: u32) -> u32 {
+    let h: u32 = (seed ^ salt.wrapping_mul(0x9E37_79B1)).wrapping_mul(0x85EB_CA6B)
+    h ^ (h >> 15)
+}
+
+/// A pick from `n` (not 0) choices.
+pub fn pick(seed: u32, salt: u32, n: u64) -> u64 { mix(seed, salt).to_u64() % n }
+
+/// The size of a body: 0.96 to 1.04.
+pub fn size_of(seed: u32) -> f32 { 0.96 + pick(seed, 7, 9).to_f32() * 0.01 }
+
+pub fn palette() -> Palette {
+    let skins: Vec<u32> = []
+    skins.push(rgb(244, 208, 180))
+    skins.push(rgb(224, 172, 130))
+    skins.push(rgb(190, 130, 92))
+    skins.push(rgb(138, 92, 62))
+    skins.push(rgb(90, 60, 42))
+    let hairs: Vec<u32> = []
+    hairs.push(rgb(34, 26, 20))
+    hairs.push(rgb(96, 62, 34))
+    hairs.push(rgb(190, 150, 90))
+    hairs.push(rgb(120, 120, 120))
+    hairs.push(rgb(200, 60, 40))
+    let shirts: Vec<u32> = []
+    shirts.push(rgb(200, 60, 52))
+    shirts.push(rgb(70, 120, 180))
+    shirts.push(rgb(92, 150, 84))
+    shirts.push(rgb(230, 200, 80))
+    shirts.push(rgb(120, 90, 150))
+    shirts.push(rgb(240, 240, 236))
+    let trousers: Vec<u32> = []
+    trousers.push(rgb(44, 58, 92))
+    trousers.push(rgb(60, 56, 52))
+    trousers.push(rgb(96, 84, 64))
+    trousers.push(rgb(30, 30, 34))
+    let shoes: Vec<u32> = []
+    shoes.push(rgb(30, 24, 20))
+    shoes.push(rgb(90, 60, 40))
+    shoes.push(rgb(230, 230, 230))
+    Palette { skins, hairs, shirts, trousers, shoes }
+}
+
+/// The looks of a person. Officers, medics and firefighters wear their uniform colours.
+pub fn dress_of(seed: u32, role: Role, pal: Palette) -> Dress {
+    let shirt: u32 = match role {
+        .Officer => rgb(36, 56, 98),
+        .Medic => rgb(238, 240, 242),
+        .Firefighter => rgb(222, 118, 30),
+        _ => pal.shirts[pick(seed, 2, pal.shirts.len())],
+    }
+    let trousers: u32 = match role {
+        .Officer => rgb(28, 30, 38),
+        .Firefighter => rgb(38, 38, 40),
+        _ => pal.trousers[pick(seed, 3, pal.trousers.len())],
+    }
+    Dress {
+        skin: pal.skins[pick(seed, 1, pal.skins.len())],
+        hair: pal.hairs[pick(seed, 4, pal.hairs.len())],
+        shirt,
+        trousers,
+        shoe: pal.shoes[pick(seed, 5, pal.shoes.len())],
+        long_hair: pick(seed, 6, 3) == 0,
+    }
+}
+
+/// How far below the hips a leg's sole is, for a body of size k.
+fn drop_of(l: Limb, k: f32) -> f32 {
+    (THIGH * l.fwd.cos() + SHIN * (l.fwd - l.bend).cos() + ANKLE) * k
+}
+
+/// The height of the hips above the feet: the lower foot stands on the ground.
+pub fn hip_height(p: Pose, k: f32) -> f32 { drop_of(p.leg_l, k).max(drop_of(p.leg_r, k)) }
+
+/// Where the middle of the feet is. A standing body is on its place; a lying one has its middle on it, lifted a little.
+pub fn base_of(at: Vec3, yaw: f32, p: Pose, k: f32) -> Vec3 {
+    if p.lie == 0.0 { return at }
+    let side: f32 = if p.lie > 0.0 { 1.0 } else { 0.0 - 1.0 }
+    at.add(v3(0.0, 0.1, 0.0)).sub(dir_of(yaw).scale(0.85 * k * side))
+}
+
+/// Where every joint of a body is. `base` is the middle of the feet, `yaw` where it faces, `k` its size.
+pub fn skeleton(base: Vec3, yaw: f32, p: Pose, k: f32) -> Skeleton {
+    let root: Turn = turn_y(yaw).times(turn_x(p.lie))
+    let hips: Vec3 = base.add(root.apply(v3(0.0, hip_height(p, k), 0.0)))
+    let torso: Turn = root.times(turn_x(p.lean))
+    let neck: Vec3 = hips.add(torso.apply(v3(0.0, NECK_UP * k, 0.0)))
+    let head: Turn = torso.times(turn_x(p.head))
+    let sh_l: Vec3 = hips.add(torso.apply(v3(SHOULDER_HALF * k, SHOULDER_UP * k, 0.0)))
+    let sh_r: Vec3 = hips.add(torso.apply(v3(0.0 - SHOULDER_HALF * k, SHOULDER_UP * k, 0.0)))
+    let arm_l: Turn = torso.times(turn_z(p.arm_l.side)).times(turn_x(0.0 - p.arm_l.fwd))
+    let arm_r: Turn = torso.times(turn_z(0.0 - p.arm_r.side)).times(turn_x(0.0 - p.arm_r.fwd))
+    let fore_l: Turn = arm_l.times(turn_x(0.0 - p.arm_l.bend))
+    let fore_r: Turn = arm_r.times(turn_x(0.0 - p.arm_r.bend))
+    let hip_l: Vec3 = hips.add(root.apply(v3(HIP_HALF * k, 0.0, 0.0)))
+    let hip_r: Vec3 = hips.add(root.apply(v3(0.0 - HIP_HALF * k, 0.0, 0.0)))
+    let thigh_l: Turn = root.times(turn_z(p.leg_l.side)).times(turn_x(0.0 - p.leg_l.fwd))
+    let thigh_r: Turn = root.times(turn_z(0.0 - p.leg_r.side)).times(turn_x(0.0 - p.leg_r.fwd))
+    let shin_l: Turn = thigh_l.times(turn_x(p.leg_l.bend))
+    let shin_r: Turn = thigh_r.times(turn_x(p.leg_r.bend))
+    let knee_l: Vec3 = hip_l.add(thigh_l.apply(v3(0.0, 0.0 - THIGH * k, 0.0)))
+    let knee_r: Vec3 = hip_r.add(thigh_r.apply(v3(0.0, 0.0 - THIGH * k, 0.0)))
+    let ankle_l: Vec3 = knee_l.add(shin_l.apply(v3(0.0, 0.0 - SHIN * k, 0.0)))
+    let ankle_r: Vec3 = knee_r.add(shin_r.apply(v3(0.0, 0.0 - SHIN * k, 0.0)))
+    // The sole stays flat: the foot turns back what the shin turns.
+    let foot_l: Turn = root.times(turn_x(p.leg_l.fwd - p.leg_l.bend))
+    let foot_r: Turn = root.times(turn_x(p.leg_r.fwd - p.leg_r.bend))
+    Skeleton {
+        torso: Joint { at: hips, turn: torso },
+        head: Joint { at: neck, turn: head },
+        arm_l: Joint { at: sh_l, turn: arm_l },
+        fore_l: Joint { at: sh_l.add(arm_l.apply(v3(0.0, 0.0 - UPPER * k, 0.0))), turn: fore_l },
+        arm_r: Joint { at: sh_r, turn: arm_r },
+        fore_r: Joint { at: sh_r.add(arm_r.apply(v3(0.0, 0.0 - UPPER * k, 0.0))), turn: fore_r },
+        leg_l: Joint { at: hip_l, turn: thigh_l },
+        shin_l: Joint { at: knee_l, turn: shin_l },
+        foot_l: Joint { at: ankle_l, turn: foot_l },
+        leg_r: Joint { at: hip_r, turn: thigh_r },
+        shin_r: Joint { at: knee_r, turn: shin_r },
+        foot_r: Joint { at: ankle_r, turn: foot_r },
+    }
+}
+
+fn torso_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    m.block(v3(0.0, 0.28, 0.0), v3(0.34, 0.56, 0.2), 0.0, 0.0, WHITE, MAT_PLAIN, true)
+    m
+}
+
+fn head_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    m.ball(v3(0.0, 0.14, 0.0), v3(0.105, 0.13, 0.115), 8, 6, WHITE, MAT_PLAIN)
+    m.tube(v3(0.0, 0.0 - 0.04, 0.0), 0.05, 0.05, 0.06, 6, WHITE, MAT_PLAIN)
+    m
+}
+
+/// Hair on the top of the head, and a long one that falls behind it.
+fn hair_mesh(long: bool) -> MeshData {
+    let m: MeshData = new_mesh()
+    m.ball(v3(0.0, 0.16, 0.0 - 0.012), v3(0.118, 0.125, 0.128), 8, 5, WHITE, MAT_PLAIN)
+    if long {
+        m.block(v3(0.0, 0.0 - 0.06, 0.0 - 0.085), v3(0.2, 0.3, 0.07), 0.0, 0.0, WHITE, MAT_PLAIN, true)
+    }
+    m
+}
+
+fn upper_arm_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    m.tube(v3(0.0, 0.0 - UPPER, 0.0), 0.05, 0.042, UPPER, 6, WHITE, MAT_PLAIN)
+    m
+}
+
+/// The forearm, and the hand at its end.
+fn fore_arm_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    m.tube(v3(0.0, 0.0 - FORE, 0.0), 0.04, 0.034, FORE, 6, WHITE, MAT_PLAIN)
+    m.ball(v3(0.0, 0.0 - FORE - 0.04, 0.0), v3(0.04, 0.07, 0.035), 6, 4, WHITE, MAT_PLAIN)
+    m
+}
+
+fn upper_leg_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    m.tube(v3(0.0, 0.0 - THIGH, 0.0), 0.065, 0.085, THIGH, 7, WHITE, MAT_PLAIN)
+    m
+}
+
+fn lower_leg_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    m.tube(v3(0.0, 0.0 - SHIN, 0.0), 0.05, 0.06, SHIN, 6, WHITE, MAT_PLAIN)
+    m
+}
+
+/// A shoe, its sole at the bottom and its toes forward, with the ankle at the origin.
+fn shoe_mesh() -> MeshData {
+    let m: MeshData = new_mesh()
+    m.block(v3(0.0, 0.0 - 0.04, 0.05), v3(0.11, 0.08, 0.25), 0.0, 0.0, WHITE, MAT_PLAIN, true)
+    m
+}
+
+/// Builds the part meshes once and gives their ids.
+pub fn make_meshes(mut lib: Library) -> BodyMeshes {
+    BodyMeshes {
+        head: lib.add(head_mesh()),
+        hair_short: lib.add(hair_mesh(false)),
+        hair_long: lib.add(hair_mesh(true)),
+        torso: lib.add(torso_mesh()),
+        upper_arm: lib.add(upper_arm_mesh()),
+        fore_arm: lib.add(fore_arm_mesh()),
+        upper_leg: lib.add(upper_leg_mesh()),
+        lower_leg: lib.add(lower_leg_mesh()),
+        shoe: lib.add(shoe_mesh()),
+    }
+}
+
+test "a standing body has its head about 1.5 m up and its feet on the ground" {
+    let sk: Skeleton = skeleton(v3(0.0, 0.0, 0.0), 0.0, Pose {}, 1.0)
+    assert sk.head.at.y > 1.4 && sk.head.at.y < 1.6
+    assert (sk.foot_l.at.y - ANKLE).abs() < 0.001
+    assert (sk.foot_r.at.y - ANKLE).abs() < 0.001
+}
+
+test "a sitting body has its hips low, near a chair" {
+    let sk: Skeleton = skeleton(v3(0.0, 0.0, 0.0), 0.0, seated_pose(0.08), 1.0)
+    assert sk.torso.at.y > 0.4 && sk.torso.at.y < 0.6
+    assert sk.leg_l.at.y > 0.4 && sk.leg_l.at.y < 0.6
+}
+
+test "a dead person lies on the ground" {
+    let p: Person = Person { id: 3, owner: .Core, role: .Civilian, seed: 4, at: v3(5.0, 0.0, 2.0), dead: true }
+    let pose: Pose = pose_of(p, 0.0, 0.0, 0.0)
+    assert pose.lie != 0.0
+    let sk: Skeleton = skeleton(base_of(p.at, 0.3, pose, 1.0), 0.3, pose, 1.0)
+    assert sk.head.at.y < 0.35
+    assert sk.torso.at.y < 0.35
+    assert sk.foot_l.at.y < 0.35 && sk.foot_r.at.y < 0.35
+    // The body is long along the ground: head and hips about half a metre apart or more.
+    assert sk.head.at.dist(sk.torso.at) > 0.5
+}
+
+test "a walker keeps one sole on the ground while the other is in the air" {
+    for i in 0..16u32 {
+        let ph: f32 = i.to_f32() * TAU / 16.0
+        let sk: Skeleton = skeleton(v3(0.0, 0.0, 0.0), 0.0, walk_pose(1.4, ph, 1.0), 1.0)
+        let low: f32 = sk.foot_l.at.y.min(sk.foot_r.at.y)
+        assert (low - ANKLE).abs() < 0.002
+    }
+    let at_start: Skeleton = skeleton(v3(0.0, 0.0, 0.0), 0.0, walk_pose(1.4, 0.0, 1.0), 1.0)
+    assert at_start.foot_l.at.y > at_start.foot_r.at.y + 0.02
+}
+
+test "the looks of a seed do not change and differ between seeds" {
+    let pal: Palette = palette()
+    let a: Dress = dress_of(12, .Civilian, pal)
+    let b: Dress = dress_of(12, .Civilian, pal)
+    assert a.shirt == b.shirt && a.skin == b.skin && a.hair == b.hair
+    let officer: Dress = dress_of(12, .Officer, pal)
+    assert officer.shirt == rgb(36, 56, 98)
+    assert size_of(12) > 0.95 && size_of(12) < 1.05
+}

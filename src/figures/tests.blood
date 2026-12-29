@@ -1,0 +1,28 @@
+// What the picture gets: how many parts each person adds at each distance, and who is left out.
+namespace oc.figures
+
+/// The number of parts the draw puts in the scene for one person, the eye at the lens's place.
+fn draws_for(p: Person) -> u64 {
+    let lib: Library = new_library()
+    let meshes: BodyMeshes = make_meshes(mut lib)
+    let st: State = State { meshes, pal: palette(), phase: Map.new() }
+    let b: Board = new_board(1)
+    b.people.push(p)
+    let scene: Scene = new_scene(800.0, 600.0)
+    draw(mut st, b, mut lib, mut scene)
+    scene.draws.len()
+}
+
+test "a person near the eye is drawn in full, one farther off in fewer parts, and none past the reach" {
+    let near: u64 = draws_for(Person { id: 1, owner: .Core, role: .Civilian, seed: 3, at: v3(0.0, 0.0, 10.0) })
+    let far: u64 = draws_for(Person { id: 2, owner: .Core, role: .Civilian, seed: 3, at: v3(0.0, 0.0, 50.0) })
+    let beyond: u64 = draws_for(Person { id: 3, owner: .Core, role: .Civilian, seed: 3, at: v3(0.0, 0.0, 200.0) })
+    assert near == 13
+    assert far == 7
+    assert beyond == 0
+}
+
+test "a person sitting in a car is not drawn" {
+    let inside: u64 = draws_for(Person { id: 4, owner: .Core, role: .Civilian, seed: 3, at: v3(0.0, 0.0, 10.0), car: 9 })
+    assert inside == 0
+}

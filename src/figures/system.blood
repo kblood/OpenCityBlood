@@ -1,12 +1,111 @@
 // How people look and move: draws everybody on the board.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+//
+// Each person within FAR metres of the eye is drawn as jointed parts (see body.blood), posed by what it does (poses.blood).
+// Near the eye the whole body is drawn; farther off the shins, feet and forearms are left out. People in cars are not
+// drawn, except the rider of a bike, who sits on it. Nothing is drawn beyond FAR: the host would only cull it.
+//
+// Not ported (the Bevy crate has them): swimming, climbing, rowing, steering, eating, playing strings, jogging, falls and
+// the contact shadows of feet on steps, the gait's stepping over kerbs, hands on a wheel, weapons and phones held in
+// hand (only the poses are there), and the poses of Bevy's poses.json keys, which these numbers stand in for.
 namespace oc.figures
 
+/// Within this many metres a person is drawn at all.
+const FAR: f32 = 120.0
+/// Within this many the full body is drawn; beyond, fewer parts.
+const NEAR: f32 = 40.0
+/// Walk phases are kept per person id; past this many the table starts again.
+const MAX_PHASES: u64 = 4000
+/// Above this speed (metres a second) a person walks and its legs move.
+const MOVING: f32 = 0.25
+
 pub struct State {
-    pub seen: u64
+    pub meshes: BodyMeshes
+    pub pal: Palette
+    /// Where each walking person's walk is, in radians.
+    pub phase: Map<u32, f32>
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    State { meshes: make_meshes(mut lib), pal: palette(), phase: Map.new() }
+}
+
 pub fn think(mut s: State, mut b: Board) {}
+
 pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+
+/// The walk goes on while the person moves, by its own speed, and stands while it does not.
+fn next_phase(mut s: State, p: Person, speed: f32, dt: f32) -> f32 {
+    let start: f32 = (p.seed % 628).to_f32() * 0.01
+    let was: f32 = s.phase.lookup(p.id) ?? start
+    if speed <= MOVING { return was }
+    let now: f32 = wrap_angle(was + phase_step(speed, dt))
+    s.phase.insert(p.id, now)
+    now
+}
+
+/// One part: its mesh at its joint, turned as the joint is, tinted, and scaled to the body.
+fn put_part(mut scene: Scene, mesh: u32, j: Joint, k: f32, tint: u32) {
+    let e: Vec3 = j.turn.euler()
+    scene.draws.push(DrawItem { mesh, at: j.at, yaw: e.x, pitch: e.y, roll: e.z, scale: v3(k, k, k), tint, flags: 0 })
+}
+
+/// A whole person: the full body when `near`, otherwise the torso, head, hair, arms and thighs.
+fn draw_body(mut scene: Scene, m: BodyMeshes, d: Dress, sk: Skeleton, k: f32, near: bool) {
+    put_part(mut scene, m.torso, sk.torso, k, d.shirt)
+    put_part(mut scene, m.head, sk.head, k, d.skin)
+    let hair: u32 = if d.long_hair { m.hair_long } else { m.hair_short }
+    put_part(mut scene, hair, sk.head, k, d.hair)
+    put_part(mut scene, m.upper_arm, sk.arm_l, k, d.shirt)
+    put_part(mut scene, m.upper_arm, sk.arm_r, k, d.shirt)
+    put_part(mut scene, m.upper_leg, sk.leg_l, k, d.trousers)
+    put_part(mut scene, m.upper_leg, sk.leg_r, k, d.trousers)
+    if near {
+        put_part(mut scene, m.fore_arm, sk.fore_l, k, d.skin)
+        put_part(mut scene, m.fore_arm, sk.fore_r, k, d.skin)
+        put_part(mut scene, m.lower_leg, sk.shin_l, k, d.trousers)
+        put_part(mut scene, m.lower_leg, sk.shin_r, k, d.trousers)
+        put_part(mut scene, m.shoe, sk.foot_l, k, d.shoe)
+        put_part(mut scene, m.shoe, sk.foot_r, k, d.shoe)
+    }
+}
+
+/// The rider of a bike sits on its seat, the bike's way round.
+fn draw_rider(mut scene: Scene, m: BodyMeshes, pal: Palette, p: Person, c: Car, eye: Vec3) {
+    let k: f32 = size_of(p.seed)
+    let pose: Pose = seated_pose(0.35)
+    let seat: Vec3 = c.at.add(v3(0.0, 0.3, 0.0)).sub(dir_of(c.yaw).scale(0.1))
+    let sk: Skeleton = skeleton(seat, c.yaw, pose, k)
+    let d: Dress = dress_of(p.seed, p.role, pal)
+    let near: bool = eye.dist(seat) < NEAR
+    draw_body(mut scene, m, d, sk, k, near)
+}
+
+/// Draws everyone on the board, once a frame.
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    let eye: Vec3 = scene.lens.eye
+    let dt: f32 = b.clock.dt
+    let now: f32 = b.clock.seconds.to_f32()
+    if s.phase.len() > MAX_PHASES { s.phase = Map.new() }
+    for i in 0..b.people.len() {
+        let p: Person = b.people[i]
+        if p.car == 0 {
+            let spot: Vec3 = p.at.add(v3(0.0, 0.9, 0.0))
+            let d: f32 = eye.dist(spot)
+            if d <= FAR {
+                let speed: f32 = p.velocity.flat().len()
+                let ph: f32 = next_phase(mut s, p, speed, dt)
+                let pose: Pose = pose_of(p, speed, ph, now)
+                let k: f32 = size_of(p.seed)
+                let sk: Skeleton = skeleton(base_of(p.at, p.yaw, pose, k), p.yaw, pose, k)
+                let dress: Dress = dress_of(p.seed, p.role, s.pal)
+                draw_body(mut scene, s.meshes, dress, sk, k, d < NEAR)
+            }
+        } else if b.car_index(p.car) is .Some(ci) {
+            let c: Car = b.cars[ci]
+            let bike: bool = c.model.to_u64() < b.models.len() && b.models[c.model.to_u64()].bike
+            if bike && p.seat == 0 && eye.dist(c.at) <= FAR {
+                draw_rider(mut scene, s.meshes, s.pal, p, c, eye)
+            }
+        }
+    }
+}
