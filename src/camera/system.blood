@@ -128,8 +128,10 @@ pub fn think(mut s: State, mut b: Board) {
     if in_car {
         let c: Car = b.cars[k]
         let speed: f32 = c.speed().abs()
-        let half: Vec3 = b.models[c.model.to_u64()].half
-        let bike: bool = b.models[c.model.to_u64()].bike
+        // A boat's model number is outside the car list: it gets the size of a small hull.
+        let listed: bool = c.model.to_u64() < b.models.len()
+        let half: Vec3 = if listed { b.models[c.model.to_u64()].half } else { v3(1.1, 0.8, 2.8) }
+        let bike: bool = listed && b.models[c.model.to_u64()].bike
         if s.idle > DRIFT {
             // Swing back behind the car, and look a little down at it.
             let step: f32 = eased(3.4 + speed * 0.12, dt)
