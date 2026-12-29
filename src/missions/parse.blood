@@ -1,0 +1,426 @@
+// Port of crates/oc-missions/src/mission.rs: a mission file (assets/missions/<id>.json) read into plain structs.
+// Pure: text in, Mission out. Nothing here touches the board or a file; system.blood and run.blood do that.
+// A file that is valid but uses a feature this port does not have parses, and carries its reason in `missing`:
+// such a mission is listed, never offered.
+namespace oc.missions
+
+pub enum MissionError {
+    Bad { what: str }
+}
+
+/// The step kinds of the files. `Other` is a kind this port does not know at all.
+@derive(Copy, Eq)
+pub enum StepKind {
+    Talk
+    Go
+    Enter
+    Deliver
+    Collect
+    Choice
+    Look
+    Take
+    Survive
+    LoseWanted
+    Escape
+    Other
+}
+
+/// A person of the story, placed on the ground (x, z). `from` is the step on which they come.
+pub struct Man {
+    pub key: str
+    pub name: str
+    pub seed: u32
+    pub at: Vec2
+    pub yaw: f32
+    pub from: u64
+}
+
+/// A car of the story. `paint` is 0xRRGGBB as written.
+pub struct CarDef {
+    pub key: str
+    pub name: str
+    pub model: str
+    pub paint: u32
+    pub at: Vec2
+    pub yaw: f32
+    pub from: u64
+}
+
+/// One way to go on after a choice. `tag` is kept with the finished mission as "id/tag".
+pub struct Pick {
+    pub text: str
+    pub tag: str
+    pub pays: i64
+}
+
+pub struct Step {
+    pub kind: StepKind
+    pub text: str
+    /// "Name: words" lines said when the step starts.
+    pub says: Vec<str>
+    /// The lines of a talk, in order, each "Name: words".
+    pub lines: Vec<str>
+    /// The first person a talk is with, or "".
+    pub with: str
+    /// Where the step is: one place, or several for collect. Empty when there is none.
+    pub at: Vec<Vec2>
+    pub radius: f32
+    /// Seconds for look, take, survive and lose_wanted (negative: none).
+    pub seconds: f32
+    /// The time limit of the step, negative for none.
+    pub limit: f32
+    /// The car of the step (its key), or "" when on foot.
+    pub car: str
+    /// The person to get away from (escape), or "".
+    pub from: str
+    /// A car that must stay sound, and the least shape it may have; "" for none.
+    pub shape_car: str
+    pub shape_least: f32
+    /// People who must stay alive.
+    pub needs: Vec<str>
+    /// The tags that must hold for the step to come at all, "" for always. `a & !b` is the syntax.
+    pub when: str
+    pub ask: str
+    pub picks: Vec<Pick>
+    /// Why this step cannot run in this port, or "".
+    pub missing: str
+}
+
+pub struct Mission {
+    pub id: str
+    pub name: str
+    pub giver: str
+    pub giver_seed: u32
+    pub about: str
+    pub pays: i64
+    pub quiet: i64
+    /// May be done again, for a little more each time.
+    pub again: bool
+    /// Missions that must be finished first; each entry is `a|b`, one of the two.
+    pub after: Vec<str>
+    pub start: Vec2
+    pub people: Vec<Man>
+    pub cars: Vec<CarDef>
+    pub steps: Vec<Step>
+    pub thanks: str
+    /// Why this mission cannot be offered in this port, or "" when it can.
+    pub missing: str
+}
+
+pub struct Member {
+    pub key: str
+    pub value: std.json.Value
+}
+
+/// The value under a key, or null.
+fn field(v: std.json.Value, key: str) -> std.json.Value {
+    if v.get_view(key) is .Some(x) { return x.to_owned() }
+    std.json.Value.Null
+}
+
+fn has(v: std.json.Value, key: str) -> bool {
+    v.get_view(key) is .Some(_)
+}
+
+/// The item of a list, or null.
+fn item(list: std.json.Value, i: u64) -> std.json.Value {
+    if list.at_view(i) is .Some(x) { return x.to_owned() }
+    std.json.Value.Null
+}
+
+fn text_of(v: std.json.Value, key: str) -> str {
+    let x: std.json.Value = field(v, key)
+    if x.as_str() is .Some(s) { return s }
+    ""
+}
+
+fn number_of(v: std.json.Value, key: str) -> f64 {
+    let x: std.json.Value = field(v, key)
+    if x.as_f64() is .Some(n) { return n }
+    0.0
+}
+
+fn flag_of(v: std.json.Value, key: str) -> bool {
+    let x: std.json.Value = field(v, key)
+    if x.as_bool() is .Some(b) { return b }
+    false
+}
+
+/// The list under a key, as values (empty when there is none).
+fn items(v: std.json.Value, key: str) -> Vec<std.json.Value> {
+    let list: std.json.Value = field(v, key)
+    let out: Vec<std.json.Value> = []
+    for i in 0..list.len() {
+        out.push(item(list, i))
+    }
+    out
+}
+
+fn strings(v: std.json.Value, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in items(v, key) {
+        if x.as_str() is .Some(s) { out.push(s) }
+    }
+    out
+}
+
+/// A point `[x, z]`, or None when it is not one.
+fn point(p: std.json.Value) -> Option<Vec2> {
+    if p.len() != 2 { return .None }
+    let x: f64 = item(p, 0).as_f64() ?? 0.0
+    let z: f64 = item(p, 1).as_f64() ?? 0.0
+    if item(p, 0).as_f64() is .None { return .None }
+    .Some(v2(x.to_f32(), z.to_f32()))
+}
+
+/// The places under a key: one point, a list of points, nothing (`Some` of an empty list). A name instead of a point (an anchor of
+/// the city, which this port does not have) is `None`.
+fn places(v: std.json.Value, key: str) -> Option<Vec<Vec2>> {
+    let x: std.json.Value = field(v, key)
+    let out: Vec<Vec2> = []
+    if x.is_null() { return .Some(out) }
+    if !x.is_array() { return .None }
+    if item(x, 0).as_f64() is .Some(_) {
+        if point(x) is .Some(p) {
+            out.push(p)
+            return .Some(out)
+        }
+        return .None
+    }
+    for i in 0..x.len() {
+        if point(item(x, i)) is .Some(p) {
+            out.push(p)
+        } else {
+            return .None
+        }
+    }
+    .Some(out)
+}
+
+/// The members of an object, in the order written. Not an object: none.
+pub fn members(v: std.json.Value) -> Vec<Member> {
+    let out: Vec<Member> = []
+    match v {
+        std.json.Value.Object { keys, values } => {
+            for i in 0..keys.len() {
+                out.push(Member { key: keys[i].clone(), value: values[i].clone() })
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// `#rrggbb` as 0xRRGGBB; 0x808080 when it is not one.
+pub fn paint_of(s: str) -> u32 {
+    if s.len() != 7 || s.byte(0) != 35 { return 0x808080 }
+    let n: u32 = 0
+    for i in 1..7u64 {
+        n = n * 16 + hex_digit(s.byte(i))
+    }
+    n
+}
+
+fn hex_digit(c: u8) -> u32 {
+    if c >= 97 { return (c - 87).to_u32() }
+    if c >= 65 { return (c - 55).to_u32() }
+    if c >= 48 { return (c - 48).to_u32() }
+    0
+}
+
+fn kind_of(name: str) -> StepKind {
+    match name {
+        "talk" => StepKind.Talk,
+        "go" => StepKind.Go,
+        "enter" => StepKind.Enter,
+        "deliver" => StepKind.Deliver,
+        "collect" => StepKind.Collect,
+        "choice" => StepKind.Choice,
+        "look" => StepKind.Look,
+        "take" => StepKind.Take,
+        "survive" => StepKind.Survive,
+        "lose_wanted" => StepKind.LoseWanted,
+        "escape" => StepKind.Escape,
+        _ => StepKind.Other,
+    }
+}
+
+/// The radius a step has when the file does not say.
+fn radius_of(kind: StepKind) -> f32 {
+    match kind {
+        StepKind.Go => 9.0,
+        StepKind.Deliver => 9.0,
+        StepKind.Talk => 6.0,
+        StepKind.Look => 30.0,
+        StepKind.Escape => 18.0,
+        _ => 2.0,
+    }
+}
+
+/// Features that exist in the files but not in this port: the reason is the mission's `missing`.
+fn missing_flag(m: std.json.Value) -> str {
+    for key in ["hideout", "depot", "side", "asked_by", "films", "truce", "unarmed", "no_cars", "next"] {
+        if has(m, key) { return "needs $key" }
+    }
+    ""
+}
+
+fn read_step(g: std.json.Value) -> Step {
+    let kind: StepKind = kind_of(text_of(g, "goal"))
+    let shape: std.json.Value = field(g, "shape")
+    let shape_car: str = item(shape, 0).as_str() ?? ""
+    let shape_least: f32 = (item(shape, 1).as_f64() ?? 0.0).to_f32()
+    let radius: f32 = if has(g, "radius") { number_of(g, "radius").to_f32() } else { radius_of(kind) }
+    let seconds: f32 = if has(g, "seconds") { number_of(g, "seconds").to_f32() } else { -1.0 }
+    let limit: f32 = if has(g, "limit") { number_of(g, "limit").to_f32() } else { -1.0 }
+    let key: str = if has(g, "to") { "to" } else { "at" }
+    let at: Vec<Vec2> = places(g, key) ?? []
+    let missing: str = if places(g, key) is .None { "a place that is a name, not a point" } else { "" }
+    let picks: Vec<Pick> = []
+    for p in items(g, "picks") {
+        picks.push(Pick { text: text_of(p, "text"), tag: text_of(p, "tag"), pays: number_of(p, "pays").to_i64() })
+    }
+    let lines: Vec<str> = strings(g, "lines")
+    let says: Vec<str> = strings(g, "says")
+    let with_list: Vec<str> = strings(g, "with")
+    let with: str = if with_list.len() > 0 { with_list[0].clone() } else { "" }
+    let needs: Vec<str> = strings(g, "needs")
+    let name: str = text_of(g, "goal")
+    if kind == StepKind.Other {
+        missing = "the goal kind $name"
+    }
+    if (flag_of(g, "secret")) || (has(g, "stars") && number_of(g, "stars") > 0.0) || items(g, "watchers").len() > 0 {
+        missing = "watchers and police"
+    }
+    if flag_of(g, "air") || flag_of(g, "fire") || flag_of(g, "called_off") || has(g, "guards") || has(g, "level") {
+        missing = "an effect that is not here yet"
+    }
+    if items(g, "gives").len() > 0 { missing = "weapons handed out" }
+    if has(g, "who") && missing == "" { missing = "somebody adrift" }
+    Step {
+        kind,
+        text: text_of(g, "text"),
+        says,
+        lines,
+        with,
+        at,
+        radius,
+        seconds,
+        limit,
+        car: text_of(g, "car"),
+        from: text_of(g, "from"),
+        shape_car,
+        shape_least,
+        needs,
+        when: text_of(g, "when"),
+        ask: text_of(g, "ask"),
+        picks,
+        missing,
+    }
+}
+
+fn read_man(key: str, p: std.json.Value) -> Man {
+    let at: Vec2 = point(field(p, "at")) ?? v2(0.0, 0.0)
+    Man { key: key.clone(), name: text_of(p, "name"), seed: number_of(p, "seed").to_u32(), at, yaw: number_of(p, "yaw").to_f32(), from: number_of(p, "from").to_u64() }
+}
+
+/// Why a person cannot be placed as the port does it: they walk, drive or wait somewhere else from the start.
+fn man_missing(p: std.json.Value) -> str {
+    let does: str = text_of(p, "does")
+    if does != "waits" { return "a person who $does" }
+    for key in ["later", "rides", "round", "lands", "drives", "weapon", "calls", "stand_in"] {
+        if has(p, key) { return "a person with $key" }
+    }
+    if point(field(p, "at")) is .None { return "a person with no place" }
+    ""
+}
+
+fn read_car(key: str, c: std.json.Value) -> CarDef {
+    CarDef {
+        key: key.clone(),
+        name: text_of(c, "name"),
+        model: text_of(c, "model"),
+        paint: paint_of(text_of(c, "paint")),
+        at: point(field(c, "at")) ?? v2(0.0, 0.0),
+        yaw: number_of(c, "yaw").to_f32(),
+        from: number_of(c, "from").to_u64(),
+    }
+}
+
+/// Reads one mission file. A file that is not JSON, or lacks what every mission needs, fails.
+pub fn parse_mission(text: str) -> Mission fails { std.json.Bad, MissionError } {
+    let v: std.json.Value = std.json.decode<std.json.Value>(text)?
+    let id: str = text_of(v, "id")
+    if id == "" || number_of(v, "pays") <= 0.0 || items(v, "goals").len() == 0 {
+        fail .Bad { what: "needs an id, a payment and goals" }
+    }
+    let missing: str = missing_flag(v)
+    if point(field(v, "start")) is .None {
+        missing = "a start that is a name, not a point"
+    }
+    let people: Vec<Man> = []
+    for m in members(field(v, "people")) {
+        let why: str = man_missing(m.value)
+        if why != "" && missing == "" { missing = why }
+        people.push(read_man(m.key, m.value))
+    }
+    let cars: Vec<CarDef> = []
+    for m in members(field(v, "cars")) {
+        cars.push(read_car(m.key, m.value))
+    }
+    let steps: Vec<Step> = []
+    for g in items(v, "goals") {
+        let step: Step = read_step(g)
+        if step.missing != "" && missing == "" { missing = step.missing.clone() }
+        steps.push(step)
+    }
+    Mission {
+        id,
+        name: text_of(v, "name"),
+        giver: text_of(v, "giver"),
+        giver_seed: number_of(v, "giver_seed").to_u32(),
+        about: text_of(v, "about"),
+        pays: number_of(v, "pays").to_i64(),
+        quiet: number_of(v, "quiet").to_i64(),
+        again: flag_of(v, "again"),
+        after: strings(v, "after"),
+        start: point(field(v, "start")) ?? v2(0.0, 0.0),
+        people,
+        cars,
+        steps,
+        thanks: text_of(v, "thanks"),
+        missing,
+    }
+}
+
+/// The first name of the giver: "Leopoldine Marsh" is "Leopoldine".
+pub fn first_name(full: str) -> str {
+    if !full.contains(" ") { return full.clone() }
+    let at: u64 = full.find(" ") catch { _ => 0 }
+    full[0..at].clone()
+}
+
+test "a mission reads its goals, people and cars" {
+    let text: str = "{\"id\": \"t\", \"name\": \"T\", \"giver\": \"Ana Lee\", \"giver_seed\": 3, \"about\": \"a\", \"pays\": 40, \"start\": [1.5, -2.0], \"people\": {\"p\": {\"name\": \"Pat\", \"seed\": 9, \"at\": [4.0, 5.0], \"does\": \"waits\"}}, \"cars\": {\"c\": {\"name\": \"a car\", \"model\": \"mote_hatch\", \"paint\": \"#ff0080\", \"at\": [0.0, 0.0]}}, \"goals\": [{\"goal\": \"talk\", \"text\": \"Talk.\", \"lines\": [\"Pat: Hello.\"]}, {\"goal\": \"go\", \"to\": [3.0, 4.0], \"text\": \"Go.\", \"car\": \"c\"}, {\"goal\": \"choice\", \"ask\": \"Which?\", \"text\": \"Pick.\", \"picks\": [{\"text\": \"A\", \"tag\": \"a\", \"pays\": 5}]}]}"
+    let m: Mission = parse_mission(text)?
+    assert m.missing == "" && m.pays == 40 && m.giver_seed == 3
+    assert m.people.len() == 1 && m.people[0].name == "Pat" && m.cars[0].paint == 0xff0080
+    assert m.steps.len() == 3 && m.steps[1].kind == StepKind.Go && m.steps[1].radius == 9.0 && m.steps[1].car == "c"
+    assert m.steps[2].picks[0].pays == 5 && m.start.x == 1.5
+}
+
+test "a named place, or a step not here yet, is said to be missing" {
+    let named: str = "{\"id\": \"t\", \"name\": \"T\", \"giver\": \"A\", \"giver_seed\": 1, \"about\": \"a\", \"pays\": 9, \"start\": [0.0, 0.0], \"goals\": [{\"goal\": \"go\", \"to\": \"shop-diner-1-door\", \"text\": \"Go.\"}]}"
+    let m: Mission = parse_mission(named)?
+    assert m.missing == "a place that is a name, not a point"
+    let lead: str = "{\"id\": \"t\", \"name\": \"T\", \"giver\": \"A\", \"giver_seed\": 1, \"about\": \"a\", \"pays\": 9, \"start\": [0.0, 0.0], \"goals\": [{\"goal\": \"lead\", \"who\": [\"x\"], \"to\": [1.0, 1.0], \"text\": \"Lead.\"}]}"
+    let n: Mission = parse_mission(lead)?
+    assert n.missing == "the goal kind lead"
+}
+
+test "a file that is not a mission does not parse" {
+    let list: Option<Mission> = try parse_mission("[1, 2]")
+    assert list is .None
+    let empty: Option<Mission> = try parse_mission("{\"id\": \"t\", \"pays\": 0, \"goals\": []}")
+    assert empty is .None
+}

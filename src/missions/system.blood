@@ -1,12 +1,230 @@
-// Missions and side stories read from assets/missions.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// Missions: the givers in the street, the job you take from them, the saved list of what is done.
+// Port of crates/oc-missions/src/plugin.rs (the giver and the save) and mission.rs (`open`). The steps themselves are in run.blood.
+//
+// Not ported yet (see parse.blood `missing`, and the report): side stories, hideouts, the phone and its calls, the police's
+// watchers and stars, people who walk, drive or fight, shadowing, leading, protecting, the radio's news, and the city's anchors.
 namespace oc.missions
+
+const RANK: u8 = 6
+/// How near the giver the player must stand to take the job.
+const START: f32 = 2.5
+/// After a failed step the player has this long to try it again, then the run is given up.
+const WAIT: f32 = 20.0
+/// The key of the saved list in board.saves.
+const SAVE_KEY: str = "missions"
+/// Where the mission files are, relative to the working directory.
+const DIR: str = "assets/missions"
 
 pub struct State {
     pub seen: u64
+    pub missions: Vec<Mission>
+    /// What is done: a mission id, or "id/tag" for a choice in it; `done_counts` is how often.
+    pub done_keys: Vec<str>
+    pub done_counts: Vec<u32>
+    /// The giver of each mission (its person's id, 0 when none is in the street).
+    pub givers: Vec<u32>
+    /// Files that did not read or parse.
+    pub broken: u64
+    /// A mission runs: which one, at which step.
+    pub running: bool
+    pub mi: u64
+    pub goal: u64
+    /// Why the step failed, "" when it has not.
+    pub failed: str
+    pub wait: f32
+    pub spent: f32
+    pub held: f32
+    pub clear_for: f32
+    pub line: u64
+    pub line_left: f32
+    pub taken: Vec<bool>
+    /// The tags of this run: the choices made and "seen".
+    pub tags: Set<str>
+    /// The board id of each person and car of the running mission (0 until they are made).
+    pub cast: Vec<u32>
+    pub cars: Vec<u32>
+    /// What the choices added to the payment.
+    pub extra: i64
+    pub noticed: bool
+    pub heat: bool
+    pub arrested: bool
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
+pub fn new_state(move missions: Vec<Mission>, broken: u64) -> State {
+    let givers: Vec<u32> = []
+    for _ in 0..missions.len() {
+        givers.push(0)
+    }
+    State {
+        seen: 0, missions, done_keys: [], done_counts: [], givers, broken, running: false, mi: 0, goal: 0, failed: "", wait: 0.0,
+        spent: 0.0, held: 0.0, clear_for: 0.0, line: 0, line_left: 0.0, taken: [], tags: Set.new(), cast: [], cars: [], extra: 0,
+        noticed: false, heat: false, arrested: false,
+    }
+}
+
+/// Every mission file of the folder that reads and parses, and how many did not.
+fn read_folder(dir: str) -> (Vec<Mission>, u64) needs { std.sys.Fs } {
+    let found: Vec<Mission> = []
+    let broken: u64 = 0
+    let entries: Vec<std.sys.DirEntry> = std.sys.Fs.list(dir) catch { _ => [] }
+    for e in entries {
+        if e.name.ends_with(".json") {
+            let file: str = e.name.clone()
+            let text: str = std.sys.Fs.read_text("$dir/$file") catch { _ => "" }
+            let parsed: Option<Mission> = try parse_mission(text)
+            if parsed is .Some(m) {
+                found.push(m)
+            } else {
+                broken += 1
+            }
+        }
+    }
+    (found, broken)
+}
+
+/// Reads the mission files once, at the start.
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    let (found, broken) = read_folder(DIR)
+    new_state(found, broken)
+}
+
+/// How often a mission id, or "id/tag", is done.
+pub fn done_count(s: State, key: str) -> u32 {
+    for i in 0..s.done_keys.len() {
+        if s.done_keys[i] == key { return s.done_counts[i] }
+    }
+    0
+}
+
+pub fn bump(mut s: State, key: str) {
+    for i in 0..s.done_keys.len() {
+        if s.done_keys[i] == key {
+            s.done_counts[i] += 1
+            return
+        }
+    }
+    s.done_keys.push(key.clone())
+    s.done_counts.push(1)
+}
+
+/// One `a|b` of an `after`: one of the two is done.
+fn alternative_done(s: State, after: str) -> bool {
+    for alt in after.split("|") {
+        if done_count(s, alt) > 0 { return true }
+    }
+    false
+}
+
+/// Whether the giver of mission `i` has it to offer: it runs in this port, it is not done (or may be again), and what it follows is done.
+pub fn offered(s: State, i: u64) -> bool {
+    if s.missions[i].missing != "" { return false }
+    if !s.missions[i].again && done_count(s, s.missions[i].id) > 0 { return false }
+    for after in s.missions[i].after {
+        if !alternative_done(s, after) { return false }
+    }
+    true
+}
+
+/// The giver of each offered mission stands in the street with its blip, and the player takes the job by pressing E beside them.
+/// A giver whose mission is not offered any more goes away.
+fn offer(mut s: State, mut b: Board) {
+    for i in 0..s.missions.len() {
+        let at: Vec2 = s.missions[i].start
+        let key: str = s.missions[i].id.clone()
+        if offered(s, i) {
+            if s.givers[i] == 0 {
+                let id: u32 = b.new_id()
+                s.givers[i] = id
+                let seed: u32 = s.missions[i].giver_seed
+                b.send(.MakePerson { person: Person { id, owner: .Missions, role: .Story, seed, at: v3(at.x, 0.0, at.y) } })
+            }
+            b.set_blip("missions/giver/$key", v3(at.x, 0.2, at.y), .Mission, true)
+            let pays: i64 = s.missions[i].pays
+            if b.player_at().flat().dist(at) <= START && b.tapped(RANK, "E  TAKE THE JOB · $$$pays") {
+                start_run(mut s, mut b, i)
+                return
+            }
+        } else {
+            if s.givers[i] != 0 {
+                b.remove_person(s.givers[i])
+                s.givers[i] = 0
+            }
+            b.remove_blip("missions/giver/$key")
+        }
+    }
+}
+
+/// Puts the mission's steps on the board from the first one. Its people and cars come as their steps ask for them.
+pub fn start_run(mut s: State, mut b: Board, mi: u64) {
+    s.running = true
+    s.mi = mi
+    s.goal = 0
+    s.failed = ""
+    s.wait = 0.0
+    s.extra = 0
+    s.noticed = false
+    s.heat = false
+    s.arrested = false
+    s.tags = Set.new()
+    s.cast = []
+    s.cars = []
+    for _ in 0..s.missions[mi].people.len() {
+        s.cast.push(0)
+    }
+    for _ in 0..s.missions[mi].cars.len() {
+        s.cars.push(0)
+    }
+    let id: str = s.missions[mi].id.clone()
+    b.send(.MissionStarted { id })
+    begin_step(mut s, mut b)
+}
+
+/// What the saved list says: "id=count;" for each thing done.
+fn encode_done(s: State) -> str {
+    let out: str = ""
+    for i in 0..s.done_keys.len() {
+        let key: str = s.done_keys[i].clone()
+        let count: u32 = s.done_counts[i]
+        out = "$out$key=$count;"
+    }
+    out
+}
+
+fn decode_done(mut s: State, text: str) {
+    s.done_keys = []
+    s.done_counts = []
+    for part in text.split(";") {
+        if part.contains("=") {
+            let at: u64 = part.find("=") catch { _ => 0 }
+            let key: str = part[0..at].clone()
+            let digits: str = part[at + 1..part.len()].clone()
+            let count: u64 = std.num.parse_u64(digits) catch { _ => 0 }
+            s.done_keys.push(key)
+            s.done_counts.push(count.to_u32())
+        }
+    }
+}
+
 pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
+
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    for m in b.read(mut s.seen) {
+        match m {
+            .Saving => b.saves.insert(SAVE_KEY.clone(), encode_done(s)),
+            .Restored => {
+                if b.saves.lookup(SAVE_KEY) is .Some(text) { decode_done(mut s, text) }
+            }
+            .Setback { arrested } => {
+                if arrested { s.arrested = true }
+            }
+            _ => {}
+        }
+    }
+    if s.running {
+        run_step(mut s, mut b)
+    } else {
+        offer(mut s, mut b)
+    }
+}
+
 pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}

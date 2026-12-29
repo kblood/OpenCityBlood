@@ -1,0 +1,423 @@
+// The steps of a running mission: go, enter, deliver, collect, talk, choice, look, take, survive, lose_wanted, escape.
+// Port of crates/oc-missions/src/run.rs (`step`, `reached`, `failure`, `begin`), for the kinds and the features the port has
+// (see parse.blood `missing`). Fail ends the step with a reason: the player may try it again (E) within WAIT seconds, or the run ends.
+namespace oc.missions
+
+/// How near the place must be for an escape to count.
+const ESCAPE_REACH: f32 = 18.0
+/// Below this speed (m/s) a car or a walker has stopped at a delivery.
+const STOP_SPEED: f32 = 2.0
+/// A person or car may take this long to appear after its step begins before a missing one is a failure.
+const CAST_GRACE: f32 = 6.0
+/// A step must hold this long before it counts, so that a thing done at once is not missed.
+const CLEAR_SECONDS: f32 = 0.1
+/// How many places of one step get a blip.
+const GOAL_BLIPS: u64 = 16
+/// The cosine of how near the view must point at a thing to look at it.
+const LOOK_COS: f32 = 0.9
+/// Seconds without a star after which a lose_wanted step is done (when the police did come).
+const QUIET_SECONDS: f32 = 6.0
+
+/// The place number `n` of the present step, or the origin when there is none.
+fn here(s: State, n: u64) -> Vec2 {
+    let mi = s.mi
+    if n < s.missions[mi].steps[s.goal].at.len() { return s.missions[mi].steps[s.goal].at[n] }
+    v2(0.0, 0.0)
+}
+
+/// The board id of the mission's person with this key, or 0.
+fn cast_id(s: State, key: str) -> u32 {
+    let mi = s.mi
+    for i in 0..s.missions[mi].people.len() {
+        if s.missions[mi].people[i].key == key { return s.cast[i] }
+    }
+    0
+}
+
+/// The board id of the mission's car with this key, or 0.
+fn car_id(s: State, key: str) -> u32 {
+    let mi = s.mi
+    for i in 0..s.missions[mi].cars.len() {
+        if s.missions[mi].cars[i].key == key { return s.cars[i] }
+    }
+    0
+}
+
+fn man_name(s: State, key: str) -> str {
+    let mi = s.mi
+    for p in s.missions[mi].people {
+        if p.key == key { return p.name.clone() }
+    }
+    key.clone()
+}
+
+/// Where a living person of the board stands (on the ground).
+fn man_at(b: Board, id: u32) -> Option<Vec2> {
+    if id == 0 { return .None }
+    if b.person_index(id) is .Some(i) {
+        if !b.people[i].dead { return .Some(b.people[i].at.flat()) }
+    }
+    .None
+}
+
+fn car_at(b: Board, id: u32) -> Option<Car> {
+    if id == 0 { return .None }
+    if b.car_index(id) is .Some(i) { return .Some(b.cars[i]) }
+    .None
+}
+
+/// The player is in the step's car as its driver; a step without a car asks for nothing.
+fn in_car(s: State, b: Board, key: str) -> bool {
+    if key == "" { return true }
+    let id: u32 = car_id(s, key)
+    id != 0 && b.my_car() == id && b.me().seat == 0
+}
+
+/// The car of the step (or the player on foot) has stopped.
+fn at_rest(s: State, b: Board, key: str) -> bool {
+    if key != "" {
+        let id: u32 = car_id(s, key)
+        if car_at(b, id) is .Some(c) { return c.speed().abs() < STOP_SPEED }
+        return false
+    }
+    b.me().velocity.len() < STOP_SPEED
+}
+
+/// Puts the people and cars of the mission on the board as far as their `from` step has come.
+fn cast_in(mut s: State, mut b: Board) {
+    let mi = s.mi
+    for i in 0..s.missions[mi].people.len() {
+        if s.missions[mi].people[i].from <= s.goal && s.cast[i] == 0 {
+            let id: u32 = b.new_id()
+            s.cast[i] = id
+            let at: Vec2 = s.missions[mi].people[i].at
+            let seed: u32 = s.missions[mi].people[i].seed
+            let yaw: f32 = s.missions[mi].people[i].yaw
+            b.send(.MakePerson { person: Person { id, owner: .Missions, role: .Civilian, seed, at: v3(at.x, 0.0, at.y), yaw } })
+        }
+    }
+    for i in 0..s.missions[mi].cars.len() {
+        if s.missions[mi].cars[i].from <= s.goal && s.cars[i] == 0 {
+            let id: u32 = b.new_id()
+            s.cars[i] = id
+            let at: Vec2 = s.missions[mi].cars[i].at
+            let yaw: f32 = s.missions[mi].cars[i].yaw
+            let model: u32 = b.model_index(s.missions[mi].cars[i].model)
+            let paint: u32 = hex(s.missions[mi].cars[i].paint)
+            b.send(.MakeCar { car: Car { id, owner: .Missions, keeper: .Story, model, paint, at: v3(at.x, 0.0, at.y), yaw } })
+        }
+    }
+}
+
+/// Starts the present step: skips the steps whose tags say no, says its opening lines, puts its people on the board.
+/// Past the last step the mission is won.
+fn begin_step(mut s: State, mut b: Board) {
+    let mi = s.mi
+    while s.goal < s.missions[mi].steps.len() && !when_holds(s.missions[mi].steps[s.goal].when, s.tags) {
+        s.goal += 1
+    }
+    if s.goal >= s.missions[mi].steps.len() {
+        finish(mut s, mut b, true)
+        return
+    }
+    s.spent = 0.0
+    s.clear_for = 0.0
+    s.held = 0.0
+    s.line = 0
+    s.line_left = 0.0
+    s.taken = []
+    for _ in 0..s.missions[mi].steps[s.goal].at.len() {
+        s.taken.push(false)
+    }
+    cast_in(mut s, mut b)
+    for line in s.missions[mi].steps[s.goal].says {
+        let spoken: str = words(line)
+        b.send(.Say { who: speaker(line), text: spoken.clone(), seconds: line_seconds(spoken), kind: .Mission })
+    }
+    publish(s, mut b)
+}
+
+/// Why the present step cannot go on: a car that is gone or broken, or somebody the step needs who is dead.
+fn trouble(s: State, b: Board) -> str {
+    let mi = s.mi
+    let g = s.goal
+    if s.missions[mi].steps[g].shape_car != "" {
+        let id: u32 = car_id(s, s.missions[mi].steps[g].shape_car)
+        if car_at(b, id) is .Some(c) {
+            if c.shape < s.missions[mi].steps[g].shape_least { return "The car took too much damage." }
+        } else if s.spent > CAST_GRACE {
+            return "The car is gone."
+        }
+    }
+    for who in s.missions[mi].steps[g].needs {
+        if man_at(b, cast_id(s, who)) is .None && s.spent > CAST_GRACE {
+            return "${man_name(s, who)} is dead or gone."
+        }
+    }
+    ""
+}
+
+/// The step has failed: the reason is said, and the player may try again with E.
+fn lose_run(mut s: State, mut b: Board, why: str) {
+    s.failed = why.clone()
+    s.wait = WAIT
+    b.notice(why)
+}
+
+/// A talk: its lines go on while the player is near its person (or place), one after the other. Done after the last one.
+fn talk(mut s: State, mut b: Board) -> bool {
+    let mi = s.mi
+    let g = s.goal
+    let who: str = s.missions[mi].steps[g].with.clone()
+    let reach: f32 = s.missions[mi].steps[g].radius
+    let me: Vec2 = b.player_at().flat()
+    let near_ok: bool = if who != "" {
+        if man_at(b, cast_id(s, who)) is .Some(p) { near(p, me, reach) } else { false }
+    } else if s.missions[mi].steps[g].at.len() > 0 {
+        near(here(s, 0), me, reach)
+    } else {
+        true
+    }
+    let n: u64 = s.missions[mi].steps[g].lines.len()
+    if near_ok {
+        s.line_left -= b.clock.dt
+        if s.line_left <= 0.0 && s.line < n {
+            let line: str = s.missions[mi].steps[g].lines[s.line].clone()
+            let spoken: str = words(line)
+            s.line_left = line_seconds(spoken)
+            b.send(.Say { who: speaker(line), text: spoken.clone(), seconds: line_seconds(spoken), kind: .Mission })
+            s.line += 1
+        }
+    }
+    s.line == n && s.line_left <= 0.0
+}
+
+/// The menu of the picks: it opens for the step, and the player moves with Up and Down and takes one with Accept.
+fn choose(mut s: State, mut b: Board) -> bool {
+    let mi = s.mi
+    let g = s.goal
+    if b.menu.owner == "" {
+        let rows: Vec<MenuRow> = []
+        for p in s.missions[mi].steps[g].picks {
+            rows.push(MenuRow { text: p.text.clone(), right: "", greyed: false })
+        }
+        b.menu = Menu { owner: "missions", title: s.missions[mi].steps[g].ask.clone(), rows, chosen: 0, note: "", beside: false }
+    }
+    if b.menu.owner != "missions" { return false }
+    let n: u64 = s.missions[mi].steps[g].picks.len()
+    if b.pressed.now(.Down) && b.menu.chosen + 1 < n { b.menu.chosen += 1 }
+    if b.pressed.now(.Up) && b.menu.chosen > 0 { b.menu.chosen -= 1 }
+    if !b.pressed.now(.Accept) { return false }
+    b.pressed.eat(.Accept)
+    let pick: u64 = b.menu.chosen
+    let tag: str = s.missions[mi].steps[g].picks[pick].tag.clone()
+    let _added: bool = s.tags.insert(tag)
+    s.extra += s.missions[mi].steps[g].picks[pick].pays
+    b.menu = closed_menu()
+    true
+}
+
+/// Every place of a collect that the player reaches (in the car when it has one) is taken. Done when all are.
+fn collect(mut s: State, b: Board, reach: f32) -> bool {
+    let me: Vec2 = b.player_at().flat()
+    let ok: bool = in_car(s, b, s.missions[s.mi].steps[s.goal].car)
+    let all: bool = true
+    for n in 0..s.taken.len() {
+        if !s.taken[n] && ok && near(here(s, n), me, reach) { s.taken[n] = true }
+        if !s.taken[n] { all = false }
+    }
+    all
+}
+
+/// The place is looked at from near enough for `seconds` in all.
+fn look(mut s: State, b: Board, reach: f32) -> bool {
+    let mi = s.mi
+    let g = s.goal
+    let spot: Vec2 = here(s, 0)
+    let to: Vec3 = v3(spot.x, 1.0, spot.y).sub(b.view.eye)
+    let dist: f32 = to.len()
+    if dist <= reach && dist > 0.0 && b.view.forward.dot(to.norm()) > LOOK_COS { s.held += b.clock.dt }
+    s.held >= s.missions[mi].steps[g].seconds
+}
+
+/// Done when the police have gone (no stars after they came) or the seconds of the step are over.
+fn lose_heat(mut s: State, b: Board) -> bool {
+    let mi = s.mi
+    let g = s.goal
+    if b.wanted.stars > 0 { s.heat = true }
+    let secs: f32 = s.missions[mi].steps[g].seconds
+    let quiet: bool = b.wanted.stars == 0 && (s.heat || s.spent > QUIET_SECONDS)
+    let timed: bool = secs >= 0.0 && s.spent >= secs
+    quiet || timed
+}
+
+/// The player is at the place, and the one to get away from is far enough off.
+fn escape_done(s: State, b: Board, reach: f32) -> bool {
+    let me: Vec2 = b.player_at().flat()
+    let from: str = s.missions[s.mi].steps[s.goal].from.clone()
+    let far: bool = match man_at(b, cast_id(s, from)) {
+        .Some(p) => p.dist(me) > reach,
+        .None => true,
+    }
+    near(here(s, 0), me, ESCAPE_REACH) && far
+}
+
+/// Whether the present step is done now.
+fn reached(mut s: State, mut b: Board, kind: StepKind) -> bool {
+    let mi = s.mi
+    let g = s.goal
+    let radius: f32 = s.missions[mi].steps[g].radius
+    let key: str = s.missions[mi].steps[g].car.clone()
+    let me: Vec2 = b.player_at().flat()
+    match kind {
+        StepKind.Talk => talk(mut s, mut b),
+        StepKind.Choice => choose(mut s, mut b),
+        StepKind.Go => near(here(s, 0), me, radius) && in_car(s, b, key),
+        StepKind.Enter => in_car(s, b, key),
+        StepKind.Deliver => near(here(s, 0), me, radius) && in_car(s, b, key) && at_rest(s, b, key),
+        StepKind.Collect => collect(mut s, b, radius),
+        StepKind.Look => look(mut s, b, radius),
+        StepKind.Take => {
+            if near(here(s, 0), me, radius) { s.held += b.clock.dt }
+            s.held >= s.missions[mi].steps[g].seconds
+        }
+        StepKind.Survive => s.spent >= s.missions[mi].steps[g].seconds,
+        StepKind.LoseWanted => lose_heat(mut s, b),
+        StepKind.Escape => escape_done(s, b, radius),
+        StepKind.Other => false,
+    }
+}
+
+/// Ends the run: a win pays the mission, its choices and the times it was done before, and says the giver's thanks.
+/// Either way the people and cars of the run leave the board.
+fn finish(mut s: State, mut b: Board, won: bool) {
+    let mi = s.mi
+    let id: str = s.missions[mi].id.clone()
+    let name: str = s.missions[mi].name.clone()
+    if won {
+        let count: u32 = done_count(s, id)
+        let again: i64 = if s.missions[mi].again { min_i64(count.to_i64(), 20) * 5 } else { 0 }
+        let pay: i64 = s.missions[mi].pays + s.extra + again
+        b.send(.Pay { amount: pay, why: "Mission · $name" })
+        bump(mut s, id.clone())
+        let keys: Vec<str> = []
+        for t in s.tags.items_view() {
+            keys.push("$id/$t")
+        }
+        for key in keys {
+            bump(mut s, key)
+        }
+        let first: str = first_name(s.missions[mi].giver)
+        let thanks: str = s.missions[mi].thanks.replace("$$n", first.clone())
+        if thanks != "" {
+            b.send(.Say { who: first, text: thanks, seconds: 6.0, kind: .Mission })
+        }
+    }
+    b.send(.MissionEnded { id: id.clone(), won })
+    for i in 0..s.cast.len() {
+        if s.cast[i] != 0 { b.remove_person(s.cast[i]) }
+    }
+    for i in 0..s.cars.len() {
+        if s.cars[i] != 0 && b.my_car() != s.cars[i] { b.remove_car(s.cars[i]) }
+    }
+    for n in 0..GOAL_BLIPS {
+        b.remove_blip("missions/goal/$n")
+    }
+    b.goal = no_goal()
+    s.running = false
+    s.failed = ""
+    s.cast = []
+    s.cars = []
+    s.taken = []
+    s.tags = Set.new()
+}
+
+/// Shows the goal of the present step: its text, the time left, the places still to reach, and their blips.
+fn publish(s: State, mut b: Board) {
+    let mi = s.mi
+    let g = s.goal
+    if s.failed != "" {
+        b.goal = Goal { text: s.failed.clone(), seconds_left: -1.0, done: 0, total: 0 }
+        return
+    }
+    let limit: f32 = s.missions[mi].steps[g].limit
+    let left: f32 = if limit >= 0.0 { limit - s.spent } else { -1.0 }
+    let got: u32 = 0
+    for t in s.taken {
+        if t { got += 1 }
+    }
+    let total: u32 = s.taken.len().to_u32()
+    let collecting: bool = s.missions[mi].steps[g].kind == StepKind.Collect
+    let text: str = s.missions[mi].steps[g].text.clone()
+    let line: str = if collecting { "$text ($got/$total)" } else { text }
+    b.goal = Goal { text: line, seconds_left: left, done: if collecting { got } else { 0 }, total: if collecting { total } else { 0 } }
+    for n in 0..GOAL_BLIPS {
+        b.remove_blip("missions/goal/$n")
+    }
+    for n in 0..s.taken.len() {
+        if !s.taken[n] && n < GOAL_BLIPS {
+            let at: Vec2 = here(s, n)
+            b.set_blip("missions/goal/$n", v3(at.x, 0.2, at.y), .Goal, true)
+        }
+    }
+}
+
+/// One frame of the running mission: the time, the failures, the step's own test, and the move on.
+pub fn run_step(mut s: State, mut b: Board) {
+    if s.failed != "" {
+        if b.tapped(RANK, "E  TRY AGAIN") {
+            s.failed = ""
+            s.arrested = false
+            begin_step(mut s, mut b)
+            return
+        }
+        s.wait -= b.clock.dt
+        if s.wait <= 0.0 {
+            finish(mut s, mut b, false)
+        } else {
+            publish(s, mut b)
+        }
+        return
+    }
+    if b.wanted.stars > 0 {
+        s.heat = true
+        if !s.noticed {
+            s.noticed = true
+            let _seen: bool = s.tags.insert("seen")
+        }
+    }
+    if b.me().dead {
+        lose_run(mut s, mut b, "You were hospitalized.")
+        publish(s, mut b)
+        return
+    }
+    if s.arrested {
+        lose_run(mut s, mut b, "You were arrested.")
+        publish(s, mut b)
+        return
+    }
+    let mi = s.mi
+    let g = s.goal
+    let kind: StepKind = s.missions[mi].steps[g].kind
+    s.spent += b.clock.dt
+    let limit: f32 = s.missions[mi].steps[g].limit
+    if limit >= 0.0 && s.spent >= limit {
+        lose_run(mut s, mut b, "Time ran out.")
+        publish(s, mut b)
+        return
+    }
+    let bad: str = trouble(s, b)
+    if bad != "" {
+        lose_run(mut s, mut b, bad)
+        publish(s, mut b)
+        return
+    }
+    let done: bool = reached(mut s, mut b, kind)
+    s.clear_for = if done { s.clear_for + b.clock.dt } else { 0.0 }
+    if s.clear_for >= CLEAR_SECONDS {
+        s.goal += 1
+        begin_step(mut s, mut b)
+        return
+    }
+    publish(s, mut b)
+}

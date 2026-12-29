@@ -1,0 +1,66 @@
+// Small rules of the missions: tags and their conditions, how long a line stays, and "Name: words" lines.
+// Port of the helpers in crates/oc-missions/src/mission.rs (`holds`) and run.rs (`line_seconds`, `parts`).
+namespace oc.missions
+
+/// Whether a condition holds with these tags: `loud`, `!seen`, `a & !b`. An empty condition always holds.
+pub fn when_holds(when: str, tags: Set<str>) -> bool {
+    if when == "" { return true }
+    for part in when.split("&") {
+        let word: str = part.trim()
+        let good: bool = if word.starts_with("!") {
+            let name: str = word[1..word.len()].clone()
+            !tags.contains(name)
+        } else {
+            tags.contains(word)
+        }
+        if !good { return false }
+    }
+    true
+}
+
+/// Seconds a spoken line stays on screen: about what it takes to read, between 2.2 and 6.5.
+pub fn line_seconds(text: str) -> f32 {
+    clampf(1.4 + text.len().to_f32() * 0.055, 2.2, 6.5)
+}
+
+/// Where the ": " of "Name: words" is, or None.
+fn colon(line: str) -> Option<u64> {
+    if line.contains(": ") {
+        let at: u64 = line.find(": ") catch { _ => 0 }
+        return .Some(at)
+    }
+    .None
+}
+
+/// The name before the colon, or "" when the line has none.
+pub fn speaker(line: str) -> str {
+    if colon(line) is .Some(at) { return line[0..at].clone() }
+    ""
+}
+
+/// The words after "Name: ", or the whole line when it has no name.
+pub fn words(line: str) -> str {
+    if colon(line) is .Some(at) { return line[at + 2..line.len()].clone() }
+    line.clone()
+}
+
+/// Metres on the ground between two points.
+pub fn near(a: Vec2, b: Vec2, reach: f32) -> bool {
+    a.dist(b) <= reach
+}
+
+test "tags decide whether a step comes" {
+    let tags: Set<str> = Set.new()
+    assert when_holds("", tags)
+    assert !when_holds("loud", tags) && when_holds("!loud", tags)
+    tags.insert("loud")
+    assert when_holds("loud", tags) && when_holds("loud & !quiet", tags) && !when_holds("loud & quiet", tags)
+}
+
+test "a line says who and what, and stays long enough to read" {
+    assert speaker("Remy: Can you see her?") == "Remy"
+    assert words("Remy: Can you see her?") == "Can you see her?"
+    assert speaker("No name here") == "" && words("No name here") == "No name here"
+    let long: str = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."
+    assert line_seconds("Hi") == 2.2 && line_seconds(long) == 6.5
+}
