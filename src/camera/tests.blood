@@ -1,0 +1,162 @@
+// Port of the camera's checks in OpenCityBevy (the look, the arm and the distances), on hand-made boards.
+namespace oc.camera
+
+/// A board with the player on foot at the origin, a 60th of a second per step.
+priv fn on_foot(mut b: Board) {
+    b.people.push(Person { id: 1, owner: .Core, role: .Player, seed: 1, at: v3(0.0, 0.0, 0.0) })
+    b.player = 1
+    b.clock.dt = 0.0166667
+}
+
+/// A car of one model, standing at `at` and going at `speed` metres a second along its yaw, with the player in it.
+priv fn in_a_car(mut b: Board, at: Vec3, yaw: f32, speed: f32) {
+    b.models.push(CarModel { id: "test_car", name: "Test car", half: v3(0.9, 0.7, 2.2), mass: 1000.0, top_speed: 30.0, bike: false })
+    let fwd: Vec3 = dir_of(yaw)
+    b.cars.push(Car { id: 2, owner: .Core, keeper: .Player, model: 0, paint: WHITE, at, yaw, velocity: fwd.scale(speed) })
+    b.people[0].car = 2
+    b.people[0].at = at
+}
+
+priv fn settle(mut s: State, mut b: Board, steps: u64) {
+    for _ in 0..steps {
+        think(mut s, mut b)
+    }
+}
+
+test "the view starts along the city's spawn yaw" {
+    let b: Board = new_board(1)
+    b.city.spawn_yaw = 0.7
+    let lib: Library = new_library()
+    let _s: State = init(mut b, mut lib)
+    assert b.view.yaw == 0.7
+}
+
+test "moving the mouse right turns the view right, which lowers the yaw, and the pitch stops at its limits" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.pressed.look = v2(400.0, 0.0)
+    think(mut s, mut b)
+    assert (b.view.yaw + 1.0).abs() < 0.0001
+    b.pressed.look = v2(0.0, 5000.0)
+    think(mut s, mut b)
+    assert b.view.pitch == 0.95
+    b.pressed.look = v2(0.0, -5000.0)
+    think(mut s, mut b)
+    assert b.view.pitch == -0.6
+}
+
+test "with the focus off the game the mouse does not turn the view, but the camera still follows the player" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.pressed.focus = .Menu
+    b.pressed.look = v2(400.0, 0.0)
+    b.people[0].at = v3(10.0, 0.0, 0.0)
+    think(mut s, mut b)
+    assert b.view.yaw.abs() < 0.0001
+    assert b.view.eye.x > 8.0
+}
+
+test "holding look behind turns the picture round and keeps the steering yaw" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.view.pitch = 0.0
+    b.pressed.down.push(.LookBehind)
+    think(mut s, mut b)
+    assert b.view.forward.z < -0.99
+    assert b.view.yaw.abs() < 0.0001
+}
+
+test "a wall behind the player pulls the eye in, and the eye stays in front of it" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    let _w: u32 = b.solids.add(obb(v3(0.0, 1.5, -2.5), v3(6.0, 3.0, 0.5), 0.0, 0.0, .Solid))
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.view.pitch = 0.0
+    settle(mut s, mut b, 120)
+    assert (s.boom - 2.25).abs() < 0.01
+    assert b.view.eye.z > -2.3
+    assert (b.view.eye.y - 1.52).abs() < 0.01
+}
+
+test "with the eye under the ground the view is lifted to the clearance above it" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.view.pitch = -0.6
+    think(mut s, mut b)
+    assert b.view.eye.y > 0.29 && b.view.eye.y < 0.31
+}
+
+test "aiming puts the camera over the right shoulder, closer, with a narrower view" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.held.aiming = true
+    settle(mut s, mut b, 120)
+    assert (s.side - 0.62).abs() < 0.001
+    assert (s.boom - 1.7).abs() < 0.01
+    assert (s.fov - 48.0).abs() < 0.001
+}
+
+test "the Camera key cycles the distance, and while aiming it moves the shoulder instead" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.pressed.just.push(.Camera)
+    think(mut s, mut b)
+    assert s.dist == 2
+    b.pressed.just = []
+    settle(mut s, mut b, 300)
+    assert (s.boom - 5.55).abs() < 0.01
+    b.held.aiming = true
+    b.pressed.just.push(.Camera)
+    think(mut s, mut b)
+    assert s.left && s.dist == 2
+}
+
+test "at the wheel the view swings round behind the car while the mouse is still" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    in_a_car(mut b, v3(0.0, 0.0, 10.0), 1.5, 0.0)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    settle(mut s, mut b, 300)
+    assert (b.view.yaw - 1.5).abs() < 0.01
+}
+
+test "at the wheel the camera pulls back with the speed of the car" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    in_a_car(mut b, v3(0.0, 0.0, 0.0), 0.0, 20.0)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    settle(mut s, mut b, 300)
+    assert (s.boom - 6.528).abs() < 0.01
+}
+
+test "the lens glides from where the last draw left it towards the new eye" {
+    let b: Board = new_board(1)
+    on_foot(mut b)
+    let lib: Library = new_library()
+    let scene: Scene = new_scene(800.0, 600.0)
+    let s: State = init(mut b, mut lib)
+    think(mut s, mut b)
+    draw(mut s, b, mut lib, mut scene)
+    let first: Vec3 = scene.lens.eye
+    assert first.dist(b.view.eye) < 0.0001
+    b.people[0].at = v3(5.0, 0.0, 0.0)
+    think(mut s, mut b)
+    draw(mut s, b, mut lib, mut scene)
+    let moved: f32 = scene.lens.eye.dist(first)
+    assert moved > 0.5 && moved < b.view.eye.dist(first) - 0.5
+}

@@ -1,12 +1,206 @@
-// The chase camera on foot and at the wheel; writes board.view and scene.lens.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// Port of the chase camera in OpenCityBevy (src/game.rs, `Game::look` and `Eye::turn`).
+//
+// On foot: an orbit behind and above the player, over the right shoulder (the left after Camera while aiming),
+// and closer and narrower when Aim is held. At the wheel: a view behind the car that swings round to it while the
+// mouse is still, and pulls back with speed. Mouse look turns the steering yaw; LookBehind turns the picture only.
+// Writes board.view (eye, forward, yaw, pitch) in think, and scene.lens in draw, which glides after the eye.
+//
+// Not ported: the view from the player's own eyes (first person), the phone, the scope and the cover edge,
+// flying, the turntable, and the cars' own walls (only board.solids is checked). Pitch is set to 0.17 in init
+// as the Bevy game starts. The shoulder check is a ray, not a swept box.
 namespace oc.camera
 
+/// Radians the view turns for each pixel the mouse moves (the Bevy game's scale).
+const LOOK: f32 = 0.0025
+/// The pitch limits in radians, positive looks down: on foot and at the wheel.
+const FOOT_MIN: f32 = -0.6
+const FOOT_MAX: f32 = 0.95
+const CAR_MIN: f32 = -0.05
+const CAR_MAX: f32 = 0.9
+/// The eye on foot is this high over the feet.
+const EYE_HEIGHT: f32 = 1.52
+/// The arm from the pivot to the eye: the usual length, and when aiming.
+const FOOT_BACK: f32 = 3.7
+const AIM_BACK: f32 = 1.7
+/// How far the pivot sits to the side: the shoulder, and over it when aiming.
+const SHOULDER: f32 = 0.5
+const AIM_SHOULDER: f32 = 0.62
+/// The camera's own radius: walls keep this far from the eye.
+const WALL: f32 = 0.27
+/// The eye stays this high over the ground.
+const CLEAR: f32 = 0.3
+const FOV: f32 = 59.0
+const AIM_FOV: f32 = 48.0
+/// Seconds the mouse must be still before the car view swings round behind the car.
+const DRIFT: f32 = 1.1
+/// The lens looks this far ahead of the eye.
+const AHEAD: f32 = 10.0
+/// How fast the lens follows the camera, per second. A jump further than SNAP metres is not glided over.
+const LENS_RATE: f32 = 30.0
+const SNAP: f32 = 20.0
+
 pub struct State {
-    pub seen: u64
+    /// Seconds since the mouse last moved.
+    pub idle: f32
+    /// The length of the arm from the pivot to the eye, eased towards the nearest wall.
+    pub boom: f32
+    /// The pivot's sideways offset in metres, signed by the shoulder it sits on, eased.
+    pub side: f32
+    /// Over the left shoulder.
+    pub left: bool
+    /// The distance: 0 close, 1 normal, 2 wide.
+    pub dist: u64
+    /// The field of view wanted, degrees; draw eases the lens to it.
+    pub fov: f32
+    /// The lens as the last draw left it: the previous position, target and field of view.
+    pub lens_eye: Vec3
+    pub lens_target: Vec3
+    pub lens_fov: f32
+    pub drawn: bool
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
+pub fn init(mut b: Board, mut lib: Library) -> State {
+    b.view.yaw = b.city.spawn_yaw
+    b.view.pitch = 0.17
+    State { idle: 9.0, boom: FOOT_BACK, side: 0.0, left: false, dist: 1, fov: FOV, lens_eye: Vec3 {}, lens_target: Vec3 {}, lens_fov: FOV, drawn: false }
+}
+
+/// The part of a step that a rate spends: 1 - e^(-rate * dt).
+fn eased(rate: f32, dt: f32) -> f32 { 1.0 - (0.0 - rate * dt).exp() }
+
+/// The usual distance times this, for the three distances.
+fn far_of(dist: u64) -> f32 {
+    if dist == 0 { 0.72 } else if dist == 2 { 1.5 } else { 1.0 }
+}
+
+fn view_name(dist: u64) -> str {
+    if dist == 0 { "CLOSE VIEW" } else if dist == 2 { "WIDE VIEW" } else { "NORMAL VIEW" }
+}
+
+pub fn think(mut s: State, mut b: Board) {
+    let free: bool = b.pressed.focus == .Game
+    let aiming: bool = b.held.aiming
+    let dt: f32 = b.clock.dt
+    let me: Person = b.me()
+    let seat: Option<u64> = if me.car != 0 { b.car_index(me.car) } else { .None }
+    let in_car: bool = false
+    let k: u64 = 0
+    if seat is .Some(i) {
+        in_car = true
+        k = i
+    }
+
+    // The Camera key: on foot while aiming it moves the shoulder, otherwise it changes the distance.
+    if free && b.pressed.now(.Camera) {
+        if aiming && !in_car {
+            s.left = !s.left
+            let name: str = if s.left { "LEFT SHOULDER" } else { "RIGHT SHOULDER" }
+            b.notice(name)
+        } else {
+            s.dist = (s.dist + 1) % 3
+            b.notice(view_name(s.dist))
+        }
+    }
+
+    // Mouse look, only with the game in focus. Pixels with y down: moving the mouse down looks down.
+    let turn_x: f32 = 0.0
+    let turn_y: f32 = 0.0
+    if free {
+        turn_x = b.pressed.look.x * LOOK
+        turn_y = b.pressed.look.y * LOOK
+    }
+    if turn_x != 0.0 || turn_y != 0.0 {
+        s.idle = 0.0
+    } else {
+        s.idle += dt
+    }
+    b.view.yaw -= turn_x
+    let lo: f32 = if in_car { CAR_MIN } else { FOOT_MIN }
+    let hi: f32 = if in_car { CAR_MAX } else { FOOT_MAX }
+    b.view.pitch = clampf(b.view.pitch + turn_y, lo, hi)
+    b.view.yaw = wrap_angle(b.view.yaw)
+
+    // Where the view is anchored, how far back it stands, and its field of view.
+    let anchor: Vec3 = Vec3 {}
+    let back: f32 = FOOT_BACK * far_of(s.dist)
+    let fov: f32 = FOV
+    let most: f32 = 0.0
+    if in_car {
+        let c: Car = b.cars[k]
+        let speed: f32 = c.speed().abs()
+        let half: Vec3 = b.models[c.model.to_u64()].half
+        let bike: bool = b.models[c.model.to_u64()].bike
+        if s.idle > DRIFT {
+            // Swing back behind the car, and look a little down at it.
+            let step: f32 = eased(3.4 + speed * 0.12, dt)
+            b.view.yaw += wrap_angle(c.yaw - b.view.yaw) * step
+            b.view.pitch = damp(b.view.pitch, 0.19, 2.0, dt)
+        }
+        let up: f32 = if bike { 1.7 } else { half.y * 1.44 + 0.55 }
+        anchor = c.at.add(v3(0.0, up, 0.0))
+        back = (half.z * 1.24 + 3.1 + speed * 0.035) * far_of(s.dist)
+        fov = 60.0 + speed.min(40.0) * 0.28
+    } else {
+        anchor = me.at.add(v3(0.0, EYE_HEIGHT, 0.0))
+        most = SHOULDER
+        if aiming {
+            most = AIM_SHOULDER
+            back = AIM_BACK
+            fov = AIM_FOV
+        }
+    }
+
+    // Behind the player the picture turns round, but the steering yaw does not.
+    let behind: bool = free && !aiming && b.pressed.holds(.LookBehind)
+    let facing: f32 = if behind { b.view.yaw + PI } else { b.view.yaw }
+    let fwd: Vec3 = dir_of(facing)
+    let sp: f32 = b.view.pitch.sin()
+    let cp: f32 = b.view.pitch.cos()
+    let ahead: Vec3 = v3(fwd.x * cp, 0.0 - sp, fwd.z * cp)
+    let right: Vec3 = right_of(facing)
+
+    // The shoulder: how far it may go to that side before a wall stops it, eased to the goal.
+    let way: f32 = if s.left { -1.0 } else { 1.0 }
+    let room: f32 = clampf(b.solids.ray(anchor, right.scale(way), most + WALL, true) - WALL, 0.0, most)
+    s.side += (way * room - s.side) * eased(8.0, dt)
+    if s.side * way > room {
+        s.side = way * room
+    }
+
+    // The arm: pulled in at once by a wall, eased back out.
+    let pivot: Vec3 = anchor.add(right.scale(s.side))
+    let wall: f32 = b.solids.ray(pivot, ahead.scale(0.0 - 1.0), back, true)
+    let rate: f32 = if wall < s.boom { 14.0 } else { 7.0 }
+    s.boom += (wall - s.boom) * eased(rate, dt)
+    if s.boom > wall {
+        s.boom = wall
+    }
+    let place: Vec3 = pivot.sub(ahead.scale(s.boom))
+    let floor: f32 = b.solids.ground(place.x, place.z, place.y, 0.0) + CLEAR
+    if place.y < floor {
+        place.y = floor
+    }
+
+    b.view.eye = place
+    b.view.forward = ahead
+    s.fov = fov
+}
+
 pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    let eye: Vec3 = b.view.eye
+    let at: Vec3 = eye.add(b.view.forward.scale(AHEAD))
+    if !s.drawn || s.lens_eye.dist(eye) > SNAP {
+        s.drawn = true
+        s.lens_eye = eye
+        s.lens_target = at
+        s.lens_fov = s.fov
+    } else {
+        let k: f32 = eased(LENS_RATE, b.clock.dt)
+        s.lens_eye = s.lens_eye.lerp(eye, k)
+        s.lens_target = s.lens_target.lerp(at, k)
+        s.lens_fov = damp(s.lens_fov, s.fov, LENS_RATE, b.clock.dt)
+    }
+    scene.lens = Lens { eye: s.lens_eye, target: s.lens_target, fov: s.lens_fov }
+}
