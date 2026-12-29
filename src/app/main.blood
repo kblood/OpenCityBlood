@@ -166,7 +166,9 @@ fn run(o: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio, oc.host.Native } {
                 let mean: u64 = spent / n
                 let load_ms: u64 = loaded / 1000
                 let worst_ms: u64 = worst / 1000
-                std.sys.Stdio.eprintln("load ${load_ms} ms, frame mean $mean us, worst $worst_ms ms, over 20 ms: $slow, draws $draws")
+                let people: u64 = b.people.len()
+                let cars: u64 = b.cars.len()
+                std.sys.Stdio.eprintln("load ${load_ms} ms, frame mean $mean us, worst $worst_ms ms, over 20 ms: $slow, draws $draws, people $people, cars $cars")
             }
             break
         }
