@@ -125,7 +125,9 @@ pub fn work_doors(mut s: State, mut b: Board, dt: f32) {
                 if open && d.phase == 0 && !steered && d.t < GIVE_UP {
                     keep = true
                     s.doors[k].t = d.t + dt
-                    if p.at.flat().dist(door_of(b, c, d.seat).flat()) < 0.4 {
+                    // Something against the car can keep the feet a little short of the door: near enough then does.
+                    let short: f32 = p.at.flat().dist(door_of(b, c, d.seat).flat())
+                    if short < 0.4 || (short < 1.3 && d.t > 1.5) {
                         let next: Boarding = start_climb(mut s, mut b, d, pi, ci)
                         s.doors[k] = next
                     } else {

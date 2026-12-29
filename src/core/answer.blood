@@ -3,9 +3,9 @@
 // answer_get_out and suffer; the police holds are not here yet.
 namespace oc.core
 
-/// The seat at a car's side: the even seats on the one side, the odd ones on the other.
+/// The side of a car a seat is on, along `right_of`: the driver's side (seats 0 and 2) is the left.
 pub fn side_of_seat(seat: u8) -> f32 {
-    if seat == 0 || seat == 2 { 1.0 } else { -1.0 }
+    if seat == 0 || seat == 2 { -1.0 } else { 1.0 }
 }
 
 /// Puts whoever it is into a seat of car `ci`, or takes them out (0).
