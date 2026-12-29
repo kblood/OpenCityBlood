@@ -10,6 +10,9 @@ test "the civil model mote hatch reads from its file" {
             assert m.spec.wheels.len() == 4
             assert m.spec.ratios.len() > 1
             assert m.body.indices.len() > 0
+            let far: f32 = 0.0
+            for i in 0..m.body.vertices.len() { far = far.max(m.body.vertices[i].pz.abs()) }
+            assert far > 1.0
         } else {
             assert false
         }

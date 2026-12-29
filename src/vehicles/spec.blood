@@ -59,7 +59,7 @@ priv fn number(v: std.json.Value, key: str) -> f32 {
 }
 
 /// The number at an index of a list, 0 when it is not there.
-priv fn item(v: std.json.Value, i: u64) -> f32 {
+pub fn item(v: std.json.Value, i: u64) -> f32 {
     if v.at_view(i) is .Some(x) {
         if x.as_f64() is .Some(d) { return d.to_f32() }
     }
@@ -100,6 +100,12 @@ priv fn vector(v: std.json.Value, key: str) -> Vec3 {
     let n: Vec<f32> = numbers(v, key)
     if n.len() < 3 { return Vec3 {} }
     v3(n[0], n[1], n[2])
+}
+
+/// The middle of mass under `tuning`.
+priv fn centre(doc: std.json.Value) -> Vec3 {
+    if doc.get_view("tuning") is .Some(t) { return vector(t, "centerM") }
+    Vec3 {}
 }
 
 /// The torque curve under `tuning`: engine speeds and torques, in two lists.
@@ -156,8 +162,8 @@ pub fn read_model(path: str, id: str, texture: str) -> Option<Loaded> needs { st
         mass: tune(doc, "massKg"),
         wheelbase: tune(doc, "wheelbaseM"),
         track: tune(doc, "trackM"),
-        centre_h: tune(doc, "centerM"),
-        centre_z: 0.0,
+        centre_h: centre(doc).y,
+        centre_z: centre(doc).z,
         grip: tune(doc, "grip"),
         cornering: tune(doc, "corneringStiffnessN"),
         brake: tune(doc, "brakeN"),

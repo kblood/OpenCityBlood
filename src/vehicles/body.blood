@@ -6,7 +6,7 @@ namespace oc.vehicles
 pub fn body_mesh(doc: std.json.Value, texture: str) -> MeshData {
     let mesh: MeshData = new_mesh()
     mesh.texture = texture.clone()
-    let nums: Vec<f32> = numbers(doc, "vertices")
+    let nums: Vec<f32> = rows(doc, "vertices")
     let corners: u64 = nums.len() / 8
     let k: u64 = 0
     while k + 2 < corners {
@@ -17,6 +17,24 @@ pub fn body_mesh(doc: std.json.Value, texture: str) -> MeshData {
         k = k + 3
     }
     mesh
+}
+
+/// The corners under a key as one flat list of numbers. The car files hold one list of eight per corner;
+/// a flat list reads the same.
+priv fn rows(doc: std.json.Value, key: str) -> Vec<f32> {
+    let out: Vec<f32> = []
+    if doc.get_view(key) is .Some(list) {
+        for i in 0..list.len() {
+            if list.at_view(i) is .Some(x) {
+                if x.as_f64() is .Some(d) {
+                    out.push(d.to_f32())
+                } else {
+                    for k in 0..x.len() { out.push(item(x, k)) }
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Adds one corner from the flat list, at corner index k, and returns its vertex index.
@@ -33,4 +51,12 @@ test "a body with six corners makes two triangles" {
     assert mesh.indices.len() == 6
     assert mesh.vertices.len() == 6
     assert mesh.texture == "x.png"
+}
+
+test "corners listed one row each give the same mesh" {
+    let doc: std.json.Value = std.json.decode<std.json.Value>("{\"vertices\": [[1,2,3,0,1,0,0,0], [4,5,6,0,1,0,1,0], [7,8,9,0,1,0,0,1]]}") ?? .Null
+    let mesh: MeshData = body_mesh(doc, "x.png")
+    assert mesh.vertices.len() == 3
+    assert mesh.vertices[1].px == 4.0
+    assert mesh.vertices[2].pz == 9.0
 }

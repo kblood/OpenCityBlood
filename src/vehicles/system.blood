@@ -81,8 +81,24 @@ priv fn wheel_mesh() -> MeshData {
         let v3i: u32 = m.vert(p3, n1, BLACK, 0.0, 0.0, MAT_PLAIN)
         m.tri(v0, v1, v2)
         m.tri(v0, v2, v3i)
+        cap(mut m, -0.1, -1.0, a0, a1)
+        cap(mut m, 0.1, 1.0, a0, a1)
     }
     m
+}
+
+/// One slice of a side of the wheel: black tyre with a grey hub inside it.
+priv fn cap(mut m: MeshData, x: f32, face: f32, a0: f32, a1: f32) {
+    let n: Vec3 = v3(face, 0.0, 0.0)
+    let tyre: u32 = m.vert(v3(x, 0.0, 0.0), n, BLACK, 0.0, 0.0, MAT_PLAIN)
+    let t0: u32 = m.vert(v3(x, a0.cos(), a0.sin()), n, BLACK, 0.0, 0.0, MAT_PLAIN)
+    let t1: u32 = m.vert(v3(x, a1.cos(), a1.sin()), n, BLACK, 0.0, 0.0, MAT_PLAIN)
+    m.tri(tyre, t0, t1)
+    let out: f32 = x + face * 0.005
+    let mid: u32 = m.vert(v3(out, 0.0, 0.0), n, hex(0x8E939A), 0.0, 0.0, MAT_PAINT)
+    let h0: u32 = m.vert(v3(out, a0.cos() * 0.6, a0.sin() * 0.6), n, hex(0x8E939A), 0.0, 0.0, MAT_PAINT)
+    let h1: u32 = m.vert(v3(out, a1.cos() * 0.6, a1.sin() * 0.6), n, hex(0x8E939A), 0.0, 0.0, MAT_PAINT)
+    m.tri(mid, h0, h1)
 }
 
 /// Loads the models, the wheel mesh, and parks the first cars.
