@@ -27,13 +27,13 @@ pub fn half_length(b: Board, c: Car) -> f32 {
     if mi < b.models.len() { b.models[mi].half.z } else { 2.0 }
 }
 
-/// The car nearest to a place that the player could get into now: empty in the driver's seat, and not too fast.
+/// The car nearest to a place that the player could get into now: not too fast. Somebody at the wheel is pulled out.
 pub fn nearest_car(b: Board, at: Vec3) -> Option<u64> {
     let best: f32 = REACH
     let found: Option<u64> = .None
     for i in 0..b.cars.len() {
         let c: Car = b.cars[i]
-        if c.shape <= 0.0 || c.seat0 != 0 || c.velocity.len() > HOLD_SPEED {
+        if c.shape <= 0.0 || c.velocity.len() > HOLD_SPEED {
             continue
         }
         let gap: f32 = gap_to(b, c, at)
@@ -103,10 +103,11 @@ pub fn on_foot_keys(mut s: State, mut b: Board, i: u64, able: bool, step: Vec2) 
     b.people[i].walk = Walk { way, speed, facing: false, face: 0.0, jump: able && b.pressed.now(.Jump) }
     if able {
         if nearest_car(b, p.at) is .Some(ci) {
-            b.prompt.offer(20, "F  GET IN")
+            let taken: bool = b.cars[ci].seat0 != 0
+            b.prompt.offer(20, if taken { "F  PULL THE DRIVER OUT" } else { "F  GET IN" })
             if b.pressed.now(.EnterCar) {
                 b.pressed.eat(.EnterCar)
-                b.send(.GetIn { who: p.id, car: b.cars[ci].id, seat: 0, force: false })
+                b.send(.GetIn { who: p.id, car: b.cars[ci].id, seat: 0, force: taken })
             }
         }
     }

@@ -25,6 +25,8 @@ const WITNESS: f32 = 30.0
 const SHOT_REACH: f32 = 30.0
 /// A car that knocked somebody down is seen from this far.
 const STRUCK_REACH: f32 = 12.0
+/// Pavements within this of the player are the ones walkers can be on.
+const KEPT: f32 = 110.0
 const RANK: u8 = 1
 
 pub struct State {
@@ -179,10 +181,16 @@ pub fn think(mut s: State, mut b: Board) {
     }
     greet(mut s, mut b)
     let dice: Dice = s.dice
+    // Walkers only ever ask about pavements close by: scanning the whole city for each of them is what cost.
+    let close: Vec<GroundRect> = []
+    for i in 0..s.walks.len() {
+        let r: GroundRect = s.walks[i]
+        if r.x1 > me.x - KEPT && r.x0 < me.x + KEPT && r.z1 > me.z - KEPT && r.z0 < me.z + KEPT { close.push(r) }
+    }
     let n: u64 = s.minds.len()
     for k in 0..n {
         let m: Mind = s.minds[k]
-        let next: Mind = drive(mut m, mut b, mut dice, s.walks, now)
+        let next: Mind = drive(mut m, mut b, mut dice, close, now)
         s.minds[k] = next
     }
     s.dice = dice

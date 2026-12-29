@@ -62,7 +62,9 @@ fn hear(mut shown: Shown, scene: Scene) needs { oc.host.Native, std.sys.Fs } {
                     keep.insert(key.clone(), voice)
                 } else {
                     let id: u32 = sound_id(mut shown, name)
-                    keep.insert(key.clone(), oc.host.Native.sound_play(id, volume, pan, pitch, 1))
+                    // A loop that found no free voice is tried again next frame.
+                    let voice: u32 = oc.host.Native.sound_play(id, volume, pan, pitch, 1)
+                    if voice != 0 { keep.insert(key.clone(), voice) }
                 }
             }
         }
