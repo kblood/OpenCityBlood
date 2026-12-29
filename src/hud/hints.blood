@@ -1,0 +1,74 @@
+// Short hints from other systems (`.Hint`), each id once per game. Shown one at a time while nothing else is quiet.
+// Port of the queue in crates/oc-hud/src/tips.rs. Not ported: the HUD's own tips (keys of the car, weapons, the map and the
+// phone), which depend on the player's moves; and "done" for a hint that teaches a thing that was just done.
+namespace oc.hud
+
+/// Seconds before the first hint.
+const HINT_FIRST: f32 = 3.0
+/// Seconds a hint stays up.
+const HINT_SHOWN: f32 = 9.0
+/// Seconds between two hints.
+const HINT_GAP: f32 = 12.0
+/// Hints that wait; more are dropped (and their id is not used up).
+const HINTS_WAITING: u64 = 6
+
+pub struct Hint {
+    pub id: str
+    pub title: str
+    pub text: str
+}
+
+pub struct Hints {
+    /// Every id that has been queued. A hint with one of these ids is never queued again.
+    pub seen: Set<str>
+    pub waiting: Vec<Hint>
+    pub showing: bool
+    pub title: str
+    pub text: str
+    /// Seconds the shown hint stays.
+    pub left: f32
+    /// Seconds until the next hint may come up.
+    pub wait: f32
+}
+
+pub fn new_hints() -> Hints {
+    Hints { seen: Set.new(), waiting: [], showing: false, title: "", text: "", left: 0.0, wait: HINT_FIRST }
+}
+
+/// Queues a hint, unless its id has come before or the queue is full.
+pub fn Hints.offer(mut h: Hints, id: str, title: str, text: str) {
+    if id.is_empty() || text.is_empty() { return }
+    if h.seen.contains(id) || h.waiting.len() >= HINTS_WAITING { return }
+    let _new: bool = h.seen.insert(id.clone())
+    h.waiting.push(Hint { id: id.clone(), title: title.clone(), text: text.clone() })
+}
+
+fn rest_hints(list: Vec<Hint>) -> Vec<Hint> {
+    let out: Vec<Hint> = []
+    for i in 1..list.len() {
+        out.push(list[i].clone())
+    }
+    out
+}
+
+/// Time passes for the hints. While the game is quiet (a menu, a big notice, the pause) nothing counts.
+pub fn Hints.step(mut h: Hints, dt: f32, quiet: bool) {
+    if quiet { return }
+    if h.showing {
+        h.left -= dt
+        if h.left <= 0.0 {
+            h.showing = false
+            h.wait = HINT_GAP
+        }
+        return
+    }
+    h.wait -= dt
+    if h.wait <= 0.0 && h.waiting.len() > 0 {
+        h.title = h.waiting[0].title.clone()
+        h.text = h.waiting[0].text.clone()
+        let rest: Vec<Hint> = rest_hints(h.waiting.clone())
+        h.waiting = move rest
+        h.showing = true
+        h.left = HINT_SHOWN
+    }
+}

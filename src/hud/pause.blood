@@ -1,0 +1,67 @@
+// The pause menu and the list of controls. The HUD owns both menus: it opens them, works them and closes them.
+// Port of the pause page and the controls page in crates/oc-hud/src/pages.rs. Not ported: settings, photo mode, the
+// record and help pages, and the save slots (there is one save: the pause menu asks for it with `SaveRequest`).
+namespace oc.hud
+
+pub const PAGE_PAUSE: u8 = 0
+pub const PAGE_CONTROLS: u8 = 1
+
+fn row(what: str, keys: str) -> MenuRow { MenuRow { text: what.clone(), right: keys.clone(), greyed: false } }
+
+pub fn pause_rows() -> Vec<MenuRow> {
+    [
+        row("Resume", "P"),
+        row("Save game", ""),
+        row("Load game", ""),
+        row("Controls", ""),
+        row("Quit", "Alt+F4"),
+    ]
+}
+
+/// Where a row of the pause menu is, by its place in `pause_rows`.
+pub const ROW_RESUME: u64 = 0
+pub const ROW_SAVE: u64 = 1
+pub const ROW_LOAD: u64 = 2
+pub const ROW_CONTROLS: u64 = 3
+pub const ROW_QUIT: u64 = 4
+
+/// The keys as the game has them now (src/app/input.blood). The last row goes back.
+pub fn control_rows() -> Vec<MenuRow> {
+    [
+        row("Walk", "W A S D, arrows"),
+        row("Run", "Shift"),
+        row("Jump, climb, handbrake in a car", "Space"),
+        row("Crouch", "C"),
+        row("Get in or out", "F"),
+        row("Use, talk, buy", "E"),
+        row("Punch, swing", "X"),
+        row("Block", "G"),
+        row("Eat", "I"),
+        row("Aim", "Right mouse"),
+        row("Fire", "Left mouse"),
+        row("Reload", "R"),
+        row("Weapons", "1 to 9, Wheel"),
+        row("Weapon wheel", "Tab"),
+        row("Horn", "H"),
+        row("Headlights", "L"),
+        row("Indicate left", "Q"),
+        row("Phone", "T"),
+        row("Map", "M"),
+        row("Camera", "Z"),
+        row("Look behind", "V"),
+        row("Radio: last, next", ", and ."),
+        row("Back to the street", "U"),
+        row("Pause", "P or Esc"),
+        row("Back in a menu", "Backspace"),
+        row("Back", "Esc"),
+    ]
+}
+
+/// The HUD's menus are owned by "hud".
+pub fn pause_menu(chosen: u64) -> Menu {
+    Menu { owner: "hud", title: "Paused", rows: pause_rows(), chosen, note: "Esc or P: back to the game", beside: false }
+}
+
+pub fn controls_menu() -> Menu {
+    Menu { owner: "hud", title: "Controls", rows: control_rows(), chosen: 0, note: "Esc: back to the pause menu", beside: false }
+}

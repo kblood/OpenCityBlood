@@ -1,0 +1,193 @@
+// Tests of the HUD: the notice queue, the subtitles, the cash change, the pause and the menus, the hints.
+// Port of the rules of crates/oc-hud/src/feed.rs, tips.rs and pages.rs that are kept here.
+namespace oc.hud
+
+fn press(mut b: Board, a: Action) {
+    b.pressed.just = [a]
+}
+
+/// Whether the board has a save request of the wanted kind.
+fn save_asked(b: Board, want_load: bool) -> bool {
+    for m in b.msgs {
+        if m is .SaveRequest { load } {
+            if load == want_load { return true }
+        }
+    }
+    false
+}
+
+test "notices wait their turn, and a big one goes in front of the small ones" {
+    let f: Feed = new_feed()
+    f.notice("first", false)
+    f.notice("second", false)
+    f.notice("BIG", true)
+    assert f.notices.len() == 3
+    assert f.notices[0].text == "first" && f.notices[1].text == "BIG" && f.notices[2].text == "second"
+    // The first has been up for 1.7 s, longer than the 1.6 s a notice gets while others wait.
+    f.step(1.7)
+    assert f.notices[0].text == "BIG" && f.notices.len() == 2
+    // The big one gets 2.6 s while another waits.
+    f.step(2.0)
+    assert f.notices[0].text == "BIG"
+    f.step(0.7)
+    assert f.notices.len() == 1 && f.notices[0].text == "second"
+    f.step(3.1)
+    assert f.notices.len() == 0
+}
+
+test "a notice that is up is not put up twice, and at most four wait" {
+    let f: Feed = new_feed()
+    f.notice("same", false)
+    f.notice("same", false)
+    assert f.notices.len() == 1
+    f.notice("a", false)
+    f.notice("b", false)
+    f.notice("c", false)
+    f.notice("d", false)
+    f.notice("e", false)
+    assert f.notices.len() == 4 && f.notices[0].text == "same"
+}
+
+test "a mission line is said before a line of the street that waits" {
+    let g: Feed = new_feed()
+    g.say("Boss", "Go on, then.", 1.0, RANK_STREET)
+    g.say("Chief", "Mission now.", 2.0, RANK_MISSION)
+    assert g.lines.len() == 2
+    g.step(1.1)
+    assert g.line_now().text == "Mission now." && g.line_now().who == "Chief"
+}
+
+test "the change in cash shows for a while and adds up" {
+    let m: Feed = new_feed()
+    m.set_cash(500)
+    assert m.change_text() == ""
+    m.set_cash(620)
+    assert m.change == 120 && m.change_text() == "+$120"
+    m.step(1.0)
+    m.set_cash(600)
+    assert m.change == 100 && m.change_left > 0.0
+    m.step(3.0)
+    assert m.change_text() == ""
+}
+
+test "dollars have commas and a minus in front of a debt" {
+    assert dollars(1234567) == "$1,234,567"
+    assert dollars(999) == "$999"
+    assert dollars(-1500) == "-$1,500"
+}
+
+test "P opens the pause menu, and P or Esc closes it again" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.pressed.just = [.Pause]
+    think(mut s, mut b)
+    assert b.pressed.focus == .Paused && b.menu.owner == "hud" && b.menu.title == "Paused"
+    b.pressed.just = []
+    think(mut s, mut b)
+    assert b.pressed.focus == .Paused && b.menu.owner == "hud"
+    press(mut b, .Pause)
+    think(mut s, mut b)
+    assert b.pressed.focus == .Game && b.menu.owner == ""
+}
+
+test "the map key opens the big map and closes it again" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    press(mut b, .Map)
+    think(mut s, mut b)
+    assert s.big_map
+    press(mut b, .Map)
+    think(mut s, mut b)
+    assert !s.big_map && b.pressed.focus == .Game
+}
+
+test "the pause menu saves, loads, lists the controls and says what quit needs" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    press(mut b, .Pause)
+    think(mut s, mut b)
+    press(mut b, .Down)
+    think(mut s, mut b)
+    press(mut b, .Accept)
+    think(mut s, mut b)
+    assert save_asked(b, false) && !save_asked(b, true)
+    assert b.menu.note == "Saving..." && b.pressed.focus == .Paused
+    press(mut b, .Down)
+    think(mut s, mut b)
+    press(mut b, .Accept)
+    think(mut s, mut b)
+    assert save_asked(b, true)
+    press(mut b, .Down)
+    think(mut s, mut b)
+    press(mut b, .Accept)
+    think(mut s, mut b)
+    assert b.menu.title == "Controls" && s.page == PAGE_CONTROLS
+    // Back is the last row of the list; Esc goes back to the pause menu too.
+    press(mut b, .Pause)
+    think(mut s, mut b)
+    assert b.menu.title == "Paused" && s.page == PAGE_PAUSE && b.pressed.focus == .Paused
+    b.menu.chosen = 4
+    press(mut b, .Accept)
+    think(mut s, mut b)
+    assert b.menu.note == "Quit is not possible here: close the window with Alt+F4." && b.pressed.focus == .Paused
+    b.menu.chosen = 0
+    press(mut b, .Accept)
+    think(mut s, mut b)
+    assert b.pressed.focus == .Game && b.menu.owner == ""
+}
+
+test "a hint comes once for each id, and shows for a while" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    b.clock.dt = 0.1
+    b.send(.Hint { id: "fuel-low", title: "Fuel", text: "Stop beside a pump." })
+    b.send(.Hint { id: "fuel-low", title: "Fuel", text: "Stop beside a pump." })
+    react(mut s, mut b, mut lib)
+    assert s.hints.waiting.len() == 1
+    // The first one comes after three seconds.
+    for _ in 0..32u32 {
+        react(mut s, mut b, mut lib)
+    }
+    assert s.hints.showing && s.hints.title == "Fuel"
+    // And goes after nine.
+    for _ in 0..100u32 {
+        react(mut s, mut b, mut lib)
+    }
+    assert !s.hints.showing
+    // The same id again is not queued.
+    b.send(.Hint { id: "fuel-low", title: "Fuel", text: "Stop beside a pump." })
+    react(mut s, mut b, mut lib)
+    assert s.hints.waiting.len() == 0 && !s.hints.showing
+}
+
+test "the HUD draws every part, the menu and the big map without a trap" {
+    let b: Board = new_board(3)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    let scene: Scene = new_scene(1280.0, 720.0)
+    b.notice("Hello there")
+    b.send(.Say { who: "Ana", text: "Hi, the car is over there by the bus stop.", seconds: 2.0, kind: .Street })
+    b.send(.Hint { id: "cars", title: "Cars", text: "Enter at a car gets in." })
+    b.goal.text = "Drive to the harbour"
+    b.goal.seconds_left = 42.0
+    b.prompt.offer(3, "E  TALK")
+    b.held.weapon = "pistol"
+    b.held.name = "Pistol"
+    b.held.loaded = 7
+    b.held.spare = 21
+    b.wanted.stars = 3
+    b.blips.push(Blip { key: "test", at: v3(4.0, 0.0, 4.0), icon: .Police, far: true })
+    react(mut s, mut b, mut lib)
+    draw(mut s, b, mut lib, mut scene)
+    assert scene.ui.len() > 10
+    b.pressed.focus = .Paused
+    b.menu = pause_menu(ROW_LOAD)
+    draw(mut s, b, mut lib, mut scene)
+    s.big_map = true
+    draw(mut s, b, mut lib, mut scene)
+    assert scene.ui.len() > 20
+}

@@ -1,0 +1,160 @@
+// The small map (bottom left, round or square, turned with the camera) and the big map (M, north up, arrows move it).
+// Roads of the city near the player, the blips of the board and the player's own arrow. Port of the drawing of
+// crates/oc-hud/src/view.rs (SmallMap) and city_map.rs, in the simplest form: roads are plain grey strips, and nothing is
+// clipped to the round rim, so a road that is at the edge can stick out a little.
+namespace oc.hud
+
+/// The small map is round (true) or square.
+pub const MAP_ROUND: bool = true
+/// Its radius in pixels.
+const MAP_R: f32 = 92.0
+/// The big map shows this many metres from its middle to the nearest edge.
+const BIG_METRES: f32 = 400.0
+
+fn map_back() -> u32 { rgba(12, 14, 24, 210) }
+fn road_ink() -> u32 { rgb(74, 78, 88) }
+
+/// The ground point of the world, on the small map: forward is up, right is right (the camera's yaw, see src/contract/math).
+fn to_turned(p: Vec3, yaw: f32, x: f32, z: f32, k: f32, cx: f32, cy: f32) -> Vec2 {
+    let dx: f32 = x - p.x
+    let dz: f32 = z - p.z
+    let across: f32 = dz * yaw.sin() - dx * yaw.cos()
+    let ahead: f32 = dx * yaw.sin() + dz * yaw.cos()
+    v2(cx + across * k, cy - ahead * k)
+}
+
+/// The ground point of the world, on the big map: north is up.
+fn to_north(ox: f32, oz: f32, x: f32, z: f32, k: f32, cx: f32, cy: f32) -> Vec2 {
+    v2(cx + (x - ox) * k, cy + (z - oz) * k)
+}
+
+/// Whether a tile's box lies within `metres` of the point.
+fn reaches(min_x: f32, min_z: f32, max_x: f32, max_z: f32, at: Vec3, metres: f32) -> bool {
+    let nx: f32 = clampf(at.x, min_x, max_x) - at.x
+    let nz: f32 = clampf(at.z, min_z, max_z) - at.z
+    (nx * nx + nz * nz).sqrt() <= metres
+}
+
+fn disc(mut scene: Scene, cx: f32, cy: f32, r: f32, ink: u32) {
+    let n: u64 = 32
+    for i in 0..n {
+        let a0: f32 = TAU * i.to_f32() / 32.0
+        let a1: f32 = TAU * (i + 1).to_f32() / 32.0
+        scene.tri(v2(cx, cy), v2(cx + r * a0.sin(), cy - r * a0.cos()), v2(cx + r * a1.sin(), cy - r * a1.cos()), ink)
+    }
+}
+
+fn dot(mut scene: Scene, p: Vec2, r: f32, ink: u32) {
+    scene.rect(p.x - r, p.y - r, r * 2.0, r * 2.0, ink)
+}
+
+/// The colour of a blip by what it marks.
+pub fn blip_ink(icon: BlipIcon) -> u32 {
+    match icon {
+        .Mission => rgb(255, 190, 74),
+        .Goal => rgb(250, 224, 138),
+        .Police => rgb(110, 160, 255),
+        .Enemy => rgb(239, 84, 74),
+        .Shop => rgb(200, 107, 255),
+        .Garage => rgb(128, 206, 178),
+        .Fuel => rgb(240, 150, 60),
+        .Cash => rgb(126, 224, 140),
+        _ => rgb(240, 238, 226),
+    }
+}
+
+/// Metres a second of the car the player drives, or of the player on foot.
+pub fn speed_now(b: Board) -> f32 { speed_of(b) }
+
+fn road_turned(mut scene: Scene, r: GroundRect, me: Vec3, yaw: f32, k: f32, cx: f32, cy: f32, metres: f32) {
+    let mid: Vec2 = v2((r.x0 + r.x1) / 2.0 - me.x, (r.z0 + r.z1) / 2.0 - me.z)
+    if mid.len() > metres * 1.6 { return }
+    let p0: Vec2 = to_turned(me, yaw, r.x0, r.z0, k, cx, cy)
+    let p1: Vec2 = to_turned(me, yaw, r.x1, r.z0, k, cx, cy)
+    let p2: Vec2 = to_turned(me, yaw, r.x1, r.z1, k, cx, cy)
+    let p3: Vec2 = to_turned(me, yaw, r.x0, r.z1, k, cx, cy)
+    scene.tri(p0, p1, p2, road_ink())
+    scene.tri(p0, p2, p3, road_ink())
+}
+
+fn road_north(mut scene: Scene, r: GroundRect, ox: f32, oz: f32, k: f32, cx: f32, cy: f32) {
+    let p0: Vec2 = to_north(ox, oz, r.x0, r.z0, k, cx, cy)
+    let p1: Vec2 = to_north(ox, oz, r.x1, r.z0, k, cx, cy)
+    let p2: Vec2 = to_north(ox, oz, r.x1, r.z1, k, cx, cy)
+    let p3: Vec2 = to_north(ox, oz, r.x0, r.z1, k, cx, cy)
+    scene.tri(p0, p1, p2, road_ink())
+    scene.tri(p0, p2, p3, road_ink())
+}
+
+/// The small map in its corner, bottom left. Its scale is walking pace, and more when driving.
+pub fn draw_small(mut scene: Scene, b: Board) {
+    let me: Vec3 = b.player_at()
+    let metres: f32 = 52.0 + (speed_now(b) * 1.65).min(42.0)
+    let cx: f32 = 16.0 + MAP_R
+    let cy: f32 = scene.height - 16.0 - MAP_R
+    if MAP_ROUND {
+        disc(mut scene, cx, cy, MAP_R, map_back())
+    } else {
+        scene.rect(cx - MAP_R, cy - MAP_R, MAP_R * 2.0, MAP_R * 2.0, map_back())
+    }
+    let k: f32 = MAP_R / metres
+    let yaw: f32 = b.view.yaw
+    for t in b.city.tiles {
+        if reaches(t.min_x, t.min_z, t.max_x, t.max_z, me, metres * 1.6) {
+            for r in t.roads {
+                road_turned(mut scene, r, me, yaw, k, cx, cy, metres)
+            }
+        }
+    }
+    for i in 0..b.blips.len() {
+        let at: Vec3 = b.blips[i].at
+        let p: Vec2 = to_turned(me, yaw, at.x, at.z, k, cx, cy)
+        let d: f32 = v2(p.x - cx, p.y - cy).len()
+        let ink: u32 = blip_ink(b.blips[i].icon)
+        if d <= MAP_R - 6.0 {
+            dot(mut scene, p, 4.0, ink)
+        } else if b.blips[i].far {
+            // Far ones stay on the rim, pointing the way.
+            let rim: Vec2 = v2(cx + (p.x - cx) / d * (MAP_R - 6.0), cy + (p.y - cy) / d * (MAP_R - 6.0))
+            dot(mut scene, rim, 4.0, ink)
+        }
+    }
+    // The player: an arrow that points up the map, which is where the camera looks.
+    scene.tri(v2(cx, cy - 8.0), v2(cx - 6.0, cy + 6.0), v2(cx + 6.0, cy + 6.0), rgb(240, 238, 226))
+}
+
+/// The big map covers the screen. `pan` moves it in metres from the player.
+pub fn draw_big(mut scene: Scene, b: Board, pan: Vec2) {
+    let w: f32 = scene.width
+    let h: f32 = scene.height
+    scene.rect(0.0, 0.0, w, h, rgba(6, 8, 14, 235))
+    let me: Vec3 = b.player_at()
+    let ox: f32 = me.x + pan.x
+    let oz: f32 = me.z + pan.y
+    let k: f32 = (w.min(h) * 0.42) / BIG_METRES
+    let cx: f32 = w / 2.0
+    let cy: f32 = h / 2.0
+    let at: Vec3 = v3(ox, 0.0, oz)
+    for t in b.city.tiles {
+        if reaches(t.min_x, t.min_z, t.max_x, t.max_z, at, BIG_METRES * 1.2) {
+            for r in t.roads {
+                road_north(mut scene, r, ox, oz, k, cx, cy)
+            }
+        }
+    }
+    for i in 0..b.blips.len() {
+        let q: Vec3 = b.blips[i].at
+        let p: Vec2 = to_north(ox, oz, q.x, q.z, k, cx, cy)
+        if p.x < 0.0 || p.y < 0.0 || p.x > w || p.y > h { continue }
+        dot(mut scene, p, 5.0, blip_ink(b.blips[i].icon))
+    }
+    // The player, pointing the way he looks: the arrow turns with the yaw.
+    let dir: Vec2 = v2(b.view.yaw.sin(), b.view.yaw.cos())
+    let side: Vec2 = v2(b.view.yaw.cos(), 0.0 - b.view.yaw.sin())
+    let tip: Vec2 = v2(cx + dir.x * 14.0, cy + dir.y * 14.0)
+    let left: Vec2 = v2(cx - dir.x * 8.0 + side.x * 7.0, cy - dir.y * 8.0 + side.y * 7.0)
+    let right: Vec2 = v2(cx - dir.x * 8.0 - side.x * 7.0, cy - dir.y * 8.0 - side.y * 7.0)
+    scene.tri(tip, left, right, rgb(240, 238, 226))
+    scene.text(18.0, 14.0, 26.0, rgb(255, 190, 74), "Map")
+    scene.text(18.0, h - 30.0, 18.0, rgb(168, 172, 178), "Arrows: move the map     M: back to the game")
+}

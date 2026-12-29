@@ -1,0 +1,283 @@
+// What waits its turn on the screen: notices (the line at the top), spoken lines (the subtitles) and the change in cash.
+// Port of crates/oc-hud/src/feed.rs. A spoken line is shown whole and word-wrapped by the drawing; the Bevy game cuts long
+// lines into parts, which is not ported. The "hidden while a menu is up" rule is not ported either.
+namespace oc.hud
+
+const NOTICE_SMALL: f32 = 3.0
+const NOTICE_BIG: f32 = 4.0
+/// While others wait, a notice makes room after this long (a big one one second more).
+const NOTICE_BUSY: f32 = 1.6
+const NOTICES_WAITING: u64 = 4
+const LINES_WAITING: u64 = 6
+/// A line of the street that has waited this long is not said any more.
+const LINE_LATE: f32 = 4.0
+/// A line of the street that is up gives way to a warning after this long, and to force at once.
+const YIELDS: f32 = 1.0
+const AT_ONCE: f32 = 0.4
+/// The change in cash stays this long.
+const CHANGE_SHOWN: f32 = 2.5
+
+/// Ranks of spoken lines: the lower the more it counts. Mission lines are never dropped.
+pub const RANK_MISSION: u8 = 0
+pub const RANK_FORCE: u8 = 1
+pub const RANK_WARNING: u8 = 2
+pub const RANK_STREET: u8 = 3
+
+pub struct Notice {
+    pub text: str
+    pub big: bool
+}
+
+pub struct Line {
+    pub who: str
+    pub text: str
+    pub seconds: f32
+    pub rank: u8
+    pub waited: f32
+}
+
+pub struct Feed {
+    pub notices: Vec<Notice>
+    /// How long the first notice has been up.
+    pub notice_for: f32
+    pub lines: Vec<Line>
+    /// How long the first line has been up.
+    pub line_for: f32
+    pub has_cash: bool
+    pub cash: i64
+    pub change: i64
+    pub change_left: f32
+}
+
+pub fn new_feed() -> Feed {
+    Feed { notices: [], notice_for: 0.0, lines: [], line_for: 0.0, has_cash: false, cash: 0, change: 0, change_left: 0.0 }
+}
+
+/// Without a length of its own a line stays as long as it takes to read.
+pub fn reading(text: str) -> f32 { 1.5 + text.len().to_f32() * 0.055 }
+
+/// Where a big notice goes: in front of the small ones that wait, behind the one that is up.
+fn big_place(list: Vec<Notice>) -> u64 {
+    for i in 1..list.len() {
+        if !list[i].big { return i }
+    }
+    list.len()
+}
+
+/// The notice that is dropped when too many wait: the oldest small one, else the second.
+fn drop_place(list: Vec<Notice>) -> u64 {
+    for i in 1..list.len() {
+        if !list[i].big { return i }
+    }
+    1
+}
+
+fn notices_with(list: Vec<Notice>, at: u64, move n: Notice) -> Vec<Notice> {
+    let out: Vec<Notice> = []
+    for i in 0..list.len() {
+        if i == at { out.push(n.clone()) }
+        out.push(list[i].clone())
+    }
+    if at >= list.len() { out.push(n) }
+    out
+}
+
+fn notices_without(list: Vec<Notice>, at: u64) -> Vec<Notice> {
+    let out: Vec<Notice> = []
+    for i in 0..list.len() {
+        if i != at { out.push(list[i].clone()) }
+    }
+    out
+}
+
+/// Big ones go in front of the small ones that wait; one that is already there is not put up twice.
+pub fn Feed.notice(mut f: Feed, text: str, big: bool) {
+    let t: str = text.trim()
+    if t.is_empty() { return }
+    for i in 0..f.notices.len() {
+        if f.notices[i].text == t {
+            if i == 0 { f.notice_for = 0.0 }
+            return
+        }
+    }
+    let at: u64 = if big { big_place(f.notices.clone()) } else { f.notices.len() }
+    let next: Vec<Notice> = notices_with(f.notices.clone(), at, Notice { text: t.clone(), big })
+    f.notices = move next
+    if f.notices.len() > NOTICES_WAITING {
+        let gone: u64 = drop_place(f.notices.clone())
+        let kept: Vec<Notice> = notices_without(f.notices.clone(), gone)
+        f.notices = move kept
+    }
+}
+
+/// Time passes for the notices and the lines. Called once a step with the game's time (0 while paused).
+pub fn Feed.step(mut f: Feed, dt: f32) {
+    if f.notices.len() > 0 {
+        f.notice_for += dt
+        let first_big: bool = f.notices[0].big
+        let most: f32 = if first_big { NOTICE_BIG } else { NOTICE_SMALL }
+        if f.notices.len() > 1 {
+            most = most.min(if first_big { NOTICE_BUSY + 1.0 } else { NOTICE_BUSY })
+        }
+        if f.notice_for >= most {
+            let rest: Vec<Notice> = notices_without(f.notices.clone(), 0)
+            f.notices = move rest
+            f.notice_for = 0.0
+        }
+    }
+    for i in 1..f.lines.len() {
+        f.lines[i].waited += dt
+    }
+    let kept: Vec<Line> = []
+    for i in 0..f.lines.len() {
+        if i == 0 || f.lines[i].rank == RANK_MISSION || f.lines[i].waited <= LINE_LATE {
+            kept.push(f.lines[i].clone())
+        }
+    }
+    f.lines = move kept
+    if f.lines.len() > 0 {
+        f.line_for += dt
+        let next: u8 = next_rank(f.lines.clone())
+        let head: u8 = f.lines[0].rank
+        let most: f32 = f32_inf()
+        if (head == RANK_WARNING || head == RANK_STREET) && next == RANK_FORCE { most = AT_ONCE }
+        if head == RANK_STREET && next == RANK_WARNING { most = YIELDS }
+        if f.line_for >= f.lines[0].seconds.min(most) {
+            let rest: Vec<Line> = lines_without(f.lines.clone(), 0)
+            f.lines = move rest
+            f.line_for = 0.0
+            // A late line of the radio ends with the voice, if it can be read by then.
+            if f.lines.len() > 0 && f.lines[0].rank != RANK_MISSION {
+                let least: f32 = reading(f.lines[0].text.clone()).min(f.lines[0].seconds)
+                f.lines[0].seconds = (f.lines[0].seconds - f.lines[0].waited).max(least)
+                f.lines[0].waited = 0.0
+            }
+        }
+    }
+    f.change_left = (f.change_left - dt).max(0.0)
+}
+
+/// Positive infinity: a line that is not cut short by another.
+fn f32_inf() -> f32 { 1.0e30 }
+
+/// The most urgent rank among the lines that wait behind the first, mission lines not counted (4 when none).
+fn next_rank(list: Vec<Line>) -> u8 {
+    let best: u8 = 4
+    for i in 1..list.len() {
+        if list[i].rank != RANK_MISSION && list[i].rank < best { return list[i].rank }
+    }
+    best
+}
+
+fn lines_without(list: Vec<Line>, at: u64) -> Vec<Line> {
+    let out: Vec<Line> = []
+    for i in 0..list.len() {
+        if i != at { out.push(list[i].clone()) }
+    }
+    out
+}
+
+fn lines_with(list: Vec<Line>, at: u64, move line: Line) -> Vec<Line> {
+    let out: Vec<Line> = []
+    for i in 0..list.len() {
+        if i == at { out.push(line.clone()) }
+        out.push(list[i].clone())
+    }
+    if at >= list.len() { out.push(line) }
+    out
+}
+
+/// The line of the same speaker that is still waiting for a warning or force, or u64 max for none.
+fn same_order(list: Vec<Line>, who: str) -> u64 {
+    for i in 1..list.len() {
+        let r: u8 = list[i].rank
+        if (r == RANK_FORCE || r == RANK_WARNING) && list[i].who == who { return i }
+    }
+    std.u64.MAX
+}
+
+/// Where a line goes: behind the lines of its rank or more urgent, never in front of the one that is up.
+fn line_place(list: Vec<Line>, rank: u8) -> u64 {
+    for i in 1..list.len() {
+        if list[i].rank > rank { return i }
+    }
+    list.len()
+}
+
+/// The line to drop when too many wait: the one that has waited longest of the least urgent, never a mission line.
+fn stale_place(list: Vec<Line>, keep: u64) -> u64 {
+    let best: u64 = std.u64.MAX
+    for i in 1..list.len() {
+        if i == keep || list[i].rank == RANK_MISSION { continue }
+        if best == std.u64.MAX { best = i; continue }
+        let worse: bool = list[i].rank > list[best].rank
+            || (list[i].rank == list[best].rank && list[i].waited > list[best].waited)
+        if worse { best = i }
+    }
+    best
+}
+
+/// A spoken line. Mission lines go before warnings, warnings before the street, and equals in the order they came. Only
+/// the last order of somebody counts, but what they say before force is not lost to an everyday one.
+pub fn Feed.say(mut f: Feed, who: str, text: str, seconds: f32, rank: u8) {
+    let w: str = who.trim()
+    let t: str = text.trim()
+    if t.is_empty() { return }
+    let secs: f32 = if seconds > 0.0 { seconds } else { reading(t.clone()) }
+    let line: Line = Line { who: w.clone(), text: t.clone(), seconds: secs, rank, waited: 0.0 }
+    if rank == RANK_FORCE || rank == RANK_WARNING {
+        let old: u64 = same_order(f.lines.clone(), w.clone())
+        if old != std.u64.MAX {
+            if f.lines[old].rank == rank {
+                f.lines[old] = line
+                return
+            }
+            if f.lines[old].rank < rank { return }
+            let rest: Vec<Line> = lines_without(f.lines.clone(), old)
+            f.lines = move rest
+        }
+    }
+    let at: u64 = line_place(f.lines.clone(), rank)
+    let next: Vec<Line> = lines_with(f.lines.clone(), at, move line)
+    f.lines = move next
+    if f.lines.len() > LINES_WAITING {
+        let gone: u64 = stale_place(f.lines.clone(), at)
+        if gone != std.u64.MAX {
+            let rest: Vec<Line> = lines_without(f.lines.clone(), gone)
+            f.lines = move rest
+        }
+    }
+}
+
+/// Takes the cash as it is now. A change shows for a while, and changes that come one on another add up.
+pub fn Feed.set_cash(mut f: Feed, now: i64) {
+    if f.has_cash && f.cash != now {
+        let before: i64 = if f.change_left > 0.0 { f.change } else { 0 }
+        f.change = before + now - f.cash
+        f.change_left = CHANGE_SHOWN
+    }
+    f.cash = now
+    f.has_cash = true
+}
+
+/// The notice on top, or an empty one.
+pub fn Feed.first_notice(f: Feed) -> Notice {
+    if f.notices.len() > 0 { return f.notices[0].clone() }
+    Notice { text: "", big: false }
+}
+
+pub fn Feed.big_now(f: Feed) -> bool { f.notices.len() > 0 && f.notices[0].big }
+
+/// The line that is being said, or an empty one.
+pub fn Feed.line_now(f: Feed) -> Line {
+    if f.lines.len() > 0 { return f.lines[0].clone() }
+    Line { who: "", text: "", seconds: 0.0, rank: RANK_STREET, waited: 0.0 }
+}
+
+/// "+$120" or "-$40" for a moment after a change in cash, else nothing.
+pub fn Feed.change_text(f: Feed) -> str {
+    if f.change_left <= 0.0 || f.change == 0 { return "" }
+    let d: str = dollars(f.change)
+    if f.change > 0 { return "+${d}" }
+    d
+}

@@ -1,12 +1,160 @@
-// Money, clock, minimap, prompts, notices, subtitles, menus and the pause screen.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// The HUD: money, clock, health, stars, weapon, speed, goal, prompt, notices, subtitles, hints, the menus, the small and big
+// map, and the pause. Port of crates/oc-hud (view.rs, feed.rs, tips.rs, pages.rs, city_map.rs). Files: feed.blood (notices,
+// subtitles, cash change), hints.blood, pause.blood (menu rows), panels.blood (the parts on the screen), map.blood.
+//
+//   think: the keys. Pause (P, Esc) opens the pause menu, Map (M) the big map, the arrows and Enter work the menus.
+//   react: the messages (`.Notice`, `.Say`, `.Hint`), then the time passes for the notices, the lines and the hints.
+//   draw:  the parts, once a frame. The menu of the HUD, or of another system when it has an owner, lies over all.
 namespace oc.hud
 
 pub struct State {
     pub seen: u64
+    pub feed: Feed
+    pub hints: Hints
+    /// Which page the HUD's menu shows: PAGE_PAUSE or PAGE_CONTROLS.
+    pub page: u8
+    pub big_map: bool
+    /// How far the big map is moved from the player, in metres.
+    pub pan: Vec2
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+pub fn init(mut b: Board, mut lib: Library) -> State {
+    State { seen: 0, feed: new_feed(), hints: new_hints(), page: PAGE_PAUSE, big_map: false, pan: Vec2 {} }
+}
+
+fn rank_of(kind: Spoken) -> u8 {
+    match kind {
+        .Mission => RANK_MISSION,
+        .Force => RANK_FORCE,
+        .Warning => RANK_WARNING,
+        .Street => RANK_STREET,
+    }
+}
+
+fn open_pause(mut s: State, mut b: Board) {
+    s.page = PAGE_PAUSE
+    b.menu = pause_menu(ROW_RESUME)
+    b.pressed.focus = .Paused
+}
+
+fn resume(mut s: State, mut b: Board) {
+    s.page = PAGE_PAUSE
+    b.menu = closed_menu()
+    b.pressed.focus = .Game
+}
+
+fn show_pause(mut s: State, mut b: Board, row: u64) {
+    s.page = PAGE_PAUSE
+    b.menu = pause_menu(row)
+}
+
+fn show_controls(mut s: State, mut b: Board) {
+    s.page = PAGE_CONTROLS
+    b.menu = controls_menu()
+}
+
+/// The row that is chosen in the HUD's menu has been accepted.
+fn choose(mut s: State, mut b: Board) {
+    let row: u64 = b.menu.chosen
+    if s.page == PAGE_CONTROLS {
+        // The last row of the list goes back.
+        if row + 1 == b.menu.rows.len() { show_pause(mut s, mut b, ROW_CONTROLS) }
+        return
+    }
+    if row == ROW_RESUME {
+        resume(mut s, mut b)
+    } else if row == ROW_SAVE {
+        b.send(.SaveRequest { load: false })
+        b.menu.note = "Saving..."
+    } else if row == ROW_LOAD {
+        b.send(.SaveRequest { load: true })
+        b.menu.note = "Loading..."
+    } else if row == ROW_CONTROLS {
+        show_controls(mut s, mut b)
+    } else if row == ROW_QUIT {
+        b.menu.note = "Quit is not possible here: close the window with Alt+F4."
+    }
+}
+
+/// Up, down, Enter, and Esc or P (back) in the HUD's own menu. Nothing else is taken while it is up.
+fn menu_keys(mut s: State, mut b: Board) {
+    if b.menu.owner != "hud" || b.menu.rows.len() == 0 { return }
+    let last: u64 = b.menu.rows.len() - 1
+    if b.pressed.now(.Up) && b.menu.chosen > 0 { b.menu.chosen -= 1 }
+    if b.pressed.now(.Down) && b.menu.chosen < last { b.menu.chosen += 1 }
+    if b.pressed.now(.Pause) || b.pressed.now(.Back) {
+        if s.page == PAGE_CONTROLS {
+            show_pause(mut s, mut b, ROW_CONTROLS)
+        } else {
+            resume(mut s, mut b)
+        }
+    } else if b.pressed.now(.Accept) {
+        choose(mut s, mut b)
+    }
+}
+
+/// The big map moves with the arrows, a little more each second.
+fn pan_map(mut s: State, b: Board) {
+    let step: f32 = 220.0 * b.clock.dt
+    if b.pressed.holds(.Left) { s.pan.x -= step }
+    if b.pressed.holds(.Right) { s.pan.x += step }
+    if b.pressed.holds(.Up) { s.pan.y -= step }
+    if b.pressed.holds(.Down) { s.pan.y += step }
+}
+
+pub fn think(mut s: State, mut b: Board) {
+    if b.pressed.focus == .Paused {
+        menu_keys(mut s, mut b)
+        return
+    }
+    if s.big_map {
+        pan_map(mut s, b)
+        if b.pressed.now(.Map) || b.pressed.now(.Pause) || b.pressed.now(.Back) {
+            s.big_map = false
+            s.pan = Vec2 {}
+        }
+        return
+    }
+    // Keys of the game count only when no other system has a menu up and the game has the keys.
+    if b.pressed.focus != .Game || b.menu.owner != "" { return }
+    if b.pressed.now(.Map) {
+        s.big_map = true
+    } else if b.pressed.now(.Pause) {
+        open_pause(mut s, mut b)
+    }
+}
+
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    for m in b.read(mut s.seen) {
+        match m {
+            .Notice { text, big } => s.feed.notice(text, big),
+            .Say { who, text, seconds, kind } => s.feed.say(who, text, seconds, rank_of(kind)),
+            .Hint { id, title, text } => s.hints.offer(id, title, text),
+            _ => {}
+        }
+    }
+    s.feed.set_cash(b.wallet.cash)
+    s.feed.step(b.clock.dt)
+    let quiet: bool = b.pressed.focus != .Game || b.menu.owner != "" || s.feed.big_now()
+    s.hints.step(b.clock.dt, quiet)
+}
+
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    if s.big_map {
+        draw_big(mut scene, b, s.pan)
+        return
+    }
+    draw_small(mut scene, b)
+    draw_top_left(mut scene, s, b)
+    draw_top_right(mut scene, s, b)
+    draw_notice(mut scene, s)
+    draw_bottom(mut scene, s, b)
+    if b.pressed.focus == .Paused {
+        let w: f32 = scene.width
+        let h: f32 = scene.height
+        scene.rect(0.0, 0.0, w, h, rgba(0, 0, 0, 110))
+    }
+    if b.menu.owner != "" {
+        draw_menu(mut scene, b.menu)
+    }
+}
