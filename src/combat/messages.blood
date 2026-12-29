@@ -1,0 +1,83 @@
+// What other systems ask of the weapons and what they report: weapons given and taken, falls out of cars, cars that run people
+// over, and deaths the player caused (a murder, or an officer killed).
+namespace oc.combat
+
+/// Gives the player a weapon (rounds 0 is a full magazine for a new gun). Only the player's own weapons are kept here.
+pub fn give_weapon(mut s: State, player: u32, who: u32, id: str, rounds: u32) {
+    if who == 0 || who != player { return }
+    if find(id.clone()).is_none() { return }
+    let w: Weapon = find(id.clone()).unwrap_or(knife())
+    if carry_index(s, id.clone()).is_some() {
+        let i: u64 = carry_index(s, id.clone()).unwrap_or(0)
+        if w.gun {
+            let r: Rounds = s.carry[i].rounds
+            let _taken: u32 = rounds_add(mut r, w, rounds)
+            s.carry[i].rounds = r
+        }
+        return
+    }
+    let r: Rounds = if w.gun { rounds_for(w, if rounds == 0 { w.magazine } else { rounds }) } else { rounds_for(w, 0) }
+    s.carry.push(Carry { id: id.clone(), rounds: r })
+}
+
+/// Takes a weapon from the player, and what was in the hand with it.
+pub fn take_weapon(mut s: State, player: u32, who: u32, id: str) {
+    if who == 0 || who != player { return }
+    if carry_index(s, id.clone()).is_none() { return }
+    let i: u64 = carry_index(s, id.clone()).unwrap_or(0)
+    let kept: Vec<Carry> = []
+    for k in 0..s.carry.len() {
+        if k != i { kept.push(Carry { id: s.carry[k].id.clone(), rounds: s.carry[k].rounds }) }
+    }
+    s.carry = kept
+    if s.held == id { s.held = "" }
+    if s.last == id { s.last = "" }
+}
+
+/// Where somebody stands, or the middle of the world if they are not there.
+pub fn where_is(b: Board, who: u32) -> Vec3 {
+    if b.person_index(who) is .Some(i) { b.people[i].at } else { Vec3 {} }
+}
+
+/// Rolling out of a moving car: the harm of the fall, to whoever dived.
+pub fn dived(mut b: Board, who: u32, speed: f32) {
+    let amount: f32 = bail_out_harm(speed)
+    if amount <= 0.0 { return }
+    b.send(.Hurt { who, by: 0, amount, how: .Fall, at: where_is(b, who), push: Vec3 {} })
+}
+
+/// A car hit somebody at `speed` at the place `at`: the harm, pushed away from the car.
+pub fn struck(mut b: Board, who: u32, speed: f32, at: Vec3) {
+    let amount: f32 = run_over_harm(speed)
+    if amount <= 0.0 { return }
+    let here: Vec3 = where_is(b, who)
+    let push: Vec3 = v3(here.x - at.x, 0.0, here.z - at.z).norm().scale(run_over_push(speed))
+    b.send(.Hurt { who, by: 0, amount, how: .Car, at: here, push })
+}
+
+/// A death the player caused: a murder, or an officer killed. Not told for the player's own death or a story person.
+pub fn died(mut b: Board, who: u32, by: u32) {
+    if by == 0 || by != b.player || who == b.player { return }
+    let role: Role = Role.Civilian
+    let at: Vec3 = b.me().at
+    if b.person_index(who) is .Some(i) {
+        role = b.people[i].role
+        at = b.people[i].at
+    }
+    if role == .Story { return }
+    let kind: CrimeKind = if role == .Officer { .OfficerKilled } else { .Murder }
+    b.send(.Crime { kind, by, victim: who, at })
+}
+
+test "a weapon given comes with a full magazine and a second one is only rounds" {
+    let s: State = new_state()
+    give_weapon(mut s, 5, 5, "rifle", 0)
+    let i: u64 = carry_index(s, "rifle").unwrap_or(9)
+    assert s.carry[i].rounds.loaded == 30 && s.carry[i].rounds.spare == 0
+    give_weapon(mut s, 5, 5, "rifle", 20)
+    assert s.carry[i].rounds.spare == 20
+    give_weapon(mut s, 5, 6, "smg", 30)
+    assert carry_index(s, "smg").is_none()
+    take_weapon(mut s, 5, 5, "rifle")
+    assert carry_index(s, "rifle").is_none() && s.carry.len() == 1
+}

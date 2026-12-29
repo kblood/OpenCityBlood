@@ -1,0 +1,177 @@
+// Magazines, reloads, the trigger, recoil and spread: the rules of one gun, from crates/oc-combat/src/weapons.rs.
+namespace oc.combat
+
+@derive(Copy, Eq)
+pub enum Trigger {
+    Fired
+    /// Nothing loaded: a click, and a reload if there are rounds.
+    Dry
+    Waiting
+}
+
+/// The rounds in one gun. `reload_done` is when the present step of a reload is over, while `reloading`.
+@derive(Copy)
+pub struct Rounds {
+    pub loaded: u32 = 0
+    pub spare: u32 = 0
+    pub next_shot: f64 = 0.0
+    pub reloading: bool = false
+    pub reload_done: f64 = 0.0
+}
+
+pub const RECOIL_MOST: f32 = 0.075
+
+fn least(a: u32, b: u32) -> u32 { if a < b { a } else { b } }
+fn later(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
+
+/// The most rounds carried beside the loaded ones: five magazines.
+pub fn most_spare(g: Weapon) -> u32 { g.magazine * 5 }
+
+/// A gun with `rounds` in it: as many as go in the magazine, the rest carried.
+pub fn rounds_for(g: Weapon, rounds: u32) -> Rounds {
+    let loaded: u32 = least(rounds, g.magazine)
+    Rounds { loaded, spare: least(rounds - loaded, most_spare(g)) }
+}
+
+/// Finishes the reload steps that are due by `now`: rounds go in. Returns how many.
+pub fn rounds_update(mut r: Rounds, g: Weapon, now: f64) -> u32 {
+    let put: u32 = 0
+    while r.reloading && r.reload_done <= now {
+        let room: u32 = g.magazine - least(r.loaded, g.magazine)
+        let per: u32 = if g.by_round { 1 } else { room }
+        let n: u32 = least(least(per, room), r.spare)
+        r.loaded += n
+        r.spare -= n
+        put += n
+        let more: bool = g.by_round && r.loaded < g.magazine && r.spare > 0
+        r.reloading = more
+        if more { r.reload_done = r.reload_done + g.reload.to_f64() }
+    }
+    put
+}
+
+/// Starts a reload. False when there is nothing to do: full, no rounds left, or already at it.
+pub fn reload_round(mut r: Rounds, g: Weapon, now: f64) -> bool {
+    if r.reloading || r.spare == 0 || r.loaded >= g.magazine { return false }
+    r.reload_done = later(now, r.next_shot) + g.reload.to_f64()
+    r.reloading = true
+    true
+}
+
+/// One press (`fresh`) or a held trigger (`fresh` false) at `now`. A shot takes one round and sets the next one's time.
+pub fn trigger_round(mut r: Rounds, g: Weapon, now: f64, fresh: bool) -> Trigger {
+    let _put: u32 = rounds_update(mut r, g, now)
+    if r.reloading {
+        // A tube can be fired between rounds; a magazine that is out cannot.
+        if !(g.by_round && fresh && r.loaded > 0) { return .Waiting }
+        r.reloading = false
+    }
+    if now < r.next_shot || !(g.auto || fresh) { return .Waiting }
+    if r.loaded == 0 {
+        if fresh { return .Dry }
+        return .Waiting
+    }
+    r.loaded -= 1
+    r.next_shot = now + g.interval.to_f64()
+    .Fired
+}
+
+/// Adds up to `n` spare rounds, not more than the most carried. Returns how many were taken.
+pub fn rounds_add(mut r: Rounds, g: Weapon, n: u32) -> u32 {
+    let room: u32 = most_spare(g) - least(most_spare(g), r.spare)
+    let taken: u32 = least(n, room)
+    r.spare += taken
+    taken
+}
+
+/// How far the gun has been thrown up by the last shots, going back down.
+pub fn recoil_settle(recoil: f32, g: Weapon, dt: f32) -> f32 {
+    let left: f32 = recoil - g.settle * dt
+    if left > 0.0 { left } else { 0.0 }
+}
+
+/// The kick of one more shot: the recoil it leaves, at most RECOIL_MOST.
+pub fn recoil_shot(recoil: f32, g: Weapon) -> f32 {
+    (recoil + g.kick).min(RECOIL_MOST)
+}
+
+/// The spread in radians. `aim` is 0 from the hip and 1 with the gun up.
+pub fn spread_of(g: Weapon, aim: f32, recoil: f32) -> f32 {
+    let steady: f32 = g.hip + (g.aimed - g.hip) * clampf(aim, 0.0, 1.0)
+    (steady + g.per_shot * recoil / g.kick).min(g.widest)
+}
+
+/// A direction inside a cone of `spread` radians, evenly over its area. `a` and `b` are chances from 0 to 1.
+pub fn scatter(way: Vec3, spread: f32, a: f32, b: f32) -> Vec3 {
+    let ref_axis: Vec3 = if way.y.abs() > 0.99 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 1.0, 0.0) }
+    let side: Vec3 = way.cross(ref_axis).norm()
+    let up: Vec3 = side.cross(way)
+    let turn: f32 = TAU * a
+    let offset: Vec3 = side.scale(turn.cos()).add(up.scale(turn.sin())).scale(b.sqrt() * spread)
+    way.add(offset).norm()
+}
+
+test "a magazine reload moves only the rounds there are" {
+    let g: Weapon = pistol()
+    let r: Rounds = rounds_for(g, 20)
+    assert r.loaded == 15 && r.spare == 5
+    assert !reload_round(mut r, g, 0.0)
+    for i in 0..15u64 {
+        assert trigger_round(mut r, g, i.to_f64(), true) == .Fired
+    }
+    assert trigger_round(mut r, g, 20.0, true) == .Dry
+    assert reload_round(mut r, g, 20.0) && !reload_round(mut r, g, 20.5)
+    assert trigger_round(mut r, g, 21.0, true) == .Waiting
+    // Put away half way: nothing is lost, nothing is gained.
+    r.reloading = false
+    assert rounds_update(mut r, g, 99.0) == 0 && r.loaded == 0 && r.spare == 5
+    assert reload_round(mut r, g, 100.0)
+    assert rounds_update(mut r, g, 101.2) == 5
+    assert r.loaded == 5 && r.spare == 0
+    assert !reload_round(mut r, g, 102.0)
+}
+
+test "a pump gun is filled round by round and can be fired between rounds" {
+    let g: Weapon = shotgun()
+    let r: Rounds = rounds_for(g, 10)
+    for i in 0..6u64 {
+        let _shot: Trigger = trigger_round(mut r, g, i.to_f64(), true)
+    }
+    assert reload_round(mut r, g, 10.0)
+    // A slow frame finishes two steps at once.
+    assert rounds_update(mut r, g, 11.0) == 2
+    assert trigger_round(mut r, g, 11.1, false) == .Waiting
+    assert trigger_round(mut r, g, 11.1, true) == .Fired
+    assert !r.reloading && r.loaded == 1 && r.spare == 2
+    assert trigger_round(mut r, g, 11.2, true) == .Waiting
+}
+
+test "a held trigger repeats only on an automatic" {
+    let p: Weapon = pistol()
+    let s: Weapon = smg()
+    let rp: Rounds = rounds_for(p, 30)
+    let rs: Rounds = rounds_for(s, 30)
+    assert trigger_round(mut rp, p, 0.0, true) == .Fired
+    assert trigger_round(mut rp, p, 0.01, true) == .Waiting
+    assert trigger_round(mut rp, p, 1.0, false) == .Waiting
+    assert trigger_round(mut rs, s, 0.0, true) == .Fired
+    assert trigger_round(mut rs, s, 0.01, true) == .Waiting
+    assert trigger_round(mut rs, s, 1.0, false) == .Fired
+}
+
+test "spread grows with the shots, is capped and settles" {
+    let g: Weapon = smg()
+    let calm: f32 = spread_of(g, 1.0, 0.0)
+    assert (calm - 0.0026).abs() < 0.00001 && (spread_of(g, 0.0, 0.0) - 0.0085).abs() < 0.00001
+    assert spread_of(g, 1.0, RECOIL_MOST) > calm * 4.0 && spread_of(g, 0.0, RECOIL_MOST) <= g.widest
+    let recoil: f32 = 0.0
+    for _ in 0..40 {
+        recoil = recoil_shot(recoil, g)
+    }
+    assert recoil == RECOIL_MOST
+    assert recoil_settle(recoil, g, 1.0) == 0.0
+    for i in 0..100u64 {
+        let way: Vec3 = scatter(v3(0.0, 0.0, 1.0), 0.03, i.to_f32() / 100.0, ((i * 37) % 100).to_f32() / 100.0)
+        assert way.dot(v3(0.0, 0.0, 1.0)) > 0.999
+    }
+}

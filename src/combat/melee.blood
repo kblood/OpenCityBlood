@@ -1,0 +1,103 @@
+// Fists and clubs: the light blows of a combo, their reach, the guard, and the harm of cars and falls.
+// Numbers from crates/oc-combat/src/melee.rs and health.rs. Not here yet: the heavy kick, the butt, finishing blows,
+// the stagger after a blow, and body parts (a head takes 1.6 times the damage).
+namespace oc.combat
+
+/// One blow: when it can land (seconds after it starts, `open` to `close`), the wind it costs, its reach and arc, what it does.
+@derive(Copy)
+pub struct Strike {
+    pub number: u8 = 0
+    pub time: f32 = 0.42
+    pub open: f32 = 0.145
+    pub close: f32 = 0.218
+    pub cost: f32 = 9.0
+    pub reach: f32 = 1.24
+    /// The cosine of the widest angle off the facing.
+    pub arc: f32 = 0.81
+    pub damage: f32 = 11.0
+    pub push: f32 = 3.8
+    pub harm: Harm = Harm.Fist
+}
+
+/// The light blows of a combo: 0 jab, 1 cross, 2 hook. A club makes it quicker, longer and harder.
+pub fn blow(n: u8, club: Option<Weapon>) -> Strike {
+    let m: Strike = Strike {}
+    if n == 1 {
+        m = Strike { number: 1, time: 0.52, open: 0.195, close: 0.282, cost: 14.0, reach: 1.32, arc: 0.78, damage: 16.0, push: 5.1 }
+    } else if n == 2 {
+        m = Strike { number: 2, time: 0.64, open: 0.268, close: 0.36, cost: 21.0, reach: 1.19, arc: 0.51, damage: 22.0, push: 6.9 }
+    }
+    if club.is_some() {
+        let c: Weapon = club.clone().unwrap_or(knife())
+        m.time = m.time / c.club_speed
+        m.open = m.open / c.club_speed
+        m.close = m.close / c.club_speed
+        m.reach = m.reach + 0.8 * c.club_reach
+        m.damage = m.damage * (1.0 + 2.0 * c.club_damage)
+        m.push = m.push * (1.0 + 0.5 * c.club_damage)
+        m.harm = if c.blade { .Blade } else { .Blunt }
+    }
+    m
+}
+
+/// Whether a blow from `from`, facing `yaw`, reaches a body at `at` of radius `radius`.
+pub fn reaches(m: Strike, from: Vec3, yaw: f32, at: Vec3, radius: f32) -> bool {
+    let to: Vec2 = v2(at.x - from.x, at.z - from.z)
+    let gap: f32 = to.len()
+    let facing: Vec2 = v2(yaw.sin(), yaw.cos())
+    (at.y - from.y).abs() < 1.0 && gap - radius <= m.reach && (gap < 0.35 || to.dot(facing) / gap >= m.arc)
+}
+
+/// The harm of a car that hits somebody at `speed` metres a second (nothing at walking pace), as damage.
+pub fn run_over_harm(speed: f32) -> f32 {
+    if speed < 2.5 { return 0.0 }
+    (4.9 * speed).min(115.0)
+}
+
+/// The push a car gives somebody it hits at `speed`, in metres a second of speed to the side (at least 12).
+pub fn run_over_push(speed: f32) -> f32 {
+    (1.6 * speed).max(12.0)
+}
+
+/// The harm of rolling out of a car at `speed`: nothing up to 15 km/h, then more the faster it was.
+pub fn bail_out_harm(speed: f32) -> f32 {
+    let fast: f32 = 15.0 / 3.6
+    if speed <= fast { return 0.0 }
+    (3.0 + (speed - fast) * 2.0).min(55.0)
+}
+
+/// What comes through a guard: the share of a blow that the guard lets by while it lasts (0.12), or when it breaks (0.72).
+pub fn guard_share(wind: f32) -> f32 {
+    if wind > 0.0 { 0.12 } else { 0.72 }
+}
+
+test "a jab reaches a body a little over a metre and a half away, in front only" {
+    let jab: Strike = blow(0, .None)
+    assert jab.damage == 11.0 && (jab.time - 0.42).abs() < 0.0001 && jab.harm == .Fist
+    assert reaches(jab, v3(0.0, 0.0, 0.0), 0.0, v3(0.0, 0.0, 1.5), 0.35)
+    assert !reaches(jab, v3(0.0, 0.0, 0.0), 0.0, v3(0.0, 0.0, 1.7), 0.35)
+    assert !reaches(jab, v3(0.0, 0.0, 0.0), 0.0, v3(0.0, 0.0, -1.0), 0.35)
+    assert !reaches(jab, v3(0.0, 0.0, 0.0), 0.0, v3(0.0, 1.5, 1.0), 0.35)
+}
+
+test "a bat makes each blow quicker, longer and harder than the fists" {
+    let bat_jab: Strike = blow(0, .Some(bat()))
+    assert (bat_jab.time - 0.42 / 0.85).abs() < 0.0001
+    assert (bat_jab.reach - (1.24 + 0.8 * 0.55)).abs() < 0.0001
+    assert (bat_jab.damage - 11.0 * 3.7).abs() < 0.001 && bat_jab.harm == .Blunt
+    let knife_jab: Strike = blow(0, .Some(knife()))
+    assert knife_jab.harm == .Blade && (knife_jab.time - 0.3).abs() < 0.001
+}
+
+test "the hook is the hardest light blow and a guard lets 12 percent through while it holds" {
+    assert blow(2, .None).damage == 22.0 && blow(2, .None).cost == 21.0
+    assert guard_share(10.0) == 0.12 && guard_share(0.0) == 0.72
+}
+
+test "a car at walking pace hurts nobody and a fast one hurts by speed" {
+    assert run_over_harm(2.0) == 0.0 && run_over_harm(10.0) == 49.0
+    assert run_over_harm(60.0) == 115.0
+    assert run_over_push(2.0) == 12.0 && (run_over_push(10.0) - 16.0).abs() < 0.001
+    assert bail_out_harm(3.0) == 0.0 && bail_out_harm(30.0) < 55.0
+    assert (bail_out_harm(30.0) - (3.0 + (30.0 - 15.0 / 3.6) * 2.0)).abs() < 0.001
+}

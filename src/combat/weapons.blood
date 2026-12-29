@@ -1,0 +1,211 @@
+// The weapon table: guns and clubs with the numbers of the Bevy crate (crates/oc-combat/src/weapons.rs and arsenal.rs).
+// Not here yet: thrown things, the taser, the flare gun and the launcher (they need projectiles).
+namespace oc.combat
+
+/// One weapon. A gun has `gun` set and the gun numbers; a club has `club_*` set. Metres, seconds, radians.
+pub struct Weapon {
+    pub id: str
+    pub name: str
+    pub gun: bool = false
+    /// Seconds to swap to it.
+    pub swap: f32 = 0.3
+    /// Rounds in one magazine.
+    pub magazine: u32 = 0
+    /// Keeps firing while the trigger is held.
+    pub auto: bool = false
+    /// Seconds between shots.
+    pub interval: f32 = 0.0
+    /// Seconds for a magazine, or for one round when `by_round`.
+    pub reload: f32 = 0.0
+    pub by_round: bool = false
+    pub pellets: u32 = 1
+    /// Damage of one pellet at the muzzle.
+    pub damage: f32 = 0.0
+    pub range: f32 = 0.0
+    /// The share of the range with full damage; then it falls in a line to a third.
+    pub falloff: f32 = 0.5
+    /// Push on the body, in newton seconds.
+    pub push: f32 = 0.0
+    /// Spread in radians from the hip and aimed, what a shot adds, and the most it can be.
+    pub hip: f32 = 0.0
+    pub aimed: f32 = 0.0
+    pub per_shot: f32 = 0.0
+    pub widest: f32 = 0.0
+    /// Kick up in radians, and how fast it settles (radians a second).
+    pub kick: f32 = 0.0
+    pub settle: f32 = 0.3
+    /// Seconds to bring it up.
+    pub raise: f32 = 0.2
+    /// How far a shot is heard, in metres.
+    pub loud: f32 = 0.0
+    /// Can be held out of a car window.
+    pub one_hand: bool = false
+    /// Clubs: extra damage (1.35 makes a blow 3.7 times as hard), reach in metres, speed, and whether it cuts.
+    pub club_damage: f32 = 0.0
+    pub club_reach: f32 = 0.0
+    pub club_speed: f32 = 1.0
+    pub blade: bool = false
+}
+
+pub fn knife() -> Weapon {
+    Weapon { id: "knife", name: "Shear Field Knife", swap: 0.3, club_damage: 1.05, club_reach: 0.05, club_speed: 1.4, blade: true }
+}
+
+pub fn bat() -> Weapon {
+    Weapon { id: "bat", name: "Ash Bat", swap: 0.4, club_damage: 1.35, club_reach: 0.55, club_speed: 0.85 }
+}
+
+pub fn crowbar() -> Weapon {
+    Weapon { id: "crowbar", name: "Wrecking Bar", swap: 0.36, club_damage: 1.28, club_reach: 0.4, club_speed: 0.95 }
+}
+
+pub fn hammer() -> Weapon {
+    Weapon { id: "hammer", name: "Claw Hammer", swap: 0.3, club_damage: 1.22, club_reach: 0.18, club_speed: 1.12 }
+}
+
+/// The longest club, and the slowest.
+pub fn golf() -> Weapon {
+    Weapon { id: "golf", name: "Nine Iron", swap: 0.42, club_damage: 1.3, club_reach: 0.72, club_speed: 0.78 }
+}
+
+pub fn pistol() -> Weapon {
+    Weapon {
+        id: "pistol", name: "Kestrel Service", gun: true, swap: 0.32, magazine: 15, interval: 0.12, reload: 1.15,
+        damage: 38.0, range: 70.0, falloff: 0.55, push: 3.8, hip: 0.0064, aimed: 0.0016, per_shot: 0.004, widest: 0.03,
+        kick: 0.016, settle: 0.3, raise: 0.16, loud: 35.0, one_hand: true,
+    }
+}
+
+/// Six heavy rounds, one after the other.
+pub fn revolver() -> Weapon {
+    Weapon {
+        id: "revolver", name: "Vesper Six", gun: true, swap: 0.36, magazine: 6, interval: 0.36, reload: 1.9,
+        damage: 64.0, range: 80.0, falloff: 0.5, push: 6.4, hip: 0.0075, aimed: 0.0014, per_shot: 0.0055, widest: 0.034,
+        kick: 0.034, settle: 0.26, raise: 0.2, loud: 44.0, one_hand: true,
+    }
+}
+
+pub fn smg() -> Weapon {
+    Weapon {
+        id: "smg", name: "Harrier SMG", gun: true, swap: 0.42, magazine: 30, auto: true, interval: 0.075, reload: 1.45,
+        damage: 30.0, range: 60.0, falloff: 0.5, push: 3.0, hip: 0.0085, aimed: 0.0026, per_shot: 0.0024, widest: 0.036,
+        kick: 0.0085, settle: 0.42, raise: 0.2, loud: 36.0, one_hand: true,
+    }
+}
+
+/// The shotgun with nearly everything taken off.
+pub fn sawnoff() -> Weapon {
+    Weapon {
+        id: "sawnoff", name: "Cutdown Twin", gun: true, swap: 0.36, magazine: 2, interval: 0.22, reload: 1.5, pellets: 9,
+        damage: 14.0, range: 17.0, falloff: 0.25, push: 2.7, hip: 0.075, aimed: 0.06, per_shot: 0.0, widest: 0.08,
+        kick: 0.062, settle: 0.3, raise: 0.18, loud: 50.0, one_hand: true,
+    }
+}
+
+/// A pump gun: one shell at a time, and it can be fired between shells.
+pub fn shotgun() -> Weapon {
+    Weapon {
+        id: "shotgun", name: "Brant Pump", gun: true, swap: 0.5, magazine: 6, by_round: true, interval: 0.78, reload: 0.48,
+        pellets: 9, damage: 15.0, range: 32.0, falloff: 0.3, push: 2.4, hip: 0.034, aimed: 0.026, per_shot: 0.0,
+        widest: 0.04, kick: 0.05, settle: 0.3, raise: 0.26, loud: 50.0,
+    }
+}
+
+pub fn rifle() -> Weapon {
+    Weapon {
+        id: "rifle", name: "Corvid AR", gun: true, swap: 0.5, magazine: 30, auto: true, interval: 0.086, reload: 1.6,
+        damage: 47.0, range: 140.0, falloff: 0.6, push: 5.0, hip: 0.0042, aimed: 0.001, per_shot: 0.0022, widest: 0.028,
+        kick: 0.0105, settle: 0.38, raise: 0.25, loud: 46.0,
+    }
+}
+
+/// One round at a time, with a glass on top.
+pub fn marksman() -> Weapon {
+    Weapon {
+        id: "marksman", name: "Heron Longsight", gun: true, swap: 0.65, magazine: 5, interval: 1.15, reload: 2.2,
+        damage: 96.0, range: 260.0, falloff: 0.8, push: 8.0, hip: 0.02, aimed: 0.0003, per_shot: 0.004, widest: 0.03,
+        kick: 0.04, settle: 0.2, raise: 0.42, loud: 70.0,
+    }
+}
+
+/// One bolt, then a long pull at the string. Nobody a street away hears it.
+pub fn crossbow() -> Weapon {
+    Weapon {
+        id: "crossbow", name: "Whimbrel Crossbow", gun: true, swap: 0.55, magazine: 1, interval: 0.6, reload: 2.4,
+        damage: 88.0, range: 75.0, falloff: 0.6, push: 4.0, hip: 0.022, aimed: 0.0014, per_shot: 0.0, widest: 0.022,
+        kick: 0.012, settle: 0.3, raise: 0.34, loud: 9.0,
+    }
+}
+
+/// By its id; "" and anything unknown are none.
+pub fn find(id: str) -> Option<Weapon> {
+    if id == "knife" { return .Some(knife()) }
+    if id == "bat" { return .Some(bat()) }
+    if id == "crowbar" { return .Some(crowbar()) }
+    if id == "hammer" { return .Some(hammer()) }
+    if id == "golf" { return .Some(golf()) }
+    if id == "pistol" { return .Some(pistol()) }
+    if id == "revolver" { return .Some(revolver()) }
+    if id == "smg" { return .Some(smg()) }
+    if id == "sawnoff" { return .Some(sawnoff()) }
+    if id == "shotgun" { return .Some(shotgun()) }
+    if id == "rifle" { return .Some(rifle()) }
+    if id == "marksman" { return .Some(marksman()) }
+    if id == "crossbow" { return .Some(crossbow()) }
+    .None
+}
+
+/// The order of the ring: bare hands come first, then these, the ones carried are stepped through.
+pub fn ring_order() -> Vec<str> {
+    let out: Vec<str> = []
+    out.push("knife")
+    out.push("bat")
+    out.push("crowbar")
+    out.push("hammer")
+    out.push("golf")
+    out.push("pistol")
+    out.push("revolver")
+    out.push("smg")
+    out.push("sawnoff")
+    out.push("shotgun")
+    out.push("rifle")
+    out.push("marksman")
+    out.push("crossbow")
+    out
+}
+
+/// What one pellet does to a body at `distance` metres: full damage to the falloff, then a line down to a third, none past the range.
+pub fn Weapon.damage_at(g: Weapon, distance: f32) -> f32 {
+    if distance > g.range { return 0.0 }
+    let full: f32 = g.range * g.falloff
+    g.damage * (1.0 - 2.0 / 3.0 * clampf((distance - full) / (g.range - full), 0.0, 1.0))
+}
+
+/// The sound name (a file under assets/sound, without its ending) of a gun's shot.
+pub fn shot_sound(g: Weapon) -> str {
+    if g.id == "shotgun" || g.id == "sawnoff" { return "guns/crack_shotgun" }
+    if g.id == "rifle" || g.id == "marksman" { return "guns/crack_rifle" }
+    if g.id == "crossbow" { return "guns/mech_pump" }
+    "guns/crack_pistol"
+}
+
+test "damage falls to a third from the falloff to the range and then stops" {
+    let p: Weapon = pistol()
+    assert p.damage_at(0.0) == 38.0 && (p.damage_at(38.5) - 38.0).abs() < 0.001
+    assert (p.damage_at(70.0) - 38.0 / 3.0).abs() < 0.001 && p.damage_at(70.1) == 0.0
+    let s: Weapon = smg()
+    assert (s.damage_at(30.0) - 30.0).abs() < 0.001 && (s.damage_at(60.0) - 10.0).abs() < 0.001
+    let h: Weapon = shotgun()
+    assert (h.damage_at(0.0) - 15.0).abs() < 0.001 && (h.damage_at(32.0) - 5.0).abs() < 0.001
+    let r: Weapon = rifle()
+    assert (r.damage_at(140.0) - 47.0 / 3.0).abs() < 0.001
+}
+
+test "every weapon of the ring is found and only guns are guns" {
+    let order: Vec<str> = ring_order()
+    for i in 0..order.len() {
+        assert find(order[i].clone()).is_some()
+    }
+    assert order.len() == 13 && find("").is_none() && find("taser").is_none()
+    assert pistol().gun && !bat().gun && find("pistol").unwrap_or(knife()).gun
+}

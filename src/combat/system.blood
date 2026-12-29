@@ -1,12 +1,191 @@
-// Weapons, shooting, fists, damage and health.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// Weapons, shooting, fists, damage and health: the state, the four step functions, and the helpers the other files share.
+// Port of crates/oc-combat (plugin/shots.rs, plugin/wheel.rs, weapons.rs, melee.rs, health.rs). See hands.blood, blows.blood
+// and messages.blood for the rest. Not ported yet: thrown things, the taser, the flare gun and launcher, car damage from
+// shots, the wheel menu, the scope, the view kick, saves, falls from drops and body parts (see the report).
 namespace oc.combat
+
+/// One weapon the player carries, with its rounds. `id` is the weapon's id in the table.
+pub struct Carry {
+    pub id: str
+    pub rounds: Rounds
+}
+
+/// What one shot did to one body (the pellets of a shot add up).
+@derive(Copy)
+pub struct Victim {
+    pub id: u32
+    pub amount: f32
+    pub push: Vec3
+    pub at: Vec3
+}
 
 pub struct State {
     pub seen: u64
+    /// What the player carries, in ring order.
+    pub carry: Vec<Carry>
+    /// The id of the weapon in hand; "" for bare hands.
+    pub held: str
+    /// What was in the hand before it.
+    pub last: str
+    /// The hand is not ready to fire before this time (drawing takes a moment).
+    pub ready_at: f64
+    /// How far the gun is kicked up, in radians.
+    pub recoil: f32
+    /// How far the gun is up, 0 to 1.
+    pub raised: f32
+    /// The player's body was posed by us, so it is put back when we stop.
+    pub acting: bool
+    /// The player's wind for blows: 100 most, spent by blows and blocks, back in time.
+    pub wind: f32
+    pub wind_back_at: f64
+    /// The combo: the next light blow (0 jab, 1 cross, 2 hook) while it lasts.
+    pub combo: u8
+    pub combo_until: f64
+    /// The blow in progress, when it started, whether it has hit, and how the body is posed for it.
+    pub swing: Strike
+    pub swing_on: bool
+    pub swing_since: f64
+    pub swing_landed: bool
+    pub swing_act: Act
+    /// Hands up in front of the head: the blows that come in are cut.
+    pub guarding: bool
+    /// When the police were last told of a shot, and of a gun in the open.
+    pub shot_told_at: f64
+    pub shown_at: f64
+    /// Who the player hit last, and when they were told of it (so as not to tell it twice).
+    pub accused: Map<u32, f64>
+    /// Who punched last, and when they may again.
+    pub punched: Map<u32, f64>
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+/// The player starts with fists and a pistol: a full magazine and two more, as in the Bevy game's `first_arms` but no bat.
+pub fn new_state() -> State {
+    let carry: Vec<Carry> = []
+    carry.push(Carry { id: "pistol", rounds: rounds_for(pistol(), 45) })
+    State {
+        seen: 0, carry, held: "", last: "", ready_at: 0.0, recoil: 0.0, raised: 0.0, acting: false, wind: 100.0,
+        wind_back_at: 0.0, combo: 0, combo_until: 0.0, swing: Strike {}, swing_on: false, swing_since: 0.0,
+        swing_landed: false, swing_act: Act.Move, guarding: false, shot_told_at: -1000.0, shown_at: -1000.0,
+        accused: Map.new(), punched: Map.new(),
+    }
+}
+
+/// Where a carried weapon sits in `carry`.
+pub fn carry_index(s: State, id: str) -> Option<u64> {
+    for i in 0..s.carry.len() {
+        if s.carry[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+/// The index in `carry` of the weapon in hand, or none for bare hands.
+pub fn hand_index(s: State) -> Option<u64> {
+    if s.held == "" { return .None }
+    carry_index(s, s.held.clone())
+}
+
+/// The gun in hand, if there is one.
+pub fn hand_gun(s: State) -> Option<Weapon> {
+    if hand_index(s).is_none() { return .None }
+    let w: Weapon = find(s.held.clone()).unwrap_or(knife())
+    if w.gun { .Some(w) } else { .None }
+}
+
+/// The club in hand, if there is one.
+pub fn hand_club(s: State) -> Option<Weapon> {
+    if hand_index(s).is_none() { return .None }
+    let w: Weapon = find(s.held.clone()).unwrap_or(knife())
+    if w.gun { .None } else { .Some(w) }
+}
+
+/// The weapons carried, in ring order.
+pub fn ring_of(s: State) -> Vec<str> {
+    let out: Vec<str> = []
+    let order: Vec<str> = ring_order()
+    for i in 0..order.len() {
+        if carry_index(s, order[i].clone()).is_some() { out.push(order[i].clone()) }
+    }
+    out
+}
+
+/// Whether the weapon with this id is a gun.
+pub fn is_gun_id(id: str) -> bool { find(id).unwrap_or(knife()).gun }
+
+/// Puts the pose of a person (the player) back to what our hands want: `act` is written only where it is ours.
+pub fn set_act(mut b: Board, who: u32, act: Act) {
+    if b.person_index(who) is .Some(i) { b.people[i].act = act }
+}
+
+/// The board's `held` as the HUD and the camera read it.
+pub fn sync_held(mut b: Board, s: State, aiming: bool) {
+    if hand_index(s).is_some() {
+        let i: u64 = hand_index(s).unwrap_or(0)
+        let w: Weapon = find(s.carry[i].id.clone()).unwrap_or(knife())
+        b.held = Held {
+            weapon: s.carry[i].id.clone(), name: w.name.clone(), loaded: s.carry[i].rounds.loaded,
+            spare: s.carry[i].rounds.spare, aiming: aiming && w.gun,
+        }
+    } else {
+        b.held = no_weapon()
+    }
+}
+
+/// Builds nothing: the state of a new game. The meshes of the hands are the model's (see the app).
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    new_state()
+}
+
+/// Every step before things move: the player's hands (see hands.blood).
+pub fn think(mut s: State, mut b: Board) {
+    if b.player == 0 { return }
+    let now: f64 = b.clock.seconds
+    let dt: f32 = b.clock.dt
+    let me: Person = b.me()
+    if b.pressed.focus != .Game || me.dead {
+        s.guarding = false
+        s.raised = clampf(s.raised - 4.0 * dt, 0.0, 1.0)
+        sync_held(mut b, s, false)
+        return
+    }
+    play(mut s, mut b, me, now, dt)
+}
+
+/// Every step after things moved: messages (give, take, attacks, harm, deaths; see messages.blood and blows.blood).
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    let now: f64 = b.clock.seconds
+    for m in b.read(mut s.seen) {
+        match m {
+            .GiveWeapon { who, weapon, rounds } => give_weapon(mut s, b.player, who, weapon, rounds)
+            .TakeWeapon { who, weapon } => take_weapon(mut s, b.player, who, weapon)
+            .Attack { who, target, skill } => attacked(mut s, mut b, who, target, skill, now)
+            .Struck { who, speed, at, .. } => struck(mut b, who, speed, at)
+            .DivedOut { who, speed, .. } => dived(mut b, who, speed)
+            .Died { who, by, .. } => died(mut b, who, by)
+            _ => {}
+        }
+    }
+}
+
+/// The crosshair in the middle of the screen while the player aims a gun: four ticks, a little apart with the spread.
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    if !b.held.aiming || hand_gun(s).is_none() { return }
+    let aim: f32 = if s.raised > 0.9 { 1.0 } else { 0.0 }
+    let gap: f32 = 6.0 + spread_of(hand_gun(s).unwrap_or(pistol()), aim, s.recoil) * scene.height * 0.785
+    let cx: f32 = scene.width * 0.5
+    let cy: f32 = scene.height * 0.5
+    let c: u32 = rgba(255, 255, 255, 230)
+    scene.rect(cx - gap - 9.0, cy - 1.0, 9.0, 2.0, c)
+    scene.rect(cx + gap, cy - 1.0, 9.0, 2.0, c)
+    scene.rect(cx - 1.0, cy - gap - 9.0, 2.0, 9.0, c)
+    scene.rect(cx - 1.0, cy + gap, 2.0, 9.0, c)
+    scene.rect(cx - 1.0, cy - 1.0, 2.0, 2.0, c)
+}
+
+test "the player starts with bare hands and a pistol with two magazines spare" {
+    let s: State = new_state()
+    assert s.held == "" && hand_index(s).is_none() && hand_gun(s).is_none()
+    assert ring_of(s).len() == 1 && ring_of(s)[0] == "pistol"
+    let i: u64 = carry_index(s, "pistol").unwrap_or(9)
+    assert s.carry[i].rounds.loaded == 15 && s.carry[i].rounds.spare == 30
+    assert carry_index(s, "bat").is_none()
+}

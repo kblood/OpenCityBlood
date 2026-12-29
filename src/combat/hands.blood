@@ -1,0 +1,232 @@
+// The player's hands: switching (number keys, the wheel as steps through the ring), aiming, the trigger, reloads and the shot.
+// Keys: Action.Weapon(n) draws the n-th weapon carried (1 is the first in ring order); NextWeapon and LastWeapon step round the ring.
+namespace oc.combat
+
+/// The player's hands for one step: switching, aiming, the trigger, reloads, blows and the posture.
+pub fn play(mut s: State, mut b: Board, me: Person, now: f64, dt: f32) {
+    let presses: Vec<Action> = b.pressed.just.clone()
+    for k in 0..presses.len() {
+        let a: Action = presses[k]
+        match a {
+            .NextWeapon => step_ring(mut s, 1, now)
+            .LastWeapon => step_ring(mut s, -1, now)
+            .Weapon(n) => key_draw(mut s, mut b, n, now)
+            .Reload => { if me.car == 0 { reload_now(mut s, mut b, me, now) } }
+            .Melee => { if me.car == 0 { melee_start(mut s, hand_club(s), now) } }
+            _ => {}
+        }
+    }
+    if b.pressed.holds(.Aim) && me.car == 0 && hand_index(s).is_none() { draw_gun(mut s, now) }
+    let aiming: bool = b.pressed.holds(.Aim) && me.car == 0 && hand_gun(s).is_some()
+    let raise_time: f32 = 0.2
+    if hand_gun(s).is_some() { raise_time = hand_gun(s).unwrap_or(pistol()).raise }
+    s.raised = if aiming { clampf(s.raised + dt / raise_time, 0.0, 1.0) } else { clampf(s.raised - 4.0 * dt, 0.0, 1.0) }
+    let fresh: bool = b.pressed.now(.Fire) && me.car == 0
+    let pull: bool = b.pressed.holds(.Fire) && me.car == 0
+    gun_step(mut s, mut b, me, now, dt, fresh, pull)
+    s.guarding = b.pressed.holds(.Block) && !s.swing_on && hand_gun(s).is_none() && me.car == 0
+    melee_tick(mut s, mut b, me, now, dt)
+    show_gun(mut s, mut b, me, now)
+    let aim_flag: bool = aiming && hand_gun(s).is_some()
+    finish_act(mut s, mut b, me, aim_flag)
+    sync_held(mut b, s, aim_flag)
+}
+
+/// Draws the n-th weapon carried (1 is the first in ring order); a number with none behind it is a notice.
+pub fn key_draw(mut s: State, mut b: Board, n: u8, now: f64) {
+    let ring: Vec<str> = ring_of(s)
+    let k: u64 = n.to_u64()
+    if n == 0 || k > ring.len() {
+        b.notice("You carry none of those")
+        return
+    }
+    let pick: str = ring[k - 1].clone()
+    draw_to(mut s, pick, now)
+}
+
+/// Steps round the ring of bare hands and the weapons carried: `by` is 1 forward, -1 back.
+pub fn step_ring(mut s: State, by: i64, now: f64) {
+    let ring: Vec<str> = ring_of(s)
+    let here: i64 = 0
+    for k in 0..ring.len() {
+        if ring[k] == s.held { here = k.to_i64() + 1 }
+    }
+    let total: i64 = ring.len().to_i64() + 1
+    let next: i64 = (here + by) % total
+    let fixed: i64 = if next < 0 { next + total } else { next }
+    if fixed == 0 {
+        draw_to(mut s, "", now)
+    } else {
+        let pick: str = ring[(fixed - 1).to_u64()].clone()
+        draw_to(mut s, pick, now)
+    }
+}
+
+/// Changes the weapon in hand to `id` ("" for bare hands). Takes the weapon's swap time; the old one is not reloaded any more.
+pub fn draw_to(mut s: State, id: str, now: f64) {
+    if id == s.held { return }
+    if hand_index(s).is_some() {
+        let old: u64 = hand_index(s).unwrap_or(0)
+        s.carry[old].rounds.reloading = false
+        s.last = s.held.clone()
+    }
+    s.held = id.clone()
+    let swap: f32 = if find(id.clone()).is_some() { find(id.clone()).unwrap_or(knife()).swap } else { 0.0 }
+    s.ready_at = now + swap.to_f64()
+    s.raised = 0.0
+}
+
+/// Aiming with bare hands draws the gun used last, or the first gun carried.
+pub fn draw_gun(mut s: State, now: f64) {
+    let last: str = s.last.clone()
+    if carry_index(s, last.clone()).is_some() && is_gun_id(last.clone()) {
+        draw_to(mut s, last, now)
+        return
+    }
+    let ring: Vec<str> = ring_of(s)
+    for k in 0..ring.len() {
+        if is_gun_id(ring[k].clone()) {
+            let pick: str = ring[k].clone()
+            draw_to(mut s, pick, now)
+            return
+        }
+    }
+}
+
+/// The reload key: starts a reload of the gun in hand when it can.
+pub fn reload_now(mut s: State, mut b: Board, me: Person, now: f64) {
+    if hand_gun(s).is_none() { return }
+    let i: u64 = hand_index(s).unwrap_or(0)
+    let g: Weapon = hand_gun(s).unwrap_or(pistol())
+    let r: Rounds = s.carry[i].rounds
+    if reload_round(mut r, g, now) {
+        s.carry[i].rounds = r
+        b.sound("guns/mech_slide", me.at, 0.6)
+    }
+}
+
+/// The gun in hand, once it is ready: finishes reload steps, takes the trigger, and fires. A press (`fresh`) or a held trigger (`pull`).
+pub fn gun_step(mut s: State, mut b: Board, me: Person, now: f64, dt: f32, fresh: bool, pull: bool) {
+    s.recoil = recoil_settle(s.recoil, hand_gun(s).unwrap_or(pistol()), dt)
+    if hand_gun(s).is_none() || now < s.ready_at { return }
+    let i: u64 = hand_index(s).unwrap_or(0)
+    let g: Weapon = hand_gun(s).unwrap_or(pistol())
+    let r: Rounds = s.carry[i].rounds
+    let put: u32 = rounds_update(mut r, g, now)
+    if put > 0 { b.sound(if g.by_round { "guns/mech_pump" } else { "guns/mech_slide" }, me.at, 0.6) }
+    if !fresh && !pull {
+        s.carry[i].rounds = r
+        return
+    }
+    let t: Trigger = trigger_round(mut r, g, now, fresh)
+    s.carry[i].rounds = r
+    if t == .Fired {
+        shoot(mut s, mut b, me, g, now)
+    } else if t == .Dry {
+        let r2: Rounds = s.carry[i].rounds
+        let _went: bool = reload_round(mut r2, g, now)
+        s.carry[i].rounds = r2
+        b.sound("guns/mech_pump", me.at, 0.5)
+    } else if s.carry[i].rounds.loaded == 0 && !s.carry[i].rounds.reloading {
+        // A held automatic on an empty magazine changes it by itself.
+        let r3: Rounds = s.carry[i].rounds
+        if reload_round(mut r3, g, now) {
+            s.carry[i].rounds = r3
+            b.sound("guns/mech_slide", me.at, 0.6)
+        }
+    }
+}
+
+/// One shot along the view: its pellets at the spread, what they hit, the tracers, the shot's sound, and the alarm and crime.
+pub fn shoot(mut s: State, mut b: Board, me: Person, g: Weapon, now: f64) {
+    let way: Vec3 = b.view.forward.norm()
+    let eye: Vec3 = b.view.eye
+    let aim: f32 = if s.raised > 0.9 { 1.0 } else { 0.0 }
+    let wide: f32 = spread_of(g, aim, s.recoil)
+    s.recoil = recoil_shot(s.recoil, g)
+    let muzzle: Vec3 = eye.add(way.scale(0.5))
+    let victims: Vec<Victim> = []
+    let to: Vec3 = muzzle.add(way.scale(g.range))
+    let first: u32 = 0
+    let seen_first: bool = false
+    for pellet in 0..g.pellets {
+        let flies: Vec3 = scatter(way, wide, b.dice.unit(), b.dice.unit())
+        let hit: Hit = ray_hit(b, me.id, eye, flies, g.range)
+        if !seen_first {
+            seen_first = true
+            to = hit.at
+        }
+        match hit.what {
+            .Person(id) => {
+                add_victim(mut victims, id, g.damage_at(hit.dist), flies.scale(g.push), hit.at)
+                if first == 0 { first = id }
+            }
+            .Car(_) => b.send(.Effect { kind: .Spark, at: hit.at, way: flies.scale(-1.0), size: 0.35 })
+            .Wall => b.send(.Effect { kind: .Dust, at: hit.at, way: flies.scale(-1.0), size: 0.35 })
+            _ => {}
+        }
+        if pellet < 3 { b.send(.Effect { kind: .Tracer, at: muzzle, way: hit.at.sub(muzzle), size: 1.0 }) }
+    }
+    for k in 0..victims.len() {
+        let v: Victim = victims[k]
+        b.send(.Hurt { who: v.id, by: me.id, amount: v.amount, how: .Shot, at: v.at, push: v.push })
+        hurt_crime(mut s, mut b, v.id, now)
+    }
+    b.send(.Fired { by: me.id, from: muzzle, to, hit: first })
+    b.send(.Effect { kind: .Muzzle, at: muzzle, way, size: if g.pellets > 1 { 1.4 } else { 1.0 } })
+    b.send(.Alarm { at: me.at, kind: .Gunshot, by: me.id, reach: g.loud })
+    if now - s.shot_told_at > 1.0 {
+        s.shot_told_at = now
+        b.send(.Crime { kind: .ShotFired, by: me.id, victim: 0, at: me.at })
+    }
+    b.sound(shot_sound(g), me.at, 0.9)
+}
+
+/// Adds what one pellet did to a body to the list of victims of this shot.
+pub fn add_victim(mut list: Vec<Victim>, id: u32, amount: f32, push: Vec3, at: Vec3) {
+    for k in 0..list.len() {
+        if list[k].id == id {
+            let v: Victim = list[k]
+            v.amount += amount
+            v.push = v.push.add(push)
+            list[k] = v
+            return
+        }
+    }
+    list.push(Victim { id, amount, push, at })
+}
+
+/// A gun drawn among people is a crime of its own, told once in eight seconds.
+pub fn show_gun(mut s: State, mut b: Board, me: Person, now: f64) {
+    if s.raised <= 0.5 || now - s.shown_at <= 8.0 || hand_gun(s).is_none() { return }
+    let company: bool = false
+    for p in b.people {
+        if p.id != me.id && !p.dead && p.act != Act.Lie && v2(p.at.x - me.at.x, p.at.z - me.at.z).len() < 12.0 { company = true }
+    }
+    if company {
+        s.shown_at = now
+        b.send(.Alarm { at: me.at, kind: .WeaponDrawn, by: me.id, reach: 12.0 })
+        b.send(.Crime { kind: .WeaponShown, by: me.id, victim: 0, at: me.at })
+    }
+}
+
+/// The pose the hands ask for: a blow, the guard, or the gun up. Otherwise the body is left to the walk.
+pub fn finish_act(mut s: State, mut b: Board, me: Person, aim: bool) {
+    let want: Act = Act.Move
+    if s.swing_on {
+        want = s.swing_act
+    } else if s.guarding {
+        want = Act.Block
+    } else if aim {
+        want = Act.Aim(s.raised)
+    }
+    if want == Act.Move {
+        if s.acting {
+            set_act(mut b, me.id, Act.Move)
+            s.acting = false
+        }
+    } else {
+        set_act(mut b, me.id, want)
+        s.acting = true
+    }
+}

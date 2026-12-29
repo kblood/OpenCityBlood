@@ -1,0 +1,138 @@
+// Fists and clubs: the player's blows (start, landing, the wind), the guard, the police's view of a hit, and the punches of others.
+// Simplified from crates/oc-combat/src/melee.rs: a blow lands on the nearest body in reach, once; no stagger, no whose-turn rule.
+namespace oc.combat
+
+/// Starts a light blow of the combo with the fists or a club, if there is wind enough and no blow is in progress.
+pub fn melee_start(mut s: State, club: Option<Weapon>, now: f64) {
+    if s.swing_on || s.guarding { return }
+    let n: u8 = if now < s.combo_until { s.combo } else { 0 }
+    let m: Strike = blow(n, club.clone())
+    if s.wind < m.cost * 0.5 { return }
+    let left: f32 = s.wind - m.cost
+    s.wind = if left > 0.0 { left } else { 0.0 }
+    s.wind_back_at = now + m.time.to_f64() + 0.42
+    s.combo = if n == 0 { 1 } else if n == 1 { 2 } else { 0 }
+    s.combo_until = now + m.time.to_f64() + 1.1
+    s.swing = m
+    s.swing_on = true
+    s.swing_since = now
+    s.swing_landed = false
+    s.swing_act = if club.is_some() { Act.Swing(n) } else { Act.Punch(n) }
+}
+
+/// Lands the blow in progress when its time has come, ends it when it is over, and gets the wind back.
+pub fn melee_tick(mut s: State, mut b: Board, me: Person, now: f64, dt: f32) {
+    if s.swing_on {
+        let t: f64 = now - s.swing_since
+        if !s.swing_landed && t >= s.swing.open.to_f64() && t <= s.swing.close.to_f64() + 0.05 {
+            land(mut s, mut b, me, now)
+        }
+        if t >= s.swing.time.to_f64() { s.swing_on = false }
+    }
+    if now >= s.wind_back_at && !s.guarding {
+        let more: f32 = s.wind + 30.0 * dt
+        s.wind = if more < 100.0 { more } else { 100.0 }
+    }
+}
+
+/// The blow hits the nearest body it reaches (once per blow).
+pub fn land(mut s: State, mut b: Board, me: Person, now: f64) {
+    let hit_id: u32 = 0
+    let hit_gap: f32 = 100.0
+    let hit_at: Vec3 = Vec3 {}
+    for p in b.people {
+        if p.id == me.id || p.dead || p.car != 0 { continue }
+        if reaches(s.swing, me.at, me.yaw, p.at, RADIUS) {
+            let gap: f32 = v2(p.at.x - me.at.x, p.at.z - me.at.z).len()
+            if gap < hit_gap {
+                hit_gap = gap
+                hit_id = p.id
+                hit_at = p.at
+            }
+        }
+    }
+    if hit_id == 0 { return }
+    s.swing_landed = true
+    let push: Vec3 = v3(hit_at.x - me.at.x, 0.0, hit_at.z - me.at.z).norm().scale(s.swing.push)
+    b.send(.Hurt { who: hit_id, by: me.id, amount: s.swing.damage, how: s.swing.harm, at: hit_at, push })
+    b.sound("body", hit_at, 0.8)
+    hurt_crime(mut s, mut b, hit_id, now)
+}
+
+/// A hit by the player on somebody, told to the police once in ten seconds for the same person (an officer is worse).
+pub fn hurt_crime(mut s: State, mut b: Board, victim: u32, now: f64) {
+    if victim == 0 { return }
+    let told: Option<f64> = s.accused.lookup(victim)
+    if told.is_some() && now - told.unwrap_or(0.0) < 10.0 { return }
+    s.accused.insert(victim, now)
+    let role: Role = Role.Civilian
+    let at: Vec3 = Vec3 {}
+    if b.person_index(victim) is .Some(i) {
+        role = b.people[i].role
+        at = b.people[i].at
+    }
+    if role == .Story { return }
+    let kind: CrimeKind = if role == .Officer { .OfficerHurt } else { .Assault }
+    b.send(.Crime { kind, by: b.player, victim, at })
+}
+
+/// Somebody (not the player) punches at a place: the nearest body to it that the blow reaches takes the blow.
+/// A guard in front of the player cuts it (see guard_share); a blow that breaks the guard leaves the player unguarded.
+pub fn attacked(mut s: State, mut b: Board, who: u32, target: Vec3, skill: f32, now: f64) {
+    if who == 0 || who == b.player { return }
+    let cool: Option<f64> = s.punched.lookup(who)
+    if cool.is_some() && now < cool.unwrap_or(0.0) { return }
+    if b.person_index(who).is_none() { return }
+    let ai: u64 = b.person_index(who).unwrap_or(0)
+    let att: Person = b.people[ai]
+    if att.dead { return }
+    s.punched.insert(who, now + 0.9)
+    set_act(mut b, who, Act.Punch(0))
+    let jab: Strike = blow(0, .None)
+    let vid: u32 = 0
+    let vat: Vec3 = Vec3 {}
+    let vgap: f32 = 1.2
+    for p in b.people {
+        if p.id == who || p.dead || p.car != 0 { continue }
+        let gap: f32 = v2(p.at.x - target.x, p.at.z - target.z).len()
+        if gap < vgap {
+            vgap = gap
+            vid = p.id
+            vat = p.at
+        }
+    }
+    if vid == 0 || !reaches(jab, att.at, att.yaw, vat, RADIUS) { return }
+    let amount: f32 = jab.damage * (0.6 + 0.4 * skill)
+    let push: Vec3 = v3(vat.x - att.at.x, 0.0, vat.z - att.at.z).norm().scale(jab.push)
+    if vid == b.player && s.guarding {
+        let me: Person = b.me()
+        let facing: Vec2 = v2(me.yaw.sin(), me.yaw.cos())
+        let to_att: Vec2 = v2(att.at.x - me.at.x, att.at.z - me.at.z).norm()
+        if facing.dot(to_att) >= 0.36 {
+            s.wind -= 8.0 + 0.92 * jab.damage
+            s.wind_back_at = now + 0.42
+            amount = amount * guard_share(s.wind)
+            if s.wind <= 0.0 {
+                s.wind = 0.0
+                s.guarding = false
+            }
+        }
+    }
+    b.send(.Hurt { who: vid, by: who, amount, how: .Fist, at: vat, push })
+}
+
+test "a jab costs nine wind and a press during the blow starts nothing" {
+    let s: State = new_state()
+    melee_start(mut s, .None, 10.0)
+    assert s.swing_on && s.combo == 1 && (s.wind - 91.0).abs() < 0.001
+    assert s.swing_act == Act.Punch(0)
+    melee_start(mut s, .None, 10.1)
+    assert s.combo == 1 && (s.wind - 91.0).abs() < 0.001
+}
+
+test "a guard lets a twelfth of a blow through and breaks at no wind" {
+    let s: State = new_state()
+    s.guarding = true
+    assert guard_share(s.wind) == 0.12 && guard_share(0.0) == 0.72
+    assert blow(1, .None).damage == 16.0 && blow(2, .None).cost == 21.0
+}

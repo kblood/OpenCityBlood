@@ -1,0 +1,122 @@
+// Where a shot stops: people as posts of RADIUS and HEIGHT, cars as boxes turned by their yaw, walls from the solids.
+// Round-off: a car's box is its model's half sizes around its `at` (the middle of the car, at road height).
+namespace oc.combat
+
+@derive(Copy, Eq)
+pub enum Target {
+    Nothing
+    Wall
+    Person(u32)
+    Car(u32)
+}
+
+@derive(Copy)
+pub struct Hit {
+    pub what: Target
+    /// Metres along the ray.
+    pub dist: f32
+    pub at: Vec3
+}
+
+/// Distances along a ray that are still inside a slab: `lo` above `hi` means none.
+@derive(Copy)
+pub struct Span {
+    pub lo: f32
+    pub hi: f32
+}
+
+fn narrow(s: Span, o: f32, d: f32, lo: f32, hi: f32) -> Span {
+    if d.abs() < 0.000001 {
+        if o < lo || o > hi { return Span { lo: 1.0, hi: 0.0 } }
+        return s
+    }
+    let t1: f32 = (lo - o) / d
+    let t2: f32 = (hi - o) / d
+    Span { lo: s.lo.max(t1.min(t2)), hi: s.hi.min(t1.max(t2)) }
+}
+
+/// The distance along the ray to a standing person, or -1: a post of RADIUS, from the feet up to HEIGHT.
+pub fn person_dist(p: Person, from: Vec3, dir: Vec3) -> f32 {
+    let ox: f32 = from.x - p.at.x
+    let oz: f32 = from.z - p.at.z
+    let a: f32 = dir.x * dir.x + dir.z * dir.z
+    if a < 0.000001 { return -1.0 }
+    let half_b: f32 = ox * dir.x + oz * dir.z
+    let c: f32 = ox * ox + oz * oz - RADIUS * RADIUS
+    let disc: f32 = half_b * half_b - a * c
+    if disc < 0.0 { return -1.0 }
+    let t: f32 = (0.0 - half_b - disc.sqrt()) / a
+    if t < 0.0 { return -1.0 }
+    let y: f32 = from.y + dir.y * t - p.at.y
+    if y < 0.0 || y > HEIGHT { return -1.0 }
+    t
+}
+
+/// The half sizes of a car's model, or a small car when the model is not there.
+pub fn car_half(b: Board, c: Car) -> Vec3 {
+    if c.model.to_u64() < b.models.len() { b.models[c.model.to_u64()].half } else { v3(0.9, 0.7, 2.2) }
+}
+
+/// The distance along the ray to a car's box (turned by its yaw), or -1.
+pub fn car_dist(c: Car, half: Vec3, from: Vec3, dir: Vec3) -> f32 {
+    let fwd: Vec3 = dir_of(c.yaw)
+    let side: Vec3 = right_of(c.yaw)
+    let o: Vec3 = from.sub(c.at)
+    let s0: Span = Span { lo: 0.0, hi: 1000.0 }
+    let s1: Span = narrow(s0, o.dot(side), dir.dot(side), 0.0 - half.x, half.x)
+    let s2: Span = narrow(s1, o.y, dir.y, 0.0 - half.y, half.y)
+    let s3: Span = narrow(s2, o.dot(fwd), dir.dot(fwd), 0.0 - half.z, half.z)
+    if s3.lo <= s3.hi { s3.lo } else { -1.0 }
+}
+
+/// The first thing a ray from `from` along the unit `dir` meets within `max` metres. `skip` is the shooter's own id.
+pub fn ray_hit(b: Board, skip: u32, from: Vec3, dir: Vec3, max: f32) -> Hit {
+    let best: f32 = max
+    let what: Target = .Nothing
+    let wall: f32 = b.solids.ray(from, dir, max, false)
+    if wall < max {
+        best = wall
+        what = .Wall
+    }
+    for p in b.people {
+        if p.id == skip || p.dead || p.car != 0 { continue }
+        let t: f32 = person_dist(p, from, dir)
+        if t >= 0.0 && t < best {
+            best = t
+            what = .Person(p.id)
+        }
+    }
+    for c in b.cars {
+        let t: f32 = car_dist(c, car_half(b, c), from, dir)
+        if t >= 0.0 && t < best {
+            best = t
+            what = .Car(c.id)
+        }
+    }
+    Hit { what, dist: best, at: from.add(dir.scale(best)) }
+}
+
+test "a ray stops at a person's post, at the wall, and misses above her" {
+    let b: Board = new_board(1)
+    b.people.push(Person { id: 7, owner: .Crowd, role: .Civilian, seed: 1, at: v3(0.0, 0.0, 10.0) })
+    let hit: Hit = ray_hit(b, 0, v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0), 50.0)
+    assert hit.what == .Person(7) && (hit.dist - 9.65).abs() < 0.001
+    assert ray_hit(b, 7, v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0), 50.0).what == .Nothing
+    assert ray_hit(b, 0, v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0), 9.0).what == .Nothing
+    assert ray_hit(b, 0, v3(0.0, 2.5, 0.0), v3(0.0, 0.0, 1.0), 50.0).what == .Nothing
+}
+
+test "a ray stops at a car's box, wherever it is turned" {
+    let b: Board = new_board(1)
+    let c: Car = Car { id: 9, owner: .Traffic, keeper: .Nobody, model: 0, paint: 0, at: v3(0.0, 0.0, 20.0) }
+    c.yaw = 0.0
+    let half: Vec3 = v3(0.9, 0.7, 2.2)
+    // Along the car's length: its near end is 2.2 metres in front of the middle.
+    assert (car_dist(c, half, v3(0.0, 0.3, 0.0), v3(0.0, 0.0, 1.0)) - 17.8).abs() < 0.001
+    // Across: the side is 0.9 metres out.
+    assert (car_dist(c, half, v3(-5.0, 0.3, 20.0), v3(1.0, 0.0, 0.0)) - 4.1).abs() < 0.001
+    // Turned a quarter: now the car lies across the ray, and its side is 19.1 metres away.
+    c.yaw = 1.5707963
+    assert (car_dist(c, half, v3(0.0, 0.3, 0.0), v3(0.0, 0.0, 1.0)) - 19.1).abs() < 0.01
+    assert car_half(b, c).x == 0.9
+}
