@@ -1,0 +1,125 @@
+// Trees, street lamps, signal poles and the small props (hydrant, bin, bench) of one tile.
+// Simplified from citymesh.rs: round crowns are three clumps of balls, palms are a trunk with a flat head.
+namespace oc.city
+
+const STEEL: u32 = 0x4a5054
+const BARK: u32 = 0x5c4a3a
+const POLE_DARK: u32 = 0x2c3833
+
+/// A stable number in [0, 1) for a place and a salt, so that a tile looks the same each time it is built.
+fn chance(a: f32, b: f32, salt: f32) -> f32 {
+    let s: f32 = (a * 12.9898 + b * 78.233 + salt * 37.719).sin() * 43758.5453
+    s - s.floor()
+}
+
+/// Palms grow along the water and here and there in the town.
+fn is_palm(t: TreeRow) -> bool {
+    t.x > 470.0 || chance(t.x * 8.0, t.z * 8.0, 77.0) < 0.07
+}
+
+/// The point `lx` across and `lz` forward from a foot turned by `yaw`, lifted by `y`.
+fn local(foot: Vec3, yaw: f32, lx: f32, y: f32, lz: f32) -> Vec3 {
+    let ax: Axes = axes_of(yaw, 0.0)
+    foot.add(ax.x.scale(lx)).add(v3(0.0, y, 0.0)).add(ax.z.scale(lz))
+}
+
+fn palm_tree(mut m: MeshData, t: TreeRow, foot: Vec3, height: f32) {
+    let top: Vec3 = foot.add(v3(0.0, height * (0.82 + 0.12 * chance(t.x * 8.0, t.z * 8.0, 20.0)), 0.0))
+    m.tube(foot, 0.10 + 0.045 * t.scale, 0.07 + 0.03 * t.scale, top.y - foot.y, 5, hex(0x86745c), MAT_PLAIN)
+    let leaf: u32 = hex(0x6f8f45)
+    for k in 0..6u32 {
+        let turn: f32 = t.yaw + k.to_f32() * 1.05
+        m.ball(top.add(dir_of(turn).scale(0.5)), v3(0.6, 0.12, 0.14), 6, 2, shade(leaf, 0.9), MAT_FOLIAGE)
+    }
+}
+
+/// A tree: a trunk and a crown. A slim species gets a stepped crown.
+fn tree(mut m: MeshData, t: TreeRow) {
+    let height: f32 = 4.5 * t.scale
+    let foot: Vec3 = v3(t.x, 0.1, t.z)
+    if is_palm(t) {
+        palm_tree(mut m, t, foot, height)
+        return
+    }
+    let trunk: f32 = 0.09 + 0.05 * t.scale
+    let crown: u32 = shade(hex(t.crown), 1.0)
+    m.tube(foot, trunk * 1.25, trunk * 0.8, height * 0.45, 5, hex(BARK), MAT_PLAIN)
+    if t.species == 1 {
+        for k in 0..3u32 {
+            let kf: f32 = k.to_f32()
+            let y: f32 = 0.24 + 0.22 * kf
+            let w: f32 = 0.17 - 0.035 * kf
+            m.ball(foot.add(v3(0.0, height * y, 0.0)), v3(height * w, height * w * 0.9, height * w), 6, 3, shade(crown, 0.86 + 0.12 * kf), MAT_FOLIAGE)
+        }
+        return
+    }
+    for k in 0..3u32 {
+        let kf: f32 = k.to_f32()
+        let a: f32 = t.yaw + kf * 2.2
+        let off: f32 = if k == 0 { 0.0 } else { height * 0.15 }
+        let w: f32 = if k == 0 { height * 0.25 } else { height * (0.17 + 0.03 * chance(t.x * 8.0, t.z * 8.0, kf + 5.0)) }
+        let up: f32 = height * (0.66 + 0.07 * (kf - 1.0) * chance(t.x * 8.0, t.z * 8.0, kf + 9.0))
+        let mid: Vec3 = foot.add(v3(a.sin() * off, up, a.cos() * off))
+        m.ball(mid, v3(w, w * 0.85, w), 6, 4, shade(crown, 0.88 + 0.16 * chance(t.x * 8.0, t.z * 8.0, kf + 12.0)), MAT_FOLIAGE)
+    }
+}
+
+/// A street lamp: a pole, a flared foot and an arm to the bulb. The arm reaches from the post to the bulb's place on the ground.
+fn lamp(mut m: MeshData, l: LampRow) {
+    let foot: Vec3 = v3(l.x, 0.0, l.z)
+    let dx: f32 = l.bulb.x - l.x
+    let dz: f32 = l.bulb.z - l.z
+    let reach: f32 = (dx * dx + dz * dz).sqrt()
+    let arm: f32 = if reach > 0.3 { reach } else { 1.0 }
+    let yaw: f32 = if reach > 0.3 { dx.atan2(dz) } else { 0.0 }
+    let up: f32 = l.bulb.y
+    let steel: u32 = hex(STEEL)
+    let dir: Vec3 = dir_of(yaw)
+    m.tube(foot, 0.10, 0.06, up + 0.1, 5, steel, MAT_PLAIN)
+    m.tube(foot, 0.17, 0.13, 0.5, 5, steel, MAT_PLAIN)
+    m.block(foot.add(dir.scale(arm * 0.4)).add(v3(0.0, up + 0.12, 0.0)), v3(0.035, 0.035, arm * 0.45), yaw, 0.0, steel, MAT_PLAIN, true)
+    let head: Vec3 = foot.add(dir.scale(arm)).add(v3(0.0, up + 0.09, 0.0))
+    m.block(head, v3(0.13, 0.06, 0.32), yaw, 0.0, steel, MAT_PLAIN, true)
+    m.block(head.sub(v3(0.0, 0.085, 0.0)), v3(0.11, 0.04, 0.27), yaw, 0.0, rgb(255, 240, 200), MAT_EMISSIVE, true)
+}
+
+/// A signal pole with its head, and a lamp for the way it faces.
+fn pole(mut m: MeshData, p: SignalPole) {
+    let foot: Vec3 = v3(p.x, 0.0, p.z)
+    let facing: f32 = p.dx.atan2(p.dz)
+    let dark: u32 = hex(POLE_DARK)
+    m.tube(foot, 0.12, 0.10, 3.6, 5, dark, MAT_PLAIN)
+    let head: Vec3 = foot.add(v3(0.0, 3.5, 0.0))
+    m.block(head, v3(0.3, 0.9, 0.3), facing, 0.0, dark, MAT_PLAIN, true)
+    m.block(head.add(dir_of(facing).scale(0.16)), v3(0.12, 0.12, 0.04), facing, 0.0, rgb(220, 60, 50), MAT_EMISSIVE, true)
+}
+
+/// A hydrant, a bin or a bench. The lamps in the props list are drawn from the lamps, and anything else is not drawn.
+fn prop(mut m: MeshData, p: PropRow) {
+    let foot: Vec3 = p.at
+    if p.kind == "hydrant" {
+        let red: u32 = hex(0xc2402c)
+        m.block(foot.add(v3(0.0, 0.44, 0.0)), v3(0.38, 0.11, 0.11), p.yaw, 0.0, red, MAT_PLAIN, true)
+        m.tube(foot, 0.16, 0.16, 0.07, 6, red, MAT_PLAIN)
+        m.tube(foot, 0.115, 0.105, 0.6, 6, red, MAT_PLAIN)
+        m.tube(foot.add(v3(0.0, 0.6, 0.0)), 0.135, 0.04, 0.17, 6, hex(0xd9d5c8), MAT_PLAIN)
+    } else if p.kind == "bin" {
+        m.tube(foot, 0.22, 0.27, 0.78, 8, hex(0x3f5a4b), MAT_PLAIN)
+        m.tube(foot.add(v3(0.0, 0.78, 0.0)), 0.29, 0.2, 0.13, 8, hex(POLE_DARK), MAT_PLAIN)
+    } else if p.kind == "bench" {
+        let wood: u32 = hex(0x8a6342)
+        let steel: u32 = hex(STEEL)
+        for k in 0..3u32 {
+            let lz: f32 = -0.17 + 0.17 * k.to_f32()
+            m.block(local(foot, p.yaw, 0.0, 0.45, lz), v3(0.88, 0.03, 0.07), p.yaw, 0.0, wood, MAT_PLAIN, true)
+        }
+        for k in 0..2u32 {
+            let y: f32 = 0.62 + 0.16 * k.to_f32()
+            m.block(local(foot, p.yaw, 0.0, y, -0.27), v3(0.88, 0.06, 0.025), p.yaw, 0.0, wood, MAT_PLAIN, true)
+        }
+        for k in 0..2u32 {
+            let lx: f32 = -0.7 + 1.4 * k.to_f32()
+            m.block(local(foot, p.yaw, lx, 0.21, 0.0), v3(0.04, 0.21, 0.24), p.yaw, 0.0, steel, MAT_PLAIN, true)
+        }
+    }
+}

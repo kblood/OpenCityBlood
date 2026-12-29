@@ -1,12 +1,87 @@
-// The city: loads the tiles, builds and streams their meshes, fills board.city and board.solids.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// The city: loads the tiles into board.city, fills board.solids, and builds each tile's mesh when the camera comes near.
+// Port of crates/oc-city (export, collide) and src/citymesh.rs in OpenCityBevy. Not ported yet: fill.rs (infill of the bare
+// ground), the lake and wetland cut-outs, lettering, signs and doors, and the ground beyond the tiles.
 namespace oc.city
+
+/// A tile is built when the camera is this near (metres, to the tile's edge) ...
+const NEAR: f32 = 350.0
+/// ... and its mesh is freed beyond this.
+const FAR: f32 = 450.0
+/// At most this many tiles are built in one frame.
+const BUILDS: u32 = 2
+/// The export's folder, relative to the working directory.
+const DIR: str = "assets/city"
 
 pub struct State {
     pub seen: u64
+    /// The mesh of each tile by its index in board.city.tiles; 0 while it is not built.
+    pub meshes: Vec<u32>
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
+/// The city, the solids and the first meshes. The tiles are read in this step; the meshes come in `draw`.
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    let loaded: Option<CityData> = try load_city(DIR)
+    let city: CityData = if loaded is .Some(c) {
+        c
+    } else {
+        b.notice("The city data did not load from $DIR")
+        empty_city()
+    }
+    for i in 0..city.tiles.len() {
+        add_tile_solids(mut b, city.tiles[i])
+    }
+    let meshes: Vec<u32> = []
+    for _ in 0..city.tiles.len() {
+        meshes.push(0)
+    }
+    b.city = city
+    State { seen: 0, meshes }
+}
+
 pub fn think(mut s: State, mut b: Board) {}
+
 pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
-pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+
+/// How far a point on the ground is from a tile (0 inside it).
+fn reach(t: Tile, p: Vec2) -> f32 {
+    let x: f32 = clampf(p.x, t.min_x, t.max_x)
+    let z: f32 = clampf(p.y, t.min_z, t.max_z)
+    v2(p.x - x, p.y - z).len()
+}
+
+/// The nearest tile that is not built yet and lies within NEAR of the camera, or none.
+fn next_to_build(s: State, b: Board, at: Vec2) -> Option<u64> {
+    let best: Option<u64> = .None
+    let best_d: f32 = NEAR
+    for i in 0..s.meshes.len() {
+        if s.meshes[i] != 0 { continue }
+        let d: f32 = reach(b.city.tiles[i], at)
+        if d <= best_d {
+            best_d = d
+            best = .Some(i)
+        }
+    }
+    best
+}
+
+/// Once a frame: frees the far tiles, builds up to BUILDS near ones (nearest first), and puts every built tile on the picture.
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    let at: Vec2 = scene.lens.eye.flat()
+    for i in 0..s.meshes.len() {
+        if s.meshes[i] != 0 && reach(b.city.tiles[i], at) > FAR {
+            lib.free(s.meshes[i])
+            s.meshes[i] = 0
+        }
+    }
+    for _ in 0..BUILDS {
+        if next_to_build(s, b, at) is .Some(i) {
+            let mesh: MeshData = tile_mesh(b.city.tiles[i])
+            s.meshes[i] = lib.add(move mesh)
+        }
+    }
+    for i in 0..s.meshes.len() {
+        if s.meshes[i] != 0 {
+            scene.put(s.meshes[i], v3(0.0, 0.0, 0.0), 0.0)
+        }
+    }
+}

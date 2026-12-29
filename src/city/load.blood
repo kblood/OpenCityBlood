@@ -1,0 +1,16 @@
+// Reads the city export from its folder: layout.json, graph.json and tiles/<key>.json with its .bin.
+// The folder is relative to the working directory, as for the sounds (assets/city).
+namespace oc.city
+
+/// The whole city: every tile listed in layout.json, the parking and the player's spawn.
+pub fn load_city(dir: str) -> CityData needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, CityError } {
+    let layout: Layout = parse_layout(std.sys.Fs.read_text("$dir/layout.json")?)?
+    let parking: Vec<Parking> = parse_graph(std.sys.Fs.read_text("$dir/graph.json")?)?
+    let tiles: Vec<Tile> = []
+    for key in layout.keys {
+        let text: str = std.sys.Fs.read_text("$dir/tiles/$key.json")?
+        let data: Vec<u8> = std.sys.Fs.read("$dir/tiles/$key.bin")?
+        tiles.push(parse_tile(text, data)?)
+    }
+    CityData { tiles, parking, spawn: layout.spawn, spawn_yaw: layout.spawn_yaw }
+}

@@ -1,0 +1,262 @@
+// Pure parsing of the city export (`opencity.city-export.v1`): text and bytes in, contract rows out.
+// Nothing here touches a file; load.blood reads the files and passes them in.
+// Layout of a tile's binary: each table is `count` rows of `stride` bytes, each column one little-endian f64.
+namespace oc.city
+
+pub const SCHEMA: str = "opencity.city-export.v1"
+
+/// What the export does not hold as the city expects it.
+pub enum CityError {
+    Bad { what: str }
+}
+
+/// One table of rows in a tile's binary, with its columns checked against the reader's.
+@derive(Copy)
+pub struct Section {
+    pub offset: u64
+    pub count: u64
+    pub stride: u64
+}
+
+/// The tile keys, the player's spawn and its yaw, from layout.json.
+pub struct Layout {
+    pub keys: Vec<str>
+    pub spawn: Vec3
+    pub spawn_yaw: f32
+}
+
+/// A little-endian f64 at a byte place.
+pub fn f64_at(data: [u8], at: u64) -> f64 {
+    let bits: u64 = 0
+    for k in 0..8u64 {
+        bits = bits | (data[at + k].to_u64() << (k * 8))
+    }
+    std.f64.from_bits(bits)
+}
+
+fn field(v: std.json.Value, key: str) -> std.json.Value fails { CityError } {
+    if v.get_view(key) is .Some(x) { return x.to_owned() }
+    fail .Bad { what: key.clone() }
+}
+
+fn item(list: std.json.Value, i: u64) -> std.json.Value fails { CityError } {
+    if list.at_view(i) is .Some(x) { return x.to_owned() }
+    fail .Bad { what: "list" }
+}
+
+fn number(v: std.json.Value, key: str) -> f64 fails { CityError } {
+    let x: std.json.Value = field(v, key)?
+    if x.as_f64() is .Some(n) { return n }
+    fail .Bad { what: key.clone() }
+}
+
+fn num_at(list: std.json.Value, i: u64) -> f64 fails { CityError } {
+    let x: std.json.Value = item(list, i)?
+    if x.as_f64() is .Some(n) { return n }
+    fail .Bad { what: "number in a list" }
+}
+
+fn text_of(v: std.json.Value, key: str) -> str fails { CityError } {
+    let x: std.json.Value = field(v, key)?
+    if x.as_str() is .Some(s) { return s }
+    fail .Bad { what: key.clone() }
+}
+
+/// The roof of a facade, or "" when the export names none.
+fn roof_of(v: std.json.Value) -> str {
+    if v.get_view("roof") is .Some(x) {
+        if x.as_str() is .Some(s) { return s }
+    }
+    ""
+}
+
+/// The table `name` of a tile's binary. Its columns must be `want`, in that order, and it must lie inside the `bytes` of the file.
+pub fn section(bin: std.json.Value, name: str, want: [str], bytes: u64) -> Section fails { CityError } {
+    let sec: std.json.Value = field(field(bin, "sections")?, name)?
+    let names: std.json.Value = field(sec, "fields")?
+    if names.len() != want.len() { fail .Bad { what: name.clone() } }
+    for i in 0..want.len() {
+        let got: std.json.Value = item(names, i)?
+        let label: str = got.as_str() ?? ""
+        if label != want[i] { fail .Bad { what: name.clone() } }
+    }
+    let offset: f64 = number(sec, "offset")?
+    let count: f64 = number(sec, "count")?
+    let stride: f64 = number(sec, "stride")?
+    let out: Section = Section { offset: offset.to_u64(), count: count.to_u64(), stride: stride.to_u64() }
+    if out.stride != 8 * want.len() { fail .Bad { what: name.clone() } }
+    if out.offset + out.count * out.stride > bytes { fail .Bad { what: name.clone() } }
+    out
+}
+
+/// Column `col` of row `row` in a table.
+fn cell(data: [u8], sec: Section, row: u64, col: u64) -> f32 {
+    f64_at(data, sec.offset + row * sec.stride + col * 8).to_f32()
+}
+
+/// A road or slab: its corners (the export may give them either way round) and its class or kind.
+fn ground_of(data: [u8], sec: Section, row: u64) -> GroundRect {
+    let a: f32 = cell(data, sec, row, 0)
+    let b: f32 = cell(data, sec, row, 1)
+    let c: f32 = cell(data, sec, row, 2)
+    let d: f32 = cell(data, sec, row, 3)
+    GroundRect { x0: a.min(c), z0: b.min(d), x1: a.max(c), z1: b.max(d), kind: cell(data, sec, row, 4).to_u8() }
+}
+
+fn flat_of(data: [u8], sec: Section, row: u64) -> FlatRow {
+    FlatRow {
+        at: v3(cell(data, sec, row, 0), cell(data, sec, row, 1), cell(data, sec, row, 2)),
+        width: cell(data, sec, row, 3),
+        depth: cell(data, sec, row, 4),
+        colour: cell(data, sec, row, 5).max(0.0).to_u32(),
+        kind: cell(data, sec, row, 6).to_u8(),
+    }
+}
+
+fn box_of(data: [u8], sec: Section, row: u64) -> BoxRow {
+    BoxRow {
+        centre: v3(cell(data, sec, row, 0), cell(data, sec, row, 1), cell(data, sec, row, 2)),
+        size: v3(cell(data, sec, row, 3), cell(data, sec, row, 4), cell(data, sec, row, 5)),
+        yaw: cell(data, sec, row, 6),
+        pitch: cell(data, sec, row, 7),
+        colour: cell(data, sec, row, 8).max(0.0).to_u32(),
+        flags: cell(data, sec, row, 9).to_u8(),
+        facade: cell(data, sec, row, 10).to_i32(),
+    }
+}
+
+fn tree_of(data: [u8], sec: Section, row: u64) -> TreeRow {
+    TreeRow {
+        x: cell(data, sec, row, 0),
+        z: cell(data, sec, row, 1),
+        scale: cell(data, sec, row, 2),
+        yaw: cell(data, sec, row, 3),
+        species: cell(data, sec, row, 4).to_u8(),
+        crown: cell(data, sec, row, 5).max(0.0).to_u32(),
+    }
+}
+
+/// Reads all rows of a table with `make`.
+fn rows_of<T>(data: [u8], sec: Section, make: fn([u8], Section, u64) -> T) -> Vec<T> {
+    let out: Vec<T> = []
+    for i in 0..sec.count {
+        out.push(make(data, sec, i))
+    }
+    out
+}
+
+/// One export tile from its JSON text and its binary file.
+pub fn parse_tile(text: str, data: [u8]) -> Tile fails { std.json.Bad, CityError } {
+    let doc: std.json.Value = std.json.Value.parse(text)?
+    let key: str = text_of(doc, "key")?
+    let bin: std.json.Value = field(doc, "binary")?
+    let bytes: f64 = number(bin, "bytes")?
+    if data.len().to_f64() != bytes { fail .Bad { what: key.clone() } }
+    let size: u64 = data.len()
+    let bounds: std.json.Value = field(doc, "bounds")?
+
+    let roads: Vec<GroundRect> = rows_of(data, section(bin, "roads", ["x0", "z0", "x1", "z1", "class", "street"], size)?, ground_of)
+    let slabs: Vec<GroundRect> = rows_of(data, section(bin, "slabs", ["x0", "z0", "x1", "z1", "kind", "block"], size)?, ground_of)
+    let flats: Vec<FlatRow> = rows_of(data, section(bin, "flats", ["x", "y", "z", "width", "depth", "colour", "kind"], size)?, flat_of)
+    let boxes: Vec<BoxRow> = rows_of(
+        data,
+        section(bin, "boxes", ["x", "y", "z", "width", "height", "depth", "yaw", "pitch", "colour", "flags", "facade"], size)?,
+        box_of,
+    )
+    let trees: Vec<TreeRow> = rows_of(data, section(bin, "trees", ["x", "z", "s", "yaw", "species", "crown"], size)?, tree_of)
+
+    let facades: Vec<Facade> = []
+    let strings: std.json.Value = field(doc, "strings")?
+    for i in 0..strings.len() {
+        let f: std.json.Value = item(strings, i)?
+        facades.push(Facade { layer: text_of(f, "layer")?, roof: roof_of(f) })
+    }
+
+    let props: Vec<PropRow> = []
+    let props_list: std.json.Value = field(doc, "props")?
+    for i in 0..props_list.len() {
+        let p: std.json.Value = item(props_list, i)?
+        let x: f64 = number(p, "x")?
+        let y: f64 = number(p, "y")?
+        let z: f64 = number(p, "z")?
+        props.push(PropRow { kind: text_of(p, "kind")?, at: v3(x.to_f32(), y.to_f32(), z.to_f32()), yaw: number(p, "yaw")?.to_f32() })
+    }
+
+    let lamps: Vec<LampRow> = []
+    let lamp_list: std.json.Value = field(doc, "lamps")?
+    for i in 0..lamp_list.len() {
+        let l: std.json.Value = item(lamp_list, i)?
+        let bulb: std.json.Value = field(l, "bulb")?
+        lamps.push(LampRow {
+            x: number(l, "x")?.to_f32(),
+            z: number(l, "z")?.to_f32(),
+            bulb: v3(num_at(bulb, 0)?.to_f32(), num_at(bulb, 1)?.to_f32(), num_at(bulb, 2)?.to_f32()),
+        })
+    }
+
+    let poles: Vec<SignalPole> = []
+    let pole_list: std.json.Value = field(doc, "signalPoles")?
+    for i in 0..pole_list.len() {
+        let p: std.json.Value = item(pole_list, i)?
+        poles.push(SignalPole {
+            x: number(p, "x")?.to_f32(),
+            z: number(p, "z")?.to_f32(),
+            dx: number(p, "dx")?.to_f32(),
+            dz: number(p, "dz")?.to_f32(),
+            intersection: text_of(p, "intersection")?,
+        })
+    }
+
+    Tile {
+        key: key.clone(),
+        min_x: number(bounds, "minX")?.to_f32(),
+        min_z: number(bounds, "minZ")?.to_f32(),
+        max_x: number(bounds, "maxX")?.to_f32(),
+        max_z: number(bounds, "maxZ")?.to_f32(),
+        roads,
+        slabs,
+        flats,
+        boxes,
+        trees,
+        facades,
+        props,
+        lamps,
+        poles,
+    }
+}
+
+/// layout.json: the schema, the tile keys and the player's spawn.
+pub fn parse_layout(text: str) -> Layout fails { std.json.Bad, CityError } {
+    let doc: std.json.Value = std.json.Value.parse(text)?
+    if text_of(doc, "schema")? != SCHEMA { fail .Bad { what: "layout schema" } }
+    let keys: Vec<str> = []
+    let tiles: std.json.Value = field(doc, "tiles")?
+    for i in 0..tiles.len() {
+        keys.push(text_of(item(tiles, i)?, "key")?)
+    }
+    let player: std.json.Value = field(field(doc, "spawns")?, "player")?
+    let pos: std.json.Value = field(player, "position")?
+    Layout {
+        keys,
+        spawn: v3(num_at(pos, 0)?.to_f32(), num_at(pos, 1)?.to_f32(), num_at(pos, 2)?.to_f32()),
+        spawn_yaw: number(player, "yaw")?.to_f32(),
+    }
+}
+
+/// graph.json: the kerbside parking runs.
+pub fn parse_graph(text: str) -> Vec<Parking> fails { std.json.Bad, CityError } {
+    let doc: std.json.Value = std.json.Value.parse(text)?
+    let out: Vec<Parking> = []
+    let parking_list: std.json.Value = field(doc, "parking")?
+    for i in 0..parking_list.len() {
+        let p: std.json.Value = item(parking_list, i)?
+        let from: std.json.Value = field(p, "from")?
+        let to: std.json.Value = field(p, "to")?
+        out.push(Parking {
+            from: v2(num_at(from, 0)?.to_f32(), num_at(from, 1)?.to_f32()),
+            to: v2(num_at(to, 0)?.to_f32(), num_at(to, 1)?.to_f32()),
+            length: number(p, "length")?.to_f32(),
+        })
+    }
+    out
+}

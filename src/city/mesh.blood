@@ -1,0 +1,200 @@
+// One export tile as one mesh: ground, roads with lane paint, pavements and kerbs, flats, and buildings.
+// Trees and street furniture are in things.blood. Rules and colours follow crates/... citymesh.rs in OpenCityBevy.
+namespace oc.city
+
+// The export's paint, as 0xRRGGBB (contract `hex` turns it into the mesh colour).
+const ROAD: u32 = 0x3b3e41
+const PAVEMENT: u32 = 0xb7b1a2
+const KERB: u32 = 0xa29d90
+const MEDIAN: u32 = 0x9a958a
+const GROUND: u32 = 0x6f705f
+const GRASS: u32 = 0x6f8a52
+const LAWN: u32 = 0x6f8f54
+const YARD: u32 = 0x3a4044
+const DRIVE: u32 = 0xb3ae9f
+const DRIVE_LIGHT: u32 = 0xb7b3a8
+const LOT: u32 = 0x85827a
+const TILE_ROOF: u32 = 0xa8623f
+const LINE_WHITE: u32 = 0xe4e1d6
+const LINE_YELLOW: u32 = 0xd9b13c
+
+const SLAB_BLOCK: u8 = 0
+const SLAB_MEDIAN: u8 = 2
+/// The paving of a block's yard is set back this far from the street.
+const RIM: f32 = 4.0
+
+/// Glass colours the export uses for panes and glass fronts.
+fn is_pane(colour: u32) -> bool {
+    colour == 0x41575f || colour == 0x4a6f7c || colour == 0x3f6275 || colour == 0x3d5568 || colour == 0x26343b
+}
+
+/// A strip across a road, along it from `a0` to `a1` and across it from `c0` to `c1`.
+fn stripe(mut m: MeshData, along_x: bool, a0: f32, a1: f32, c0: f32, c1: f32, y: f32, colour: u32) {
+    if along_x {
+        m.ground(a0, c0, a1, c1, y, colour, MAT_PAINT)
+    } else {
+        m.ground(c0, a0, c1, a1, y, colour, MAT_PAINT)
+    }
+}
+
+/// Lane paint on a wide road: white edge lines and a dashed yellow centre. Narrow streets have none.
+fn lane_marks(mut m: MeshData, r: GroundRect) {
+    let along_x: bool = (r.x1 - r.x0) >= (r.z1 - r.z0)
+    let lo: f32 = if along_x { r.z0 } else { r.x0 }
+    let hi: f32 = if along_x { r.z1 } else { r.x1 }
+    let a0: f32 = if along_x { r.x0 } else { r.z0 }
+    let a1: f32 = if along_x { r.x1 } else { r.z1 }
+    if hi - lo < 4.5 { return }
+    let y: f32 = 0.01
+    let mid: f32 = (lo + hi) / 2.0
+    stripe(mut m, along_x, a0, a1, lo + 0.25, lo + 0.4, y, hex(LINE_WHITE))
+    stripe(mut m, along_x, a0, a1, hi - 0.4, hi - 0.25, y, hex(LINE_WHITE))
+    let at: f32 = a0 + 1.0
+    while at + 3.0 < a1 - 1.0 {
+        stripe(mut m, along_x, at, at + 3.0, mid - 0.08, mid + 0.08, y, hex(LINE_YELLOW))
+        at += 6.0
+    }
+}
+
+/// A strip of pavement at kerb height, if it has any width and depth.
+fn strip_of(mut m: MeshData, x0: f32, z0: f32, x1: f32, z1: f32, colour: u32) {
+    if x0 < x1 && z0 < z1 {
+        m.ground(x0, z0, x1, z1, CURB, colour, MAT_PAVING)
+    }
+}
+
+/// A yard inside a block: gardens in the suburb, old lots in the harbour quarter, pavement in the two quarters in the south.
+fn yard(mut m: MeshData, s: GroundRect, x0: f32, z0: f32, x1: f32, z1: f32) {
+    if s.x0 > 0.0 && s.z1 < 0.0 {
+        m.ground(x0, z0, x1, z1, CURB, hex(GRASS), MAT_GRASS)
+    } else if s.x0 <= 0.0 && s.z1 < 0.0 {
+        m.ground(x0, z0, x1, z1, CURB, hex(LOT), MAT_ASPHALT)
+    } else {
+        m.ground(x0, z0, x1, z1, CURB, hex(PAVEMENT), MAT_PAVING)
+    }
+}
+
+/// Pavements and kerbs of one slab. A block's slab is a pavement ring round its yard.
+fn slab(mut m: MeshData, s: GroundRect) {
+    let paving: u32 = if s.kind == SLAB_MEDIAN { hex(MEDIAN) } else { hex(PAVEMENT) }
+    let yx0: f32 = s.x0 + RIM
+    let yz0: f32 = s.z0 + RIM
+    let yx1: f32 = s.x1 - RIM
+    let yz1: f32 = s.z1 - RIM
+    if s.kind == SLAB_BLOCK && yx0 < yx1 && yz0 < yz1 {
+        yard(mut m, s, yx0, yz0, yx1, yz1)
+        // What is left of the slab round the yard: up to four strips.
+        strip_of(mut m, s.x0, s.z0, s.x1, yz0, paving)
+        strip_of(mut m, s.x0, yz1, s.x1, s.z1, paving)
+        strip_of(mut m, s.x0, yz0, yx0, yz1, paving)
+        strip_of(mut m, yx1, yz0, s.x1, yz1, paving)
+    } else {
+        m.ground(s.x0, s.z0, s.x1, s.z1, CURB, paving, MAT_PAVING)
+    }
+    // The kerb: a low ring of side faces on the slab's edge.
+    let c: Vec3 = v3((s.x0 + s.x1) / 2.0, CURB / 2.0, (s.z0 + s.z1) / 2.0)
+    box_faces(mut m, c, v3(s.x1 - s.x0, CURB, s.z1 - s.z0), 0.0, 0.0, 51, hex(KERB), MAT_PAVING, hex(KERB), MAT_PAVING)
+}
+
+/// A box with its six faces: `faces` is the mask 1 +x, 2 -x, 4 top, 8 bottom, 16 +z, 32 -z. Sides and top may differ.
+fn box_faces(mut m: MeshData, c: Vec3, size: Vec3, yaw: f32, pitch: f32, faces: u8, side: u32, side_mat: u32, top: u32, top_mat: u32) {
+    let ax: Axes = axes_of(yaw, pitch)
+    let x: Vec3 = ax.x.scale(size.x * 0.5)
+    let y: Vec3 = ax.y.scale(size.y * 0.5)
+    let z: Vec3 = ax.z.scale(size.z * 0.5)
+    let nx: Vec3 = x.scale(-1.0)
+    let ny: Vec3 = y.scale(-1.0)
+    let nz: Vec3 = z.scale(-1.0)
+    if (faces & 1) != 0 { m.face(c.add(x), ax.x, nz, y, side, side_mat) }
+    if (faces & 2) != 0 { m.face(c.add(nx), ax.x.scale(-1.0), z, y, side, side_mat) }
+    if (faces & 4) != 0 { m.face(c.add(y), ax.y, x, nz, top, top_mat) }
+    if (faces & 8) != 0 { m.face(c.add(ny), ax.y.scale(-1.0), x, z, side, side_mat) }
+    if (faces & 16) != 0 { m.face(c.add(z), ax.z, x, y, side, side_mat) }
+    if (faces & 32) != 0 { m.face(c.add(nz), ax.z.scale(-1.0), nx, y, side, side_mat) }
+}
+
+/// A building or other box. Glass panes are glass; a box with a facade shows its windows; the rest is plain.
+fn building(mut m: MeshData, k: BoxRow, t: Tile) {
+    let c: Vec3 = k.centre
+    let size: Vec3 = k.size
+    let w_min: f32 = size.x.min(size.z)
+    // A box standing on the ground has no bottom face to see.
+    let faces: u8 = if k.pitch == 0.0 && c.y - size.y / 2.0 < CURB + 0.05 { 0x37 } else { 0x3f }
+    let side: u32 = hex(k.colour)
+    if is_pane(k.colour) {
+        box_faces(mut m, c, size, k.yaw, k.pitch, faces, side, MAT_GLASS, side, MAT_GLASS)
+        return
+    }
+    if k.facade >= 0 && k.facade.to_u64() < t.facades.len() {
+        let big: bool = w_min > 3.0
+        let top: u32 = side
+        let top_mat: u32 = MAT_FACADE
+        if t.facades[k.facade.to_u64()].roof == "roof-tile" && (big || k.pitch != 0.0) {
+            top = hex(TILE_ROOF)
+            top_mat = MAT_PLAIN
+        } else if big {
+            top = shade(side, 0.72)
+            top_mat = MAT_PLAIN
+        }
+        box_faces(mut m, c, size, k.yaw, k.pitch, faces, side, MAT_FACADE, top, top_mat)
+        return
+    }
+    let top: u32 = side
+    let top_mat: u32 = MAT_PLAIN
+    if k.pitch != 0.0 && w_min > 1.5 {
+        top = hex(TILE_ROOF)
+    } else if size.y < 0.7 && w_min > 2.0 && k.pitch == 0.0 {
+        // A wide low box is a roof, or it lies on the ground as a lawn, a yard or a drive.
+        if c.y > 1.0 {
+            top_mat = MAT_PLAIN
+        } else if k.colour == LAWN {
+            top = hex(GRASS)
+            top_mat = MAT_GRASS
+        } else if k.colour == YARD {
+            top_mat = MAT_ASPHALT
+        } else if k.colour == DRIVE || k.colour == DRIVE_LIGHT {
+            top_mat = MAT_PAVING
+        }
+    }
+    box_faces(mut m, c, size, k.yaw, k.pitch, faces, side, MAT_PLAIN, top, top_mat)
+}
+
+/// The whole of one export tile as one mesh.
+pub fn tile_mesh(t: Tile) -> MeshData {
+    let m: MeshData = new_mesh()
+    if t.min_x < QUAY {
+        m.ground(t.min_x, t.min_z, t.max_x.min(QUAY + 1.0), t.max_z, -0.02, hex(GROUND), MAT_GRASS)
+    }
+    for r in t.roads {
+        m.ground(r.x0, r.z0, r.x1, r.z1, 0.0, hex(ROAD), MAT_ASPHALT)
+        lane_marks(mut m, r)
+    }
+    for s in t.slabs {
+        slab(mut m, s)
+    }
+    for f in t.flats {
+        let x0: f32 = f.at.x - f.width / 2.0
+        let z0: f32 = f.at.z - f.depth / 2.0
+        let lift: f32 = if f.kind == 0 { 0.012 } else { 0.006 }
+        let mat: u32 = if f.kind == 0 { MAT_PAVING } else if f.kind == 1 && f.colour == GRASS { MAT_GRASS } else { MAT_ASPHALT }
+        m.ground(x0, z0, x0 + f.width, z0 + f.depth, f.at.y + lift, hex(f.colour), mat)
+    }
+    for k in t.boxes {
+        // Hidden boxes are the export's own hidden sides and panes: they are not drawn.
+        if (k.flags & BOX_HIDDEN) != 0 { continue }
+        building(mut m, k, t)
+    }
+    for tr in t.trees {
+        tree(mut m, tr)
+    }
+    for l in t.lamps {
+        lamp(mut m, l)
+    }
+    for p in t.poles {
+        pole(mut m, p)
+    }
+    for p in t.props {
+        prop(mut m, p)
+    }
+    m
+}

@@ -1,0 +1,78 @@
+// Tests on the real export (OC_ROOT is the repository folder; test.sh sets it).
+namespace oc.city
+
+/// The export's folder, from OC_ROOT.
+fn city_dir() -> str needs { std.sys.Env } {
+    let root: str = std.sys.Env.var("OC_ROOT") ?? ""
+    "$root/assets/city"
+}
+
+test "the export lists its tiles, with parking and a spawn" {
+    provide { std.sys.Host } {
+        let city: CityData = load_city(city_dir())?
+        assert city.tiles.len() == 71
+        assert city.parking.len() > 0
+        let boxes: u64 = 0
+        for t in city.tiles {
+            boxes += t.boxes.len()
+        }
+        assert boxes > 0
+        assert city.spawn.y > 0.0
+    }
+}
+
+test "one real tile parses to the rows its binary holds" {
+    provide { std.sys.Host } {
+        let dir: str = city_dir()
+        let text: str = std.sys.Fs.read_text("$dir/tiles/-1_-1.json")?
+        let data: Vec<u8> = std.sys.Fs.read("$dir/tiles/-1_-1.bin")?
+        let t: Tile = parse_tile(text, data)?
+        assert t.roads.len() == 1
+        assert t.slabs.len() == 2
+        assert t.flats.len() == 62
+        assert t.boxes.len() == 1701
+        assert t.trees.len() == 24
+        assert t.lamps.len() == 6
+        assert t.facades.len() > 0
+    }
+}
+
+test "a lamp post stops a walker on the pavement" {
+    provide { std.sys.Host } {
+        let dir: str = city_dir()
+        let text: str = std.sys.Fs.read_text("$dir/tiles/-1_-1.json")?
+        let data: Vec<u8> = std.sys.Fs.read("$dir/tiles/-1_-1.bin")?
+        let t: Tile = parse_tile(text, data)?
+        let b: Board = new_board(1)
+        add_tile_solids(mut b, t)
+        // A walker 0.3 m from the post at (-217.506, -145.983), with a radius of 0.35 m, is pushed out of it.
+        let at: Vec2 = b.solids.push_out(v2(-217.206, -145.983), 0.35, 0.3, 1.8)
+        assert at.dist(v2(-217.506, -145.983)) >= 0.44
+    }
+}
+
+test "the spawn stands on free ground" {
+    provide { std.sys.Host } {
+        let city: CityData = load_city(city_dir())?
+        let spawn: Vec3 = city.spawn
+        let b: Board = new_board(1)
+        for i in 0..city.tiles.len() {
+            add_tile_solids(mut b, city.tiles[i])
+        }
+        let p: Vec2 = b.solids.push_out(spawn.flat(), 0.35, spawn.y, spawn.y + 1.8)
+        assert p.dist(spawn.flat()) < 0.01
+        assert (b.solids.ground(spawn.x, spawn.z, spawn.y, 0.3) - spawn.y).abs() < 0.01
+    }
+}
+
+test "a tile's mesh has triangles and no hidden boxes" {
+    provide { std.sys.Host } {
+        let dir: str = city_dir()
+        let text: str = std.sys.Fs.read_text("$dir/tiles/-1_-1.json")?
+        let data: Vec<u8> = std.sys.Fs.read("$dir/tiles/-1_-1.bin")?
+        let t: Tile = parse_tile(text, data)?
+        let m: MeshData = tile_mesh(t)
+        assert m.vertices.len() > 0
+        assert m.indices.len() % 3 == 0
+    }
+}

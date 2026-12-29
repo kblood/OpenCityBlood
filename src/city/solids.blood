@@ -1,0 +1,54 @@
+// Collision of one export tile, with the rules of crates/oc-city/src/collide.rs (`World::from_city`):
+// slabs are floors of the kerb's height, solid boxes are solid (gentle pitched ones are floors, bus-shelter
+// roofs only stop the camera), and lamp posts, signal poles, trees and street furniture are thin solids.
+namespace oc.city
+
+/// A pitch below this (radians) is a ramp or a roof one walks up.
+const WALKABLE: f32 = 0.70
+
+/// One upright post, its foot at (x, y, z).
+fn post(mut b: Board, x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, yaw: f32) {
+    let _id: u32 = b.solids.add(obb(v3(x, y + h / 2.0, z), v3(w, h, d), yaw, 0.0, SolidKind.Solid))
+}
+
+/// The bus shelters' thin roofs: they hang where a chase camera flies, so they only stop the camera.
+fn shelter(size: Vec3) -> bool {
+    (size.y - 0.08).abs() < 0.005 && (size.x - 1.91).abs() < 0.02 && (size.z - 4.44).abs() < 0.02
+}
+
+/// Adds the collision of one tile to the board's solids.
+pub fn add_tile_solids(mut b: Board, t: Tile) {
+    for s in t.slabs {
+        let centre: Vec3 = v3((s.x0 + s.x1) / 2.0, CURB / 2.0, (s.z0 + s.z1) / 2.0)
+        let _slab: u32 = b.solids.add(obb(centre, v3(s.x1 - s.x0, CURB, s.z1 - s.z0), 0.0, 0.0, SolidKind.Floor))
+    }
+    for k in t.boxes {
+        if (k.flags & BOX_SOLID) == 0 { continue }
+        let kind: SolidKind = if k.pitch != 0.0 && k.pitch.abs() < WALKABLE {
+            SolidKind.Floor
+        } else if shelter(k.size) {
+            SolidKind.Camera
+        } else {
+            SolidKind.Solid
+        }
+        let _box: u32 = b.solids.add(obb(k.centre, k.size, k.yaw, k.pitch, kind))
+    }
+    for l in t.lamps {
+        post(mut b, l.x, 0.0, l.z, 0.2, 5.2, 0.2, 0.0)
+    }
+    for p in t.poles {
+        post(mut b, p.x, 0.0, p.z, 0.24, 3.6, 0.24, 0.0)
+    }
+    for tr in t.trees {
+        post(mut b, tr.x, 0.0, tr.z, 0.34, 3.0, 0.34, tr.yaw)
+    }
+    for p in t.props {
+        if p.kind == "hydrant" {
+            post(mut b, p.at.x, p.at.y, p.at.z, 0.4, 0.8, 0.4, p.yaw)
+        } else if p.kind == "bin" {
+            post(mut b, p.at.x, p.at.y, p.at.z, 0.54, 0.95, 0.54, p.yaw)
+        } else if p.kind == "bench" {
+            post(mut b, p.at.x, p.at.y, p.at.z, 1.8, 0.85, 0.6, p.yaw)
+        }
+    }
+}
