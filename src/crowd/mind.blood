@@ -1,0 +1,226 @@
+// One civilian's mind: what they do now and until when. They write the walk and the act of their person; core moves them.
+// Port of the plans of crates/oc-people/src/mind.rs (strolling, standing about, talking, looking, backing off, fleeing, cowering, calling).
+namespace oc.crowd
+
+/// What a civilian is doing. Fleeing, cowering and backing off are fear; looking is a glance.
+@derive(Copy, Eq)
+pub enum Plan {
+    Stroll
+    Stand
+    Talk
+    Look
+    BackOff
+    Flee
+    Cower
+    Call
+}
+
+/// The seconds a plan may last, from the time it starts.
+pub const LOOK_FOR: f64 = 3.0
+pub const FLEE_FOR: f64 = 6.0
+pub const COWER_FOR: f64 = 4.0
+pub const CALL_FOR: f64 = 6.0
+/// A person missing from the board for this long is no longer ours.
+pub const MISSING_AFTER: f64 = 2.0
+
+@derive(Copy)
+pub struct Mind {
+    pub id: u32
+    pub seed: u32
+    pub sort: Sort
+    /// 0 to 1: how little a scare does to them.
+    pub nerve: f32
+    pub plan: Plan
+    /// When the plan ends.
+    pub until: f64
+    /// Where a stroll is going.
+    pub target: Vec2
+    /// Where the fright came from, or who to look at.
+    pub from: Vec2
+    /// The rank of the fear the plan is for (see `rank`). 0 when calm.
+    pub fear: u8
+    /// When they phone the police, 0 for not yet.
+    pub call_at: f64
+    /// When they may next say something.
+    pub said: f64
+    /// When they may next stop to stand about.
+    pub idle: f64
+    pub born: f64
+    pub gone: bool
+}
+
+pub fn mind_new(id: u32, seed: u32, now: f64, nerve: f32) -> Mind {
+    Mind {
+        id, seed, sort: sort_of(seed), nerve, plan: .Stroll, until: now, target: v2(0.0, 0.0), from: v2(0.0, 0.0),
+        fear: 0, call_at: 0.0, said: 0.0, idle: now + 8.0, born: now, gone: false,
+    }
+}
+
+/// The name they go by in a subtitle.
+pub fn name_of(seed: u32) -> str {
+    let k: u32 = hash(seed) % 6
+    if k == 0 { "Mrs Hale" } else if k == 1 { "Mr Osei" } else if k == 2 { "Ada" } else if k == 3 { "Tomas" } else if k == 4 { "Mrs Park" } else { "Lou" }
+}
+
+/// What they say on meeting the player, by the hour.
+pub fn greeting(hour: f32, seed: u32) -> str {
+    if is_night(hour) { return "Night." }
+    let k: u32 = hash(seed.wrapping_add(7)) % 3
+    if k == 0 { "Morning." } else if k == 1 { "Lovely day for it." } else { "Evening." }
+}
+
+/// The index of a person on the board, or the number of people when they are not there.
+pub fn index_or(b: Board, id: u32) -> u64 {
+    if b.person_index(id) is .Some(j) { j } else { b.people.len() }
+}
+
+/// What a fright makes of an alarm.
+pub fn fright_of(kind: AlarmKind) -> Fright {
+    match kind {
+        .Gunshot => .Shot,
+        .WeaponDrawn => .Weapon,
+        .Fight => .Fight,
+        .Crash => .Crash,
+        .Body => .Body,
+        .Blast => .Blast,
+        .Siren => .Siren,
+        .Horn => .Horn,
+    }
+}
+
+/// Makes the walk of a person: where they go, how fast, and whether they look at a place.
+pub fn set_walk(mut b: Board, j: u64, way: Vec2, speed: f32, facing: bool, face: f32) {
+    b.people[j].walk = Walk { way, speed, facing, face, jump: false }
+}
+
+pub fn set_act(mut b: Board, j: u64, a: Act) {
+    b.people[j].act = a
+}
+
+/// Frightened by something: the new plan, the place it came from, and the fear it is for. A weaker fear does not change a stronger one.
+pub fn scared(m: Mind, r: Reaction, from: Vec2, now: f64) -> Mind {
+    let out: Mind = m
+    out.fear = rank(r)
+    out.from = from
+    if r == .Look {
+        out.plan = .Look
+        out.until = now + LOOK_FOR
+    } else if r == .BackOff {
+        out.plan = .BackOff
+        out.until = now + LOOK_FOR
+    } else if r == .Cower {
+        out.plan = .Cower
+        out.until = now + COWER_FOR
+    } else if r == .Flee {
+        out.plan = .Flee
+        out.until = now + FLEE_FOR
+    }
+    out
+}
+
+/// One step of one civilian. Strolls, stands, talks, looks, backs off, flees, cowers or calls, and sets their walk and act.
+pub fn drive(mut m: Mind, mut b: Board, mut dice: Dice, walks: Vec<GroundRect>, now: f64) -> Mind {
+    let j: u64 = index_or(b, m.id)
+    if j >= b.people.len() {
+        if now - m.born > MISSING_AFTER { m.gone = true }
+        return m
+    }
+    let p: Person = b.people[j]
+    if p.dead {
+        m.gone = true
+        return m
+    }
+    let at: Vec2 = p.at.flat()
+    let y: f32 = p.at.y
+    if m.call_at > 0.0 && now >= m.call_at {
+        m.call_at = 0.0
+        m.plan = .Call
+        m.until = now + CALL_FOR
+        b.send(.Utter { who: m.id, what: .CallsPolice })
+    }
+    if now >= m.until && m.plan != .Stroll {
+        // A fright or a call is over: back to the pavement, calm.
+        m.plan = .Stroll
+        m.fear = 0
+        m.until = now
+    }
+    if m.plan == .Stroll {
+        m = drive_stroll(mut m, mut b, mut dice, walks, now, j, at, y)
+    } else if m.plan == .Stand || m.plan == .Talk {
+        m = drive_stand(mut m, mut b, mut dice, now, j, at)
+    } else if m.plan == .Look {
+        set_walk(mut b, j, v2(0.0, 0.0), 0.0, true, yaw_of(m.from.x - at.x, m.from.y - at.y))
+        set_act(mut b, j, .Move)
+    } else if m.plan == .BackOff || m.plan == .Flee {
+        let speed: f32 = if m.plan == .Flee { RUN } else { STROLL * 1.5 }
+        let away: Vec2 = at.sub(m.from).norm()
+        let way: Vec2 = free_way(b, walks, at, y, away)
+        set_walk(mut b, j, way, speed, false, 0.0)
+        set_act(mut b, j, .Move)
+    } else if m.plan == .Cower {
+        set_walk(mut b, j, v2(0.0, 0.0), 0.0, true, yaw_of(m.from.x - at.x, m.from.y - at.y))
+        set_act(mut b, j, .Cower)
+    } else {
+        set_walk(mut b, j, v2(0.0, 0.0), 0.0, false, 0.0)
+        set_act(mut b, j, .CallPhone)
+    }
+    m
+}
+
+/// Strolling: a new place when the old one is reached or the time is up; otherwise on towards it, round anybody in the way.
+fn drive_stroll(mut m: Mind, mut b: Board, mut dice: Dice, walks: Vec<GroundRect>, now: f64, j: u64, at: Vec2, y: f32) -> Mind {
+    if now >= m.idle {
+        m.idle = now + dice.between(10.0, 25.0).to_f64()
+        if dice.chance(0.5) {
+            m.plan = .Stand
+            m.until = now + dice.between(3.0, 8.0).to_f64()
+            set_walk(mut b, j, v2(0.0, 0.0), 0.0, false, 0.0)
+            set_act(mut b, j, .Move)
+            return m
+        }
+    }
+    if now >= m.until || at.dist(m.target) < 0.8 {
+        if stroll_to(walks, b, mut dice, at, y) is .Some(t) {
+            m.target = t
+            m.until = now + 14.0
+        } else {
+            m.plan = .Stand
+            m.until = now + 2.0
+            set_walk(mut b, j, v2(0.0, 0.0), 0.0, false, 0.0)
+            set_act(mut b, j, .Move)
+            return m
+        }
+    }
+    let want: Vec2 = steer_round(b, m.id, at, m.target.sub(at).norm())
+    let way: Vec2 = free_way(b, walks, at, y, want)
+    if way.len() < 0.01 {
+        // Walled in on this line: choose another place next step.
+        m.until = now
+    }
+    set_walk(mut b, j, way, STROLL, false, 0.0)
+    set_act(mut b, j, .Move)
+    m
+}
+
+/// Standing about: they may turn to a neighbour and talk, and say a word now and then.
+fn drive_stand(mut m: Mind, mut b: Board, mut dice: Dice, now: f64, j: u64, at: Vec2) -> Mind {
+    set_walk(mut b, j, v2(0.0, 0.0), 0.0, false, 0.0)
+    set_act(mut b, j, .Move)
+    if m.plan == .Stand {
+        if nearest_person(b, m.id, at, 2.5) is .Some(_near) && dice.chance(0.5) {
+            m.plan = .Talk
+            m.until = now + dice.between(6.0, 12.0).to_f64()
+        }
+        return m
+    }
+    if nearest_person(b, m.id, at, 3.0) is .Some(q) {
+        set_walk(mut b, j, v2(0.0, 0.0), 0.0, true, yaw_of(q.x - at.x, q.y - at.y))
+        set_act(mut b, j, .Talk)
+        if now >= m.said && dice.chance(0.25) {
+            m.said = now + 3.0
+            let what: Cue = if dice.chance(0.5) { .Yes } else { .Rain }
+            b.send(.Utter { who: m.id, what })
+        }
+    }
+    m
+}

@@ -1,0 +1,270 @@
+// What sort of person somebody is, what a fright does to them, and how full the pavements are.
+// Port of crates/oc-people/src/temper.rs and population.rs (the counts). No board here: plain numbers.
+namespace oc.crowd
+
+/// The four sorts of people in the street. Who somebody is follows from their seed, so it never changes.
+@derive(Copy, Eq)
+pub enum Sort {
+    /// Careful: keeps away, does as told, calls it in.
+    Commuter
+    /// Curious: looks on, films, runs from guns.
+    Student
+    /// Bold: stands ground, hits back.
+    Regular
+    /// Fearful: freezes or runs, then calls.
+    Shopper
+}
+
+/// From mild to strong. A stronger one takes over from a milder one.
+@derive(Copy, Eq)
+pub enum Reaction {
+    Ignore
+    Look
+    BackOff
+    Cower
+    Flee
+}
+
+/// What somebody is frightened by.
+@derive(Copy, Eq)
+pub enum Fright {
+    Horn
+    Siren
+    Crash
+    Body
+    Fight
+    /// A weapon in somebody's hand.
+    Weapon
+    /// Somebody with a hidden face.
+    Mask
+    /// A car knocked somebody down.
+    RunOver
+    Shot
+    Blast
+}
+
+/// Spreads neighbouring seeds over the whole range (murmur3's last step).
+pub fn hash(seed: u32) -> u32 {
+    let h: u32 = seed ^ 0x9E37_79B9
+    h = h ^ (h >> 16)
+    h = h.wrapping_mul(0x85EB_CA6B)
+    h = h ^ (h >> 13)
+    h = h.wrapping_mul(0xC2B2_AE35)
+    h ^ (h >> 16)
+}
+
+/// The sort of a seed: 35 % commuters, 20 % students, 20 % regulars, 25 % shoppers.
+pub fn sort_of(seed: u32) -> Sort {
+    let u: f32 = hash(seed).to_f32() / 4294967295.0
+    if u < 0.35 { .Commuter } else if u < 0.55 { .Student } else if u < 0.75 { .Regular } else { .Shopper }
+}
+
+/// How likely they are to phone the police about what they saw.
+pub fn calls(who: Sort) -> f32 {
+    match who {
+        .Commuter => 0.85,
+        .Student => 0.45,
+        .Regular => 0.35,
+        .Shopper => 0.95,
+    }
+}
+
+/// The reaction's place on the scale, so that a stronger one takes over.
+pub fn rank(r: Reaction) -> u8 {
+    match r {
+        .Ignore => 0,
+        .Look => 1,
+        .BackOff => 2,
+        .Cower => 3,
+        .Flee => 4,
+    }
+}
+
+fn react_horn(distance: f32, roll: f32) -> Reaction {
+    if distance < 12.0 && roll < 0.6 { .Look } else { .Ignore }
+}
+
+fn react_siren(who: Sort, roll: f32) -> Reaction {
+    let chance: f32 = if who == .Student { 0.6 } else { 0.25 }
+    if roll < chance { .Look } else { .Ignore }
+}
+
+fn react_crash(who: Sort, distance: f32) -> Reaction {
+    if distance < 5.0 { return .BackOff }
+    if who == .Shopper && distance < 9.0 { return .BackOff }
+    if distance < 35.0 { .Look } else { .Ignore }
+}
+
+fn react_body(who: Sort, distance: f32) -> Reaction {
+    if who == .Shopper && distance < 12.0 { return .Flee }
+    if who == .Commuter && distance < 8.0 { return .BackOff }
+    .Look
+}
+
+fn react_runover(who: Sort, distance: f32) -> Reaction {
+    if who == .Shopper && distance < 10.0 { return .Flee }
+    if distance < 7.0 { return .BackOff }
+    .Look
+}
+
+fn react_fight(who: Sort, distance: f32) -> Reaction {
+    if who == .Shopper && distance < 9.0 { return .Flee }
+    if (who == .Shopper || who == .Commuter) && distance < 14.0 { return .BackOff }
+    if distance < 3.0 { return .BackOff }
+    .Look
+}
+
+fn react_weapon(who: Sort, nerve: f32, distance: f32) -> Reaction {
+    if who == .Shopper {
+        if distance < 5.0 && nerve < 0.3 { return .Cower }
+        return .Flee
+    }
+    if who == .Student {
+        if distance < 7.0 { return .Flee }
+        return .Look
+    }
+    if who == .Regular && nerve > 0.7 && distance >= 4.0 { return .Look }
+    .BackOff
+}
+
+fn react_mask(who: Sort, nerve: f32, distance: f32) -> Reaction {
+    if who == .Shopper && distance < 7.0 { return .BackOff }
+    if who == .Commuter && distance < 4.0 && nerve < 0.6 { return .BackOff }
+    if distance < 9.0 { return .Look }
+    .Ignore
+}
+
+/// About one in four goes down where they stand, more when it is close and they are fearful.
+/// A far shot does not make a regular look away.
+fn react_shot(who: Sort, nerve: f32, distance: f32, roll: f32, shot: bool) -> Reaction {
+    if shot && distance >= 70.0 && who == .Regular { return .Look }
+    let close: f32 = if distance < 8.0 { 0.12 } else { 0.0 }
+    let fearful: f32 = if who == .Shopper { 0.14 } else { 0.0 }
+    let freeze: f32 = 0.16 + close + fearful - nerve * 0.1
+    if roll < freeze { .Cower } else { .Flee }
+}
+
+/// What `who` does about a fright `distance` metres away. `nerve` and `roll` run from 0 to 1.
+pub fn respond(who: Sort, nerve: f32, fright: Fright, distance: f32, roll: f32) -> Reaction {
+    match fright {
+        .Horn => react_horn(distance, roll),
+        .Siren => react_siren(who, roll),
+        .Crash => react_crash(who, distance),
+        .Body => react_body(who, distance),
+        .RunOver => react_runover(who, distance),
+        .Fight => react_fight(who, distance),
+        .Weapon => react_weapon(who, nerve, distance),
+        .Mask => react_mask(who, nerve, distance),
+        .Shot => react_shot(who, nerve, distance, roll, true),
+        .Blast => react_shot(who, nerve, distance, roll, false),
+    }
+}
+
+/// Whether the fright is seen rather than heard: it needs a clear line of sight.
+pub fn needs_sight(fright: Fright) -> bool {
+    match fright {
+        .Body | .Fight | .Weapon | .Mask | .RunOver => true,
+        _ => false,
+    }
+}
+
+/// Hours on the clock, from 0 up to but not including 24.
+pub fn wrap_hour(hour: f32) -> f32 {
+    hour - (hour / 24.0).floor() * 24.0
+}
+
+/// Smooth step from 0 at `a` to 1 at `b`.
+pub fn smooth(x: f32, a: f32, b: f32) -> f32 {
+    let t: f32 = clampf((x - a) / (b - a), 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+pub fn is_night(hour: f32) -> bool {
+    let h: f32 = wrap_hour(hour)
+    h < 6.5 || h >= 20.5
+}
+
+/// How full the pavements are by hour (1 at noon, fewest from 1 to 4) and in bad weather, `rain` from 0 to 1.
+pub fn out_walking(hour: f32, rain: f32) -> f32 {
+    let h: f32 = wrap_hour(hour)
+    let sun: f32 = ((h - 6.0) / 24.0 * TAU).sin()
+    let day: f32 = 0.62 + 0.38 * smooth(sun, -0.55, 0.52)
+    let evening: f32 = if h < 12.0 { h + 24.0 } else { h }
+    let late: f32 = smooth(evening, 21.0, 25.0) * (1.0 - smooth(evening, 28.0, 30.5))
+    let wet: f32 = clampf(rain * 0.8, 0.0, 1.0)
+    day * (1.0 - 0.45 * late) * (1.0 - 0.34 * wet)
+}
+
+/// How many people the bubble around the player holds: the Bevy figure for the plenty, times `out_walking`.
+pub fn wanted_count(plenty: u8, hour: f32, rain: f32) -> u64 {
+    let full: f32 = if plenty == 0 { 60.0 } else if plenty == 1 { 110.0 } else { 150.0 }
+    (full * out_walking(hour, rain)).round().to_u64()
+}
+
+test "a seed gives the same sort every time, in the Bevy shares" {
+    let commuters: u64 = 0
+    let students: u64 = 0
+    let regulars: u64 = 0
+    let shoppers: u64 = 0
+    for seed in 0..4000u32 {
+        let who: Sort = sort_of(seed)
+        assert who == sort_of(seed)
+        if who == .Commuter { commuters += 1 }
+        if who == .Student { students += 1 }
+        if who == .Regular { regulars += 1 }
+        if who == .Shopper { shoppers += 1 }
+    }
+    assert commuters > 1250 && commuters < 1550
+    assert students > 650 && students < 950
+    assert regulars > 650 && regulars < 950
+    assert shoppers > 850 && shoppers < 1150
+}
+
+test "the people respond as the Bevy tempers do" {
+    assert respond(.Shopper, 0.1, .Weapon, 8.0, 0.5) == .Flee
+    assert respond(.Shopper, 0.1, .Weapon, 3.0, 0.5) == .Cower
+    assert respond(.Commuter, 0.5, .Weapon, 8.0, 0.5) == .BackOff
+    assert respond(.Student, 0.5, .Weapon, 12.0, 0.5) == .Look
+    assert respond(.Regular, 0.9, .Weapon, 8.0, 0.5) == .Look
+    assert respond(.Shopper, 0.5, .Mask, 5.0, 0.5) == .BackOff
+    assert respond(.Regular, 0.5, .Mask, 5.0, 0.5) == .Look
+    assert respond(.Shopper, 0.5, .Mask, 9.5, 0.5) == .Ignore
+}
+
+test "a shot sends the crowd running and a close one freezes some" {
+    assert respond(.Commuter, 0.5, .Shot, 20.0, 0.9) == .Flee
+    assert respond(.Student, 0.5, .Shot, 20.0, 0.9) == .Flee
+    assert respond(.Shopper, 0.5, .Shot, 20.0, 0.9) == .Flee
+    assert respond(.Commuter, 0.5, .Shot, 5.0, 0.01) == .Cower
+    assert respond(.Shopper, 0.5, .Shot, 5.0, 0.01) == .Cower
+    assert respond(.Regular, 0.5, .Shot, 90.0, 0.01) == .Look
+}
+
+test "a car that crashes is a thing to look at, and a close one is backed off from" {
+    assert respond(.Commuter, 0.5, .Crash, 50.0, 0.5) == .Ignore
+    assert respond(.Commuter, 0.5, .Crash, 4.0, 0.5) == .BackOff
+    assert respond(.Shopper, 0.5, .RunOver, 9.0, 0.5) == .Flee
+    assert respond(.Regular, 0.5, .RunOver, 9.0, 0.5) == .Look
+    assert respond(.Regular, 0.5, .RunOver, 5.0, 0.5) == .BackOff
+}
+
+test "the stronger reaction wins" {
+    assert rank(.Flee) > rank(.Cower)
+    assert rank(.Cower) > rank(.BackOff)
+    assert rank(.BackOff) > rank(.Look)
+    assert rank(.Look) > rank(.Ignore)
+}
+
+test "the pavements fill by day and empty at night and in rain" {
+    assert out_walking(12.0, 0.0) > 0.98
+    assert out_walking(2.0, 0.0) < 0.45
+    assert out_walking(12.0, 1.0) < 0.8
+    for h in 0..24u32 {
+        assert out_walking(h.to_f32(), 0.0) >= out_walking(2.0, 0.0) - 0.05
+    }
+    assert wanted_count(1, 12.0, 0.0) == 110
+    assert wanted_count(0, 12.0, 0.0) == 60 && wanted_count(2, 12.0, 0.0) == 150
+    assert wanted_count(1, 2.0, 0.0) < wanted_count(1, 12.0, 0.0) / 2
+    assert wanted_count(1, 12.0, 1.0) < wanted_count(1, 12.0, 0.0)
+    assert is_night(2.0) && !is_night(12.0) && is_night(23.0)
+}

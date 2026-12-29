@@ -1,0 +1,164 @@
+// Port of the people's tests in crates/oc-people/src/tests.rs that carry numbers: who appears where, who runs from a shot,
+// who calls the police, who is greeted, and that nobody appears or vanishes in view of the camera.
+namespace oc.crowd
+
+/// Puts a civilian on the board and in the crowd, as if core had made them.
+fn put(mut s: State, mut b: Board, id: u32, seed: u32, at: Vec3) {
+    b.people.push(Person { id, owner: .Crowd, role: .Civilian, seed, at })
+    s.minds.push(mind_new(id, seed, 0.0, 0.5))
+}
+
+/// A camera at the origin looking along +z.
+fn camera_north(mut b: Board) {
+    b.view = View { eye: v3(0.0, 2.0, 0.0), forward: v3(0.0, 0.0, 1.0), yaw: 0.0, pitch: 0.0 }
+}
+
+test "people appear 12 to 60 metres off and out of the picture" {
+    let b: Board = new_board(3)
+    camera_north(mut b)
+    let s: State = State { seen: 0, walks: [GroundRect { x0: -80.0, z0: -80.0, x1: 80.0, z1: 80.0, kind: 0 }], minds: [], dice: dice(11), spawn_at: 0.0 }
+    for _try in 0..60u32 {
+        spawn(mut s, mut b, v3(0.0, 0.0, 0.0))
+    }
+    assert s.minds.len() > 30
+    let seen: u64 = 0
+    let made: u64 = 0
+    for m in b.read(mut seen) {
+        match m {
+            .MakePerson { person } => {
+                let at: Vec2 = person.at.flat()
+                assert at.len() >= 12.0 && at.len() <= 60.0
+                assert !in_view(b, at)
+                made += 1
+            }
+            _ => {}
+        }
+    }
+    assert made == s.minds.len()
+}
+
+test "a shot sends everybody within thirty metres running or cowering, and nobody beyond" {
+    let b: Board = new_board(5)
+    camera_north(mut b)
+    let s: State = State { seen: 0, walks: [], minds: [], dice: dice(21), spawn_at: 0.0 }
+    put(mut s, mut b, 1, 2, v3(6.0, 0.0, 0.0))
+    put(mut s, mut b, 2, 3, v3(15.0, 0.0, 0.0))
+    put(mut s, mut b, 3, 5, v3(25.0, 0.0, 0.0))
+    put(mut s, mut b, 4, 8, v3(40.0, 0.0, 0.0))
+    let lib: Library = new_library()
+    b.send(.Alarm { at: v3(0.0, 0.0, 0.0), kind: .Gunshot, by: 99, reach: 30.0 })
+    react(mut s, mut b, mut lib)
+    for m in s.minds {
+        if m.id == 4 {
+            assert m.fear == 0 && m.plan == .Stroll
+        } else {
+            assert m.fear >= 3
+        }
+    }
+}
+
+test "a crime seen by people nearby brings most of them to phone the police, after a few seconds" {
+    let b: Board = new_board(6)
+    camera_north(mut b)
+    let s: State = State { seen: 0, walks: [], minds: [], dice: dice(33), spawn_at: 0.0 }
+    for k in 0..60u32 {
+        put(mut s, mut b, k + 1, k * 7 + 1, v3(4.0, 0.0, 0.0))
+    }
+    let lib: Library = new_library()
+    b.send(.Crime { kind: .Assault, by: 99, victim: 0, at: v3(0.0, 0.0, 0.0) })
+    react(mut s, mut b, mut lib)
+    let callers: u64 = 0
+    for m in s.minds {
+        if m.call_at > 0.0 {
+            callers += 1
+            assert m.call_at >= 2.0 && m.call_at <= 5.0
+        }
+    }
+    assert callers >= 30
+    let k: u64 = 0
+    while s.minds[k].call_at == 0.0 {
+        k += 1
+    }
+    let dice_here: Dice = dice(5)
+    let calling: Mind = drive(mut s.minds[k], mut b, mut dice_here, s.walks, s.minds[k].call_at + 0.01)
+    assert calling.plan == .Call
+    let seen: u64 = 0
+    let utters: u64 = 0
+    for m in b.read(mut seen) {
+        match m {
+            .Utter { what, .. } => {
+                if what == .CallsPolice { utters += 1 }
+            }
+            _ => {}
+        }
+    }
+    assert utters == 1
+}
+
+test "pressing E beside somebody in front greets them, and they look at the player" {
+    let b: Board = new_board(7)
+    b.pressed.just.push(.Interact)
+    let s: State = State { seen: 0, walks: [], minds: [], dice: dice(9), spawn_at: 0.0 }
+    put(mut s, mut b, 1, 3, v3(0.0, 0.0, 1.5))
+    greet(mut s, mut b)
+    let seen: u64 = 0
+    let says: u64 = 0
+    for m in b.read(mut seen) {
+        match m {
+            .Say { .. } => says += 1,
+            _ => {}
+        }
+    }
+    assert says == 1
+    assert s.minds[0].plan == .Look
+}
+
+test "a person who is far off and out of the picture is let go, and one in the picture is kept" {
+    let b: Board = new_board(8)
+    camera_north(mut b)
+    let s: State = State { seen: 0, walks: [], minds: [], dice: dice(4), spawn_at: 0.0 }
+    put(mut s, mut b, 1, 3, v3(0.0, 0.0, 100.0))
+    put(mut s, mut b, 2, 4, v3(0.0, 0.0, -100.0))
+    prune(mut s, mut b, 2, v3(0.0, 0.0, 0.0))
+    let gone: u64 = 0
+    for m in s.minds {
+        if m.gone { gone += 1 }
+    }
+    assert gone == 1
+    assert b.person_index(2).is_none() && b.person_index(1).is_some()
+}
+
+test "the crowd is full at noon, the Bevy 110 at plenty 1, and fewer in rain" {
+    let b: Board = new_board(2)
+    b.plenty = 1
+    b.clock.hour = 12.0
+    assert crowd_size(b) == 110
+    b.weather.rain = 1.0
+    assert crowd_size(b) < 110
+    b.weather.rain = 0.0
+    b.clock.hour = 2.0
+    assert crowd_size(b) < 50
+}
+
+test "a crowd grows out of view and stays near the player over half a minute" {
+    let b: Board = new_board(9)
+    camera_north(mut b)
+    b.plenty = 1
+    b.clock.hour = 12.0
+    let s: State = State { seen: 0, walks: [GroundRect { x0: -80.0, z0: -80.0, x1: 80.0, z1: 80.0, kind: 0 }], minds: [], dice: dice(12), spawn_at: 0.0 }
+    let seen: u64 = 0
+    for _step in 0..300u32 {
+        b.begin_frame()
+        b.clock.seconds += 0.1
+        b.clock.dt = 0.1
+        think(mut s, mut b)
+        for m in b.read(mut seen) {
+            match m {
+                .MakePerson { person } => b.people.push(person),
+                _ => {}
+            }
+        }
+    }
+    assert s.minds.len() > 30
+    assert b.people.len() == s.minds.len()
+}

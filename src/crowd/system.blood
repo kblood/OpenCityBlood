@@ -1,12 +1,192 @@
-// People who walk the pavements and react.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// People of the pavements near the player: they stroll, stand about and talk, flee from shots and cars, cower, and call the police.
+// Port of crates/oc-people/src/crowd.rs and population.rs (the walkers and the fright). Core moves them; the figures draw them.
+//
+//   pub struct State        everything the system remembers
+//   pub fn init(..)         the pavements, read from the city's slabs
+//   pub fn think(s, b)      every step before things move: make and drop people, walk them, greet the player
+//   pub fn react(s, b)      every step after things moved: messages (shots, horns, crashes, crimes) frighten and witness
+//   pub fn draw(s, b, ..)   nothing: the figures draw the people
+//
+// Not ported: the districts and the hours of each sort (no district data in the contract), mugging and holding up, the
+// musicians and the benches, and the umbrellas. Walk lines come from the slabs, not from a graph.
 namespace oc.crowd
+
+/// How often a new person may appear, seconds.
+const SPAWN_EVERY: f64 = 0.5
+/// They appear this far from the player, never nearer than the first and never farther than the second, out of view.
+const NEAR_MIN: f32 = 12.0
+const NEAR_MAX: f32 = 60.0
+/// Past this a person who is not in view is taken away.
+const FAR_OFF: f32 = 75.0
+/// How near the player must be, and in front, for the hint and a greeting.
+const GREET: f32 = 2.2
+/// How far a crime is seen from, and how far a shot is heard.
+const WITNESS: f32 = 30.0
+const SHOT_REACH: f32 = 30.0
+/// A car that knocked somebody down is seen from this far.
+const STRUCK_REACH: f32 = 12.0
+const RANK: u8 = 1
 
 pub struct State {
     pub seen: u64
+    /// The pavements: the city's slabs that are not medians.
+    pub walks: Vec<GroundRect>
+    pub minds: Vec<Mind>
+    pub dice: Dice
+    /// When the next person may appear.
+    pub spawn_at: f64
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    State { seen: 0, walks: walks_of(b.city), minds: [], dice: dice(0x0C20_D5EE), spawn_at: 0.0 }
+}
+
+/// How many people the bubble should hold now: by the plenty, and fewer at night and in the rain.
+pub fn crowd_size(b: Board) -> u64 {
+    wanted_count(b.plenty, b.clock.hour, b.weather.rain)
+}
+
+/// Makes a new civilian on a pavement near the player, out of view and not on anybody. Tries a few places, then gives up.
+pub fn spawn(mut s: State, mut b: Board, me: Vec3) {
+    for _try in 0..12u32 {
+        let k: u64 = s.dice.below(s.walks.len().to_u32()).to_u64()
+        let r: GroundRect = s.walks[k]
+        let p: Vec2 = v2(s.dice.between(r.x0, r.x1), s.dice.between(r.z0, r.z1))
+        let d: f32 = p.dist(me.flat())
+        if d < NEAR_MIN || d > NEAR_MAX { continue }
+        if in_view(b, p) || blocked(b, p, me.y) || anybody_near(b, p, 3.0) { continue }
+        let id: u32 = b.new_id()
+        let seed: u32 = s.dice.roll()
+        let nerve: f32 = s.dice.unit()
+        b.send(.MakePerson { person: Person { id, owner: .Crowd, role: .Civilian, seed, at: v3(p.x, 0.0, p.y) } })
+        s.minds.push(mind_new(id, seed, b.clock.seconds, nerve))
+        return
+    }
+}
+
+/// Takes people away when there are too many or they are far, but only out of the picture: nobody vanishes in view.
+pub fn prune(mut s: State, mut b: Board, want: u64, me: Vec3) {
+    let too_many: bool = s.minds.len() > want
+    for i in 0..s.minds.len() {
+        let m: Mind = s.minds[i]
+        let j: u64 = index_or(b, m.id)
+        if j >= b.people.len() { continue }
+        let at: Vec2 = b.people[j].at.flat()
+        let far: bool = at.dist(me.flat()) > FAR_OFF
+        if (far || too_many) && !in_view(b, at) {
+            b.remove_person(m.id)
+            s.minds[i].gone = true
+            return
+        }
+    }
+}
+
+/// The player's E: greet the civilian in front of them, if one is near.
+pub fn greet(mut s: State, mut b: Board) {
+    let me: Vec2 = b.player_at().flat()
+    let fwd: Vec2 = dir_of(b.me().yaw).flat()
+    let now: f64 = b.clock.seconds
+    let best: f32 = GREET
+    let pick: u64 = s.minds.len()
+    for i in 0..s.minds.len() {
+        let m: Mind = s.minds[i]
+        if m.gone || m.plan == .Flee || m.plan == .Cower || m.plan == .Call { continue }
+        let j: u64 = index_or(b, m.id)
+        if j >= b.people.len() { continue }
+        let to: Vec2 = b.people[j].at.flat().sub(me)
+        let d: f32 = to.len()
+        if d < best && to.dot(fwd) > 0.5 {
+            best = d
+            pick = i
+        }
+    }
+    if pick >= s.minds.len() { return }
+    if !b.tapped(RANK, "E  SAY HELLO") { return }
+    let m: Mind = s.minds[pick]
+    b.send(.Say { who: name_of(m.seed), text: greeting(b.clock.hour, m.seed), seconds: 3.0, kind: .Street })
+    b.send(.Utter { who: m.id, what: .Hello })
+    s.minds[pick] = scared(m, .Look, me, now)
+    s.minds[pick].fear = 0
+    s.minds[pick].until = now + LOOK_FOR
+}
+
+/// Everybody near a fright who would react does so: the strongest reaction wins, and a weaker one does not change a stronger one.
+pub fn frighten(mut s: State, mut b: Board, at: Vec3, fright: Fright, by: u32, reach: f32) {
+    let now: f64 = b.clock.seconds
+    let spot: Vec2 = at.flat()
+    for i in 0..s.minds.len() {
+        let m: Mind = s.minds[i]
+        if m.id == by || m.gone { continue }
+        let j: u64 = index_or(b, m.id)
+        if j >= b.people.len() { continue }
+        let p: Person = b.people[j]
+        let d: f32 = p.at.flat().dist(spot)
+        if d > reach { continue }
+        if needs_sight(fright) && !b.solids.sees(eyes_of(p), at) { continue }
+        let roll: f32 = s.dice.unit()
+        let r: Reaction = respond(m.sort, m.nerve, fright, d, roll)
+        if r == .Ignore || rank(r) < m.fear { continue }
+        s.minds[i] = scared(m, r, spot, now)
+        if (r == .Flee || r == .Cower) && now >= m.said && roll < 0.5 {
+            s.minds[i].said = now + 4.0
+            let what: Cue = if r == .Flee { .Panic } else { .Shocked }
+            b.send(.Utter { who: m.id, what })
+        }
+    }
+}
+
+/// A crime seen: the witnesses who are near, can see it, and are the sort to call, phone the police after the time it takes to say.
+pub fn witness(mut s: State, b: Board, at: Vec3, by: u32) {
+    let now: f64 = b.clock.seconds
+    for i in 0..s.minds.len() {
+        let m: Mind = s.minds[i]
+        if m.id == by || m.gone || m.call_at > 0.0 || m.plan == .Call { continue }
+        let j: u64 = index_or(b, m.id)
+        if j >= b.people.len() { continue }
+        let p: Person = b.people[j]
+        if p.at.flat().dist(at.flat()) > WITNESS { continue }
+        if !b.solids.sees(eyes_of(p), at) { continue }
+        if s.dice.unit() >= calls(m.sort) { continue }
+        s.minds[i].call_at = now + 2.0 + s.dice.between(0.0, 3.0).to_f64()
+    }
+}
+
+/// Which fright an alarm is, from where and who it came from, to everybody within its reach.
+pub fn alarm_to(mut s: State, mut b: Board, at: Vec3, kind: AlarmKind, by: u32, reach: f32) {
+    frighten(mut s, mut b, at, fright_of(kind), by, reach)
+}
+
+pub fn think(mut s: State, mut b: Board) {
+    let now: f64 = b.clock.seconds
+    let me: Vec3 = b.player_at()
+    let want: u64 = crowd_size(b)
+    prune(mut s, mut b, want, me)
+    if now >= s.spawn_at && s.minds.len() < want && s.walks.len() > 0 {
+        s.spawn_at = now + SPAWN_EVERY
+        spawn(mut s, mut b, me)
+    }
+    greet(mut s, mut b)
+    let dice: Dice = s.dice
+    let n: u64 = s.minds.len()
+    for k in 0..n {
+        let m: Mind = s.minds[k]
+        let next: Mind = drive(mut m, mut b, mut dice, s.walks, now)
+        s.minds[k] = next
+    }
+    s.dice = dice
+    s.minds.retain { m => !m.gone }
+}
+
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    for m in b.read(mut s.seen) {
+        match m {
+            .Alarm { at, kind, by, reach } => alarm_to(mut s, mut b, at, kind, by, reach),
+            .Fired { by, from, .. } => frighten(mut s, mut b, from, .Shot, by, SHOT_REACH),
+            .Struck { who, at, .. } => frighten(mut s, mut b, at, .RunOver, who, STRUCK_REACH),
+            .Crime { by, at, .. } => witness(mut s, b, at, by),
+            _ => {}
+        }
+    }
+}
+
 pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
