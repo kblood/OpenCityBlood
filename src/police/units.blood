@@ -1,0 +1,215 @@
+// One police car and its officer: it comes out of sight, stops by the player, warns, arrests or shoots, and leaves.
+// Port of the course in crates/oc-police/src/plugin/units.rs and plugin/officers.rs, cut down: one officer per car, no roadblocks,
+// no junctions, no stretchers and no dog. See docs/ARRESTS.md.
+namespace oc.police
+
+/// Where the police station is, from crates/oc-combat/src/downed.rs.
+pub fn station() -> Vec3 { v3(227.719, 0.16, 137.641) }
+
+/// Within this many metres of the player the car stops, and an officer gets out.
+const STOP_AT: f32 = 16.0
+/// The officer warns from this near.
+const NEAR: f32 = 4.0
+/// Between two warnings.
+const WARN_GAP: f64 = 6.0
+/// From this far an officer with a gun shoots at high stars.
+const SHOOT_AT: f32 = 30.0
+const SHOOT_GAP: f64 = 1.5
+/// A car is on its way out of sight this far from the player, and the officers walk off.
+const GONE_FAR: f32 = 140.0
+
+pub fn fine_for(stars: u8) -> i64 { 150 * stars.to_i64() }
+
+@derive(Copy, Eq)
+pub enum Phase {
+    /// The car drives to the player with its siren on.
+    Coming
+    /// The car is at the kerb. Its officer walks to the player, warns, and arrests or shoots.
+    Stopped
+    /// Over: the car drives off and the officer walks away, both out of sight.
+    Leaving
+}
+
+@derive(Copy)
+pub struct Unit {
+    /// The car's number on the board, 0 once it is gone.
+    pub car: u32
+    /// The officer on foot, 0 while there is none.
+    pub officer: u32
+    pub phase: Phase
+    pub since: f64
+    /// Warnings given so far.
+    pub said: u8
+    pub said_at: f64
+    pub shot_at: f64
+    /// Set by the step when the officer takes the player in; the system does the arrest.
+    pub arrest: bool
+    /// Gone from the board, and the system forgets it.
+    pub gone: bool
+}
+
+pub fn new_unit(car: u32, now: f64) -> Unit {
+    Unit { car, officer: 0, phase: .Coming, since: now, said: 0, said_at: 0.0, shot_at: 0.0, arrest: false, gone: false }
+}
+
+/// Whether a point is out of the camera's picture: behind it or beside it, past a right angle.
+pub fn unseen_by(eye: Vec3, forward: Vec3, at: Vec3) -> bool {
+    let d: Vec2 = at.flat().sub(eye.flat())
+    d.len() > 1.0 && d.dot(forward.flat()) < 0.0
+}
+
+/// The steering that turns a car from `yaw` towards `toward`: 1 is full left.
+pub fn steer_for(yaw: f32, toward: f32) -> f32 {
+    clampf(wrap_angle(toward - yaw) * 2.0, -1.0, 1.0)
+}
+
+/// Whether a point lies on a road (not a median) of the city.
+pub fn on_road(b: Board, at: Vec3) -> bool {
+    for t in b.city.tiles {
+        if at.x < t.min_x || at.x > t.max_x || at.z < t.min_z || at.z > t.max_z {
+            continue
+        }
+        for r in t.roads {
+            if r.kind != 2 && at.x >= r.x0 && at.x <= r.x1 && at.z >= r.z0 && at.z <= r.z1 {
+                return true
+            }
+        }
+    }
+    false
+}
+
+/// One step of a unit. `there` is the player, `aim` where the car drives (the player, or the last lead when they are lost).
+/// `known` says whether the police know who they look for. Sends what it says and shoots.
+pub fn unit_step(mut b: Board, mut u: Unit, there: Vec3, aim: Vec3, stars: u8, known: bool, now: f64) -> Unit {
+    u.arrest = false
+    if stars == 0 {
+        u.phase = .Leaving
+    }
+    if u.phase == .Leaving {
+        let eye: Vec3 = b.view.eye
+        let fwd: Vec3 = b.view.forward
+        return drive_away(mut b, mut u, there, eye, fwd)
+    }
+    let found: Option<u64> = b.car_index(u.car)
+    let .Some(ci) = found else {
+        if now - u.since > 3.0 {
+            u.gone = true
+        }
+        return u
+    }
+    let c: Car = b.cars[ci]
+    let toward: f32 = yaw_of(aim.x - c.at.x, aim.z - c.at.z)
+    let dist: f32 = c.at.flat().dist(aim.flat())
+    if u.phase == .Coming {
+        b.cars[ci].siren = true
+        if dist > STOP_AT {
+            b.cars[ci].pedals.drive = 1.0
+            b.cars[ci].pedals.steer = steer_for(c.yaw, toward)
+        } else {
+            b.cars[ci].pedals.drive = -1.0
+            b.cars[ci].pedals.steer = 0.0
+            if c.speed().abs() < 1.0 {
+                u.phase = .Stopped
+                b.cars[ci].siren = false
+                b.cars[ci].pedals.drive = 0.0
+                b.cars[ci].pedals.handbrake = true
+            }
+        }
+        return u
+    }
+    // Stopped: the officer walks to the player.
+    if u.officer == 0 {
+        return u
+    }
+    let found2: Option<u64> = b.person_index(u.officer)
+    let .Some(pi) = found2 else {
+        u.phase = .Leaving
+        return u
+    }
+    let p: Person = b.people[pi]
+    let to_player: Vec2 = there.flat().sub(p.at.flat())
+    let d: f32 = to_player.len()
+    let speed: f32 = if d > 12.0 { 3.0 } else if d > NEAR { 1.6 } else { 0.0 }
+    let way: Vec2 = if d > 3.0 { to_player.norm() } else { Vec2 {} }
+    b.people[pi].walk = Walk { way, speed, facing: true, face: yaw_of(to_player.x, to_player.y) }
+    if d <= NEAR {
+        let due: bool = if u.said == 0 { true } else { now - u.said_at >= WARN_GAP }
+        if u.said < 2 && due {
+            let text: str = if u.said == 0 { "Stop! Hands where I can see them!" } else { "This is your last warning." }
+            b.send(.Say { who: "Police", text: text.clone(), seconds: 4.0, kind: .Warning })
+            u.said += 1
+            u.said_at = now
+        } else if u.said >= 2 && stars <= 2 && now - u.said_at >= 2.0 {
+            u.arrest = true
+        }
+    }
+    if stars >= 3 && known && d <= SHOOT_AT && now - u.shot_at >= SHOOT_GAP {
+        b.send(.Attack { who: u.officer, target: there.add(v3(0.0, 1.0, 0.0)), skill: 0.5 })
+        u.shot_at = now
+    }
+    u
+}
+
+/// The car drives off and the officer walks away from the player. Both are taken off the board once they are far and out of sight.
+pub fn drive_away(mut b: Board, mut u: Unit, there: Vec3, eye: Vec3, forward: Vec3) -> Unit {
+    let found: Option<u64> = b.car_index(u.car)
+    if found is .Some(ci) {
+        b.cars[ci].siren = false
+        b.cars[ci].pedals.drive = 1.0
+        b.cars[ci].pedals.steer = 0.0
+        let c: Car = b.cars[ci]
+        if c.at.flat().dist(there.flat()) > GONE_FAR && unseen_by(eye, forward, c.at) {
+            b.remove_car(u.car)
+            u.car = 0
+        }
+    } else {
+        u.car = 0
+    }
+    let found2: Option<u64> = b.person_index(u.officer)
+    if found2 is .Some(pi) {
+        let p: Person = b.people[pi]
+        let away: Vec2 = p.at.flat().sub(there.flat())
+        if away.len() > 40.0 && unseen_by(eye, forward, p.at) {
+            b.remove_person(u.officer)
+            u.officer = 0
+        } else {
+            b.people[pi].walk = Walk { way: away.norm(), speed: 2.5, facing: false, face: 0.0 }
+        }
+    } else {
+        u.officer = 0
+    }
+    if u.car == 0 && u.officer == 0 {
+        u.gone = true
+    }
+    u
+}
+
+test "a car steers towards its goal, the left way for a left turn" {
+    assert steer_for(0.0, 0.5) > 0.0
+    assert steer_for(0.0, -0.5) < 0.0
+    assert steer_for(0.0, 3.0) == 1.0
+    assert steer_for(1.0, 1.0) == 0.0
+}
+
+test "what is behind the camera is out of its picture" {
+    let eye: Vec3 = v3(0.0, 1.8, 0.0)
+    let fwd: Vec3 = v3(0.0, 0.0, 1.0)
+    assert unseen_by(eye, fwd, v3(0.0, 0.0, -90.0))
+    assert unseen_by(eye, fwd, v3(90.0, 0.0, -10.0))
+    assert !unseen_by(eye, fwd, v3(0.0, 0.0, 90.0))
+    assert !unseen_by(eye, fwd, v3(50.0, 0.0, 10.0))
+}
+
+test "a unit that loses its car is gone" {
+    let b: Board = new_board(3)
+    let u: Unit = new_unit(999, 0.0)
+    let after: Unit = unit_step(mut b, mut u, v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 0.0), 2, true, 10.0)
+    assert after.gone
+}
+
+test "a unit that has nothing left to chase drives away" {
+    let b: Board = new_board(3)
+    let u: Unit = new_unit(0, 0.0)
+    let after: Unit = unit_step(mut b, mut u, v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 0.0), 0, false, 1.0)
+    assert after.phase == .Leaving
+}

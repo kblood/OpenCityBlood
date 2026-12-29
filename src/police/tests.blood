@@ -1,0 +1,130 @@
+// Port of the rule tests in crates/oc-police/src/crimes.rs and wanted.rs (the ones with numbers), and of the spawning rule.
+namespace oc.police
+
+/// Runs the picture of the player for `seconds` from `from`, at `at`, and gives the time it ends at.
+fn run(mut l: Level, from: f64, seconds: f64, at: Vec3) -> f64 {
+    let steps: u64 = (seconds * 20.0).to_u64()
+    for i in 1..steps + 1 {
+        l.tick(from + i.to_f64() * 0.05, 0.05, at, false)
+    }
+    from + steps.to_f64() * 0.05
+}
+
+/// Six callers each tell of four crimes committed in one deed: a shot, a wound, a death and a robbery.
+fn wave(mut l: Level, now: f64) {
+    let d: u32 = l.commit(.ShotFired, now)
+    let _h: u32 = l.commit(.OfficerHurt, now)
+    let _k: u32 = l.commit(.OfficerKilled, now)
+    let _r: u32 = l.commit(.Robbery, now)
+    for who in 0..6u64 {
+        l.call(who, d, .ShotFired, Vec3 {}, now, 0.3, true)
+        l.call(who, d, .OfficerHurt, Vec3 {}, now, 0.3, true)
+        l.call(who, d, .OfficerKilled, Vec3 {}, now, 0.3, true)
+        l.call(who, d, .Robbery, Vec3 {}, now, 0.3, true)
+    }
+}
+
+test "five stars come on at 20, 52, 94, 146 and 205 heat" {
+    assert stars_of(0.0) == 0
+    assert stars_of(19.9) == 0
+    assert stars_of(20.0) == 1
+    assert stars_of(93.9) == 2
+    assert stars_of(205.0) == 5
+    assert stars_of(300.0) == 5
+}
+
+test "each offence weighs what the Bevy game says" {
+    let o: Offence = .Murder
+    assert o.heat() == 46.0 && o.armed()
+    let t: Offence = .CarTheft
+    assert t.heat() == 27.0 && !t.armed()
+    let d: Offence = .Damage
+    assert d.heat() == 6.0
+    let r: Offence = .Robbery
+    assert r.heat() == 56.0 && r.armed()
+}
+
+test "a deed counts as the worst it was, and a second look adds only a share" {
+    let fresh: Deed = new_deed(1, 0.0)
+    let first: Counted = count_deed(mut fresh, .Murder, 0.0)
+    assert first.heat == 46.0
+    let second: Counted = count_deed(mut first.deed, .OfficerKilled, first.heat)
+    // The second crime adds what is over the first, and the stars stop at the cap of the next star.
+    assert second.heat == 51.0
+    let again: Counted = count_deed(mut second.deed, .Robbery, second.heat)
+    assert again.heat == 51.0
+}
+
+test "a crime nobody reports gives no stars" {
+    let l: Level = new_level()
+    let _d: u32 = l.commit(.Murder, 1.0)
+    run(mut l, 1.0, 60.0, Vec3 {})
+    assert l.stars() == 0 && l.heat == 0.0
+}
+
+test "a caller takes time, can be scared off, and an officer cannot be stopped" {
+    let l: Level = new_level()
+    let d: u32 = l.commit(.Assault, 0.0)
+    l.call(7, d, .Assault, Vec3 {}, 0.0, 8.0, false)
+    let t: f64 = run(mut l, 0.0, 7.5, Vec3 {})
+    assert l.stars() == 0
+    run(mut l, t, 1.0, Vec3 {})
+    assert l.stars() == 1 && l.reported()
+
+    let m: Level = new_level()
+    let e: u32 = m.commit(.Assault, 0.0)
+    m.call(7, e, .Assault, Vec3 {}, 0.0, 8.0, false)
+    assert m.stop(7)
+    run(mut m, 0.0, 20.0, Vec3 {})
+    assert m.stars() == 0
+    let f: u32 = m.commit(.Assault, 20.0)
+    m.call(8, f, .Assault, Vec3 {}, 20.0, OFFICER_CALL, true)
+    assert !m.stop(8)
+    run(mut m, 20.0, 1.0, Vec3 {})
+    assert m.stars() == 1
+}
+
+test "one deed never jumps more than one star however many crimes and callers" {
+    let l: Level = new_level()
+    for before in 0..5u8 {
+        let now: f64 = before.to_f64() * 10.0
+        wave(mut l, now)
+        run(mut l, now, 5.0, Vec3 {})
+        assert l.stars() == before + 1
+    }
+}
+
+test "a trifle is forgotten in a few seconds" {
+    let l: Level = new_level()
+    let d: u32 = l.commit(.Damage, 0.0)
+    l.call(1, d, .Damage, Vec3 {}, 0.0, 0.0, false)
+    run(mut l, 0.0, 1.0, Vec3 {})
+    assert l.stars() == 0 && l.heat > 0.0
+    run(mut l, 1.0, 15.0, Vec3 {})
+    assert l.heat == 0.0
+}
+
+test "the search ends far away quickly and in the area only after a long time" {
+    for k in 0..2u8 {
+        let l: Level = new_level()
+        l.heat = 94.0
+        l.identify(Vec3 {}, 0.0)
+        let at: Vec3 = if k == 0 { v3(400.0, 0.0, 0.0) } else { v3(5.0, 0.0, 0.0) }
+        let t: f64 = run(mut l, 0.0, 5.0, at)
+        assert l.stars() == 3
+        run(mut l, t, if k == 0 { 60.0 } else { 150.0 }, at)
+        assert l.stars() == 0 && !l.has_lead
+    }
+}
+
+test "the police send one car for one star, two for two or three, and three for more" {
+    assert wanted_units(0) == 0 && wanted_units(1) == 1 && wanted_units(2) == 2 && wanted_units(3) == 2
+    assert wanted_units(4) == 3 && wanted_units(5) == 3
+}
+
+test "with no road in the city there is nowhere to spawn a police car" {
+    let b: Board = new_board(4)
+    let s: State = State { level: new_level(), units: [], dice: dice(1), seen: 0, next_spawn: 0.0, weapon_at: NEVER }
+    let spot: Option<Vec3> = spawn_spot(mut s, b)
+    assert spot.is_none()
+}

@@ -1,0 +1,148 @@
+// What a crime weighs, and how deeds add up to stars. Port of crates/oc-police/src/crimes.rs.
+namespace oc.police
+
+@derive(Copy, Eq)
+pub enum Offence {
+    CarTheft
+    /// One star, just so; a second one the same day is no more than that. Only a bicycle is taken this way.
+    CycleTheft
+    CarJacking
+    Assault
+    Murder
+    OfficerHurt
+    OfficerKilled
+    ShotFired
+    WeaponShown
+    HitAndRun
+    Robbery
+    Damage
+    Burglary
+    Shoplifting
+    /// Breaking free of the handcuffs.
+    Resisting
+}
+
+/// A second caller about a crime that is already known adds this share of its heat.
+pub const FOLLOW_UP: f32 = 0.15
+/// What somebody does within this many seconds is one deed: one bullet that is a shot, a wound and a death counts once.
+pub const ONE_ACT: f64 = 2.0
+pub const MAX_HEAT: f32 = 230.0
+
+/// The heat at which the first, second, ... of the five stars comes on: 20, 52, 94, 146, 205.
+pub fn star_at(n: u8) -> f32 {
+    if n == 0 { 20.0 } else if n == 1 { 52.0 } else if n == 2 { 94.0 } else if n == 3 { 146.0 } else { 205.0 }
+}
+
+pub fn stars_of(heat: f32) -> u8 {
+    let n: u8 = 0
+    while n < 5 && heat >= star_at(n) {
+        n += 1
+    }
+    n
+}
+
+/// The police's word for it. `Damage` and `CycleTheft` are small.
+pub fn offence_of(k: CrimeKind) -> Offence {
+    match k {
+        .CarTheft => .CarTheft,
+        .CarJacking => .CarJacking,
+        .Assault => .Assault,
+        .Murder => .Murder,
+        .OfficerHurt => .OfficerHurt,
+        .OfficerKilled => .OfficerKilled,
+        .ShotFired => .ShotFired,
+        .WeaponShown => .WeaponShown,
+        .HitAndRun => .HitAndRun,
+        .Robbery => .Robbery,
+        .Damage => .Damage,
+        .Burglary => .Burglary,
+        .Shoplifting => .Shoplifting,
+    }
+}
+
+pub fn Offence.heat(o: Offence) -> f32 {
+    match o {
+        .CarTheft | .Burglary => 27.0,
+        .CycleTheft | .Shoplifting => 20.0,
+        .CarJacking => 36.0,
+        .Assault | .HitAndRun => 22.0,
+        .Murder => 46.0,
+        .OfficerHurt => 53.0,
+        .OfficerKilled => 70.0,
+        .ShotFired => 24.0,
+        .WeaponShown => 21.0,
+        .Robbery => 56.0,
+        .Damage => 6.0,
+        .Resisting => 32.0,
+    }
+}
+
+/// Officers draw on somebody who did this.
+pub fn Offence.armed(o: Offence) -> bool {
+    match o {
+        .Murder | .OfficerHurt | .OfficerKilled | .ShotFired | .Robbery => true,
+        _ => false,
+    }
+}
+
+/// One bit per offence, so that a deed can keep the list of its offences in one number.
+pub fn Offence.bit(o: Offence) -> u32 {
+    match o {
+        .CarTheft => 1,
+        .CycleTheft => 2,
+        .CarJacking => 4,
+        .Assault => 8,
+        .Murder => 16,
+        .OfficerHurt => 32,
+        .OfficerKilled => 64,
+        .ShotFired => 128,
+        .WeaponShown => 256,
+        .HitAndRun => 512,
+        .Robbery => 1024,
+        .Damage => 2048,
+        .Burglary => 4096,
+        .Shoplifting => 8192,
+        .Resisting => 16384,
+    }
+}
+
+/// One thing somebody did, with every crime it was. It counts as the worst it was, and never brings more than one star.
+@derive(Copy)
+pub struct Deed {
+    pub id: u32
+    pub began: f64
+    pub has: u32
+    /// Heat it has added so far.
+    pub counted: f32
+    /// Whether `before` is known yet: the stars before its first crime counted.
+    pub known: bool
+    pub before: u8
+}
+
+@derive(Copy)
+pub struct Counted {
+    pub deed: Deed
+    pub heat: f32
+}
+
+pub fn new_deed(id: u32, began: f64) -> Deed {
+    Deed { id, began, has: 0, counted: 0.0, known: false, before: 0 }
+}
+
+/// The heat after the police learn that this deed was `o`.
+pub fn count_deed(mut d: Deed, o: Offence, heat: f32) -> Counted {
+    if !d.known {
+        d.known = true
+        d.before = stars_of(heat)
+    }
+    let full: f32 = o.heat()
+    let add: f32 = if d.counted < full { full - d.counted } else { full * FOLLOW_UP }
+    d.counted = d.counted.max(full)
+    let after: f32 = heat + add
+    if (o == .OfficerKilled || o == .Resisting) && d.before < 5 {
+        after = after.max(star_at(d.before))
+    }
+    let cap: f32 = if d.before < 4 { star_at(d.before + 1) - 1.0 } else { MAX_HEAT }
+    let top: f32 = after.min(cap)
+    Counted { deed: d, heat: top.max(heat) }
+}

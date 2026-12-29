@@ -1,12 +1,270 @@
-// Crimes, the wanted level, officers and arrests.
-// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+// Crimes, the wanted level, officers and arrests. Port of crates/oc-police (crimes.rs, wanted.rs, plugin/units.rs, plugin/officers.rs),
+// cut down. See docs/ARRESTS.md for the rules and what is left out. Files: crimes.blood (the tables), level.blood (the picture of the
+// player), units.blood (one car and its officer), this file (messages, spawning and the board).
+//
+//   think: the police learn what landed, write `b.wanted`, and move their units.
+//   react: crimes from the messages, new cars and officers, both made by messages.
+//   draw:  nothing: the cars and people are drawn by the vehicle and figure systems.
 namespace oc.police
 
+/// An officer on foot this close sees the player.
+const SIGHT: f32 = 25.0
+/// A held gun in sight of an officer within this many metres is a crime, once in this many seconds.
+const SEEN_WEAPON: f32 = 30.0
+const WEAPON_GAP: f64 = 5.0
+/// A new car comes out of sight this far from the player, and no sooner than this many seconds after the last one.
+const SPAWN_NEAR: f32 = 70.0
+const SPAWN_FAR: f32 = 120.0
+const SPAWN_GAP: f64 = 4.0
+/// Callers: civilians this close to a crime may call (three at most), an officer this close calls at once.
+const WITNESS_REACH: f32 = 35.0
+const MAX_WITNESSES: u64 = 3
+const OFFICER_REACH: f32 = 30.0
+
 pub struct State {
+    pub level: Level
+    pub units: Vec<Unit>
+    pub dice: Dice
     pub seen: u64
+    pub next_spawn: f64
+    pub weapon_at: f64
 }
 
-pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
-pub fn think(mut s: State, mut b: Board) {}
-pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } {
+    State { level: new_level(), units: [], dice: dice(0x0901), seen: 0, next_spawn: 0.0, weapon_at: NEVER }
+}
+
+/// The colour of the police cars, from the Bevy game's 0xRRGGBB.
+fn paint() -> u32 { hex(0x1C2642) }
+
+/// Whether some officer on foot is close enough to see the player.
+fn officer_sees(b: Board, there: Vec3) -> bool {
+    for p in b.people {
+        if p.role == .Officer && p.owner == .Police && !p.dead && p.at.dist(there) < SIGHT {
+            if b.solids.sees(p.at.add(v3(0.0, 1.6, 0.0)), there.add(v3(0.0, 1.0, 0.0))) {
+                return true
+            }
+        }
+    }
+    false
+}
+
+fn officer_near(b: Board, at: Vec3, reach: f32) -> bool {
+    for p in b.people {
+        if p.role == .Officer && p.owner == .Police && !p.dead && p.at.dist(at) <= reach {
+            return true
+        }
+    }
+    false
+}
+
+fn is_officer(b: Board, id: u32) -> bool {
+    let found: Option<u64> = b.person_index(id)
+    if found is .Some(i) {
+        return b.people[i].role == .Officer
+    }
+    false
+}
+
+fn person_at(b: Board, id: u32) -> Vec3 {
+    let found: Option<u64> = b.person_index(id)
+    if found is .Some(i) {
+        return b.people[i].at
+    }
+    b.player_at()
+}
+
+/// The crime is known to the police from `at`: the deed counts once, and whoever saw it calls.
+fn report(mut s: State, b: Board, o: Offence, at: Vec3, now: f64) {
+    let deed: u32 = s.level.commit(o, now)
+    let witnesses: u64 = 0
+    for p in b.people {
+        if p.dead || p.id == b.player {
+            continue
+        }
+        if p.role == .Officer {
+            if p.at.dist(at) <= OFFICER_REACH {
+                s.level.call(p.id.to_u64(), deed, o, at, now, OFFICER_CALL, true)
+            }
+        } else if p.owner != .Police && p.at.dist(at) <= WITNESS_REACH && witnesses < MAX_WITNESSES {
+            witnesses += 1
+            let secs: f64 = s.dice.between(3.0, 8.0).to_f64()
+            s.level.call(p.id.to_u64(), deed, o, at, now, secs, false)
+        }
+    }
+}
+
+/// Crimes from the messages. Only what the player does counts; the police learn of it through callers and officers.
+fn read_crimes(mut s: State, mut b: Board, now: f64) {
+    let me: u32 = b.player
+    for m in b.read(mut s.seen) {
+        match m {
+            .Crime { kind, by, victim: _, at } => {
+                if by == me {
+                    report(mut s, b, offence_of(kind), at, now)
+                }
+            }
+            .GotIn { who, car, seat: _, pulled_out } => {
+                let found: Option<u64> = b.car_index(car)
+                if who == me && found is .Some(ci) && b.cars[ci].keeper == .Civilian {
+                    let o: Offence = if pulled_out != 0 { .CarJacking } else { .CarTheft }
+                    let at: Vec3 = b.cars[ci].at
+                    report(mut s, b, o, at, now)
+                }
+            }
+            .Fired { by, from, to: _, hit: _ } => {
+                if by == me {
+                    report(mut s, b, .ShotFired, from, now)
+                }
+            }
+            .Struck { who: _, car, speed: _, at } => {
+                if car != 0 && car == b.my_car() {
+                    report(mut s, b, .HitAndRun, at, now)
+                }
+            }
+            .Hurt { who, by, amount: _, how: _, at, push: _ } => {
+                if by == me && who != me {
+                    let o: Offence = if is_officer(b, who) { .OfficerHurt } else { .Assault }
+                    report(mut s, b, o, at, now)
+                }
+            }
+            .Died { who, by, how: _ } => {
+                if by == me && who != me {
+                    let o: Offence = if is_officer(b, who) { .OfficerKilled } else { .Murder }
+                    let at: Vec3 = person_at(b, who)
+                    report(mut s, b, o, at, now)
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The suspect takes the player in: to the station, fined, and the case is over.
+fn take_in(mut s: State, mut b: Board, now: f64) {
+    let fine: i64 = fine_for(s.level.stars())
+    let me: u32 = b.player
+    b.send(.Teleport { who: me, at: station(), yaw: 0.0 })
+    b.send(.Pay { amount: 0 - fine, why: "Fine" })
+    b.send(.Setback { arrested: true })
+    let text: str = "Arrested · fine $$$fine"
+    b.notice(text)
+    s.level.clear(now)
+    for i in 0..s.units.len() {
+        s.units[i].phase = .Leaving
+    }
+}
+
+/// Every unit takes its step; the one that takes the player in does the arrest.
+fn act_units(mut s: State, mut b: Board, now: f64) {
+    let there: Vec3 = b.player_at()
+    let aim: Vec3 = if s.level.known() || !s.level.has_lead { there } else { s.level.lead }
+    let stars: u8 = s.level.stars()
+    let known: bool = s.level.known()
+    let kept: Vec<Unit> = []
+    let arrest: bool = false
+    for i in 0..s.units.len() {
+        let cur: Unit = s.units[i]
+        let u: Unit = unit_step(mut b, mut cur, there, aim, stars, known, now)
+        if u.arrest {
+            arrest = true
+        }
+        if !u.gone {
+            kept.push(u)
+        }
+    }
+    s.units = kept
+    if arrest {
+        take_in(mut s, mut b, now)
+    }
+}
+
+/// A spot on a road, out of the picture, that is 70 to 120 m from the player. Nothing when none of twelve tries finds one.
+fn spawn_spot(mut s: State, b: Board) -> Option<Vec3> {
+    let there: Vec3 = b.player_at()
+    let eye: Vec3 = b.view.eye
+    let fwd: Vec3 = b.view.forward
+    for _ in 0..12u32 {
+        let ang: f32 = s.dice.between(0.0, TAU)
+        let dist: f32 = s.dice.between(SPAWN_NEAR, SPAWN_FAR)
+        let at: Vec3 = v3(there.x + ang.sin() * dist, 0.0, there.z + ang.cos() * dist)
+        if unseen_by(eye, fwd, at) && on_road(b, at) {
+            return .Some(at)
+        }
+    }
+    .None
+}
+
+/// How many police cars there are for the stars: one for one star, two for two or three, three for more.
+fn wanted_units(stars: u8) -> u64 {
+    if stars == 0 { 0 } else if stars == 1 { 1 } else if stars <= 3 { 2 } else { 3 }
+}
+
+/// A new car, out of sight, when the police know of the player and there are fewer than the stars ask for.
+fn spawn_units(mut s: State, mut b: Board, now: f64) {
+    let stars: u8 = s.level.stars()
+    if stars == 0 || now < s.next_spawn || !(s.level.known() || s.level.reported()) {
+        return
+    }
+    if s.units.len() >= wanted_units(stars) {
+        return
+    }
+    let spot: Option<Vec3> = spawn_spot(mut s, b)
+    let .Some(at) = spot else {
+        return
+    }
+    let there: Vec3 = b.player_at()
+    let id: u32 = b.new_id()
+    let model: u32 = b.model_index("police_saloon")
+    let yaw: f32 = yaw_of(there.x - at.x, there.z - at.z)
+    b.send(.MakeCar { car: Car { id, owner: .Police, keeper: .Police, model, paint: paint(), at, yaw, siren: true } })
+    s.units.push(new_unit(id, now))
+    s.next_spawn = now + SPAWN_GAP
+}
+
+/// The officer of a car that has stopped gets out, on the kerb beside it.
+fn spawn_officers(mut s: State, mut b: Board) {
+    for i in 0..s.units.len() {
+        let u: Unit = s.units[i]
+        if u.phase != .Stopped || u.officer != 0 {
+            continue
+        }
+        let found: Option<u64> = b.car_index(u.car)
+        if found is .Some(ci) {
+            let c: Car = b.cars[ci]
+            let id: u32 = b.new_id()
+            let at: Vec3 = c.at.add(right_of(c.yaw).scale(2.0)).with_y(0.0)
+            let seed: u32 = s.dice.roll()
+            b.send(.MakePerson { person: Person { id, owner: .Police, role: .Officer, seed, at, yaw: c.yaw } })
+            s.units[i].officer = id
+        }
+    }
+}
+
+pub fn think(mut s: State, mut b: Board) {
+    let now: f64 = b.clock.seconds
+    let there: Vec3 = b.player_at()
+    let seen: bool = officer_sees(b, there)
+    let dt: f32 = b.clock.dt
+    s.level.tick(now, dt, there, seen)
+    b.wanted.stars = s.level.stars()
+    b.wanted.seen = seen
+    b.wanted.known = s.level.known()
+    b.wanted.last_known = if s.level.has_lead { s.level.lead } else { Vec3 {} }
+    b.wanted.cooling = s.level.cooling
+    act_units(mut s, mut b, now)
+}
+
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    let now: f64 = b.clock.seconds
+    read_crimes(mut s, mut b, now)
+    let there: Vec3 = b.player_at()
+    if b.held.threatens() && now - s.weapon_at >= WEAPON_GAP && officer_near(b, there, SEEN_WEAPON) {
+        s.weapon_at = now
+        report(mut s, b, .WeaponShown, there, now)
+    }
+    spawn_units(mut s, mut b, now)
+    spawn_officers(mut s, mut b)
+}
+
 pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}

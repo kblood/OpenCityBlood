@@ -1,0 +1,235 @@
+// The police's picture of the player: heat, the calls on their way, the trail and the cooling. Port of crates/oc-police/src/wanted.rs,
+// cut down: no clothes, no cars to describe, no dogs, no rings to search. See docs/ARRESTS.md for what the police do with stars.
+namespace oc.police
+
+/// The searched area round the last lead: radius at the lead, its growth a second, and its limit (the Bevy numbers times 2.2).
+const AREA_START: f32 = 88.0
+const AREA_GROW: f32 = 1.32
+const AREA_MAX: f32 = 220.0
+/// The ring outside the area reaches this much further.
+const WIDE: f32 = 1.6
+/// A sighting identifies the suspect for this long.
+const HOLD: f64 = 0.35
+/// For this long after a report nothing cools: a car is on its way.
+const REPORT_STALE: f64 = 30.0
+/// The trail goes cold after this many seconds, and one more for every 20 of heat.
+const QUIET: f32 = 12.0
+const COOL_RATE: f32 = 20.0
+/// Hiding inside the area works as well, but only after this long, and four times slower.
+const HIDE_AFTER: f64 = 30.0
+/// How fast the trail goes cold in the ring round the area, where they may still come past.
+const RING_RATE: f32 = 0.6
+/// An officer needs this long to call in what they saw.
+pub const OFFICER_CALL: f64 = 0.32
+const MAX_CALLS: u64 = 24
+const MAX_DEEDS: u64 = 32
+/// "Never": a time far in the past.
+pub const NEVER: f64 = -1000000.0
+
+/// Somebody on their way to telling the police. It counts when it `lands`.
+@derive(Copy)
+pub struct Call {
+    pub who: u64
+    pub offence: Offence
+    pub at: Vec3
+    pub lands: f64
+    /// From an officer: it cannot be stopped.
+    pub official: bool
+    pub deed: u32
+}
+
+pub struct Level {
+    pub heat: f32
+    pub deeds: Vec<Deed>
+    pub calls: Vec<Call>
+    pub next_deed: u32
+    pub has_lead: bool
+    /// The last place the police know of.
+    pub lead: Vec3
+    pub lead_at: f64
+    pub reported_at: f64
+    pub identified_at: f64
+    /// 0 to 1 while they lose track; the stars go at 1.
+    pub cooling: f32
+    pub now: f64
+}
+
+pub fn new_level() -> Level {
+    Level {
+        heat: 0.0, deeds: [], calls: [], next_deed: 0, has_lead: false, lead: Vec3 {}, lead_at: NEVER, reported_at: NEVER,
+        identified_at: NEVER, cooling: 0.0, now: 0.0,
+    }
+}
+
+pub fn Level.stars(l: Level) -> u8 { stars_of(l.heat) }
+
+/// An officer has the suspect in sight and knows who it is.
+pub fn Level.known(l: Level) -> bool { l.stars() > 0 && l.now - l.identified_at <= HOLD }
+
+/// Somebody has called it in, and nobody is there yet.
+pub fn Level.reported(l: Level) -> bool { l.reported_at > NEVER }
+
+/// The radius of the searched area: it grows with the time since the last lead.
+pub fn Level.radius(l: Level) -> f32 {
+    let age: f32 = if l.now > l.lead_at { (l.now - l.lead_at).to_f32() } else { 0.0 }
+    let r: f32 = AREA_START + AREA_GROW * age
+    r.min(AREA_MAX)
+}
+
+pub fn Level.in_area(l: Level, at: Vec3) -> bool {
+    l.has_lead && l.lead.flat().dist(at.flat()) <= l.radius()
+}
+
+/// In the area or in the ring round it.
+pub fn Level.in_ring(l: Level, at: Vec3) -> bool {
+    l.has_lead && l.lead.flat().dist(at.flat()) <= l.radius() * WIDE
+}
+
+pub fn Level.lead_to(mut l: Level, at: Vec3, now: f64) {
+    l.lead = at
+    l.has_lead = true
+    l.lead_at = now
+    l.cooling = 0.0
+}
+
+/// The suspect did something. Nobody knows yet: only a call tells the police. Returns the deed's number.
+pub fn Level.commit(mut l: Level, o: Offence, now: f64) -> u32 {
+    let n: u64 = l.deeds.len()
+    if n > 0 && now - l.deeds[n - 1].began < ONE_ACT {
+        l.deeds[n - 1].has = l.deeds[n - 1].has | o.bit()
+        return l.deeds[n - 1].id
+    }
+    l.next_deed += 1
+    let id: u32 = l.next_deed
+    l.deeds.push(new_deed(id, now))
+    l.deeds[n].has = o.bit()
+    if l.deeds.len() > MAX_DEEDS {
+        let kept: Vec<Deed> = []
+        for i in 1..l.deeds.len() {
+            kept.push(l.deeds[i])
+        }
+        l.deeds = kept
+    }
+    id
+}
+
+/// `who` starts to tell the police and is done in `seconds`. Calling again about the same thing can only make it sooner.
+pub fn Level.call(mut l: Level, who: u64, deed: u32, o: Offence, at: Vec3, now: f64, seconds: f64, official: bool) {
+    let lands: f64 = now + seconds.max(0.0)
+    for i in 0..l.calls.len() {
+        if l.calls[i].who == who && l.calls[i].offence == o && l.calls[i].deed == deed {
+            if lands < l.calls[i].lands {
+                l.calls[i].lands = lands
+            }
+            return
+        }
+    }
+    if l.calls.len() < MAX_CALLS {
+        l.calls.push(Call { who, offence: o, at, lands, official, deed })
+    }
+}
+
+/// The caller was scared off, hurt or lost. Whether there was a call to stop.
+pub fn Level.stop(mut l: Level, who: u64) -> bool {
+    let kept: Vec<Call> = []
+    let before: u64 = l.calls.len()
+    for c in l.calls {
+        if c.who != who || c.official {
+            kept.push(c)
+        }
+    }
+    let after: u64 = kept.len()
+    l.calls = kept
+    after < before
+}
+
+/// An officer sees the suspect at `at` and knows who it is.
+pub fn Level.identify(mut l: Level, at: Vec3, now: f64) {
+    if l.stars() == 0 {
+        return
+    }
+    l.identified_at = now
+    l.lead_to(at, now)
+}
+
+/// The calls that land now become heat. The police go where the crime was, unless they already know who they look for.
+fn Level.land(mut l: Level, c: Call, now: f64) {
+    for i in 0..l.deeds.len() {
+        if l.deeds[i].id == c.deed {
+            let r: Counted = count_deed(mut l.deeds[i], c.offence, l.heat)
+            l.deeds[i] = r.deed
+            l.heat = r.heat.min(MAX_HEAT)
+            if !(now - l.identified_at <= HOLD && l.stars() > 0) {
+                l.lead_to(c.at, now)
+                l.reported_at = now
+            }
+            return
+        }
+    }
+}
+
+/// One step: the calls that land become heat, sightings identify, and the trail cools. `at` is where the player is.
+pub fn Level.tick(mut l: Level, now: f64, dt: f32, at: Vec3, seen: bool) {
+    l.now = now
+    let all: Vec<Call> = []
+    for c in l.calls {
+        all.push(c)
+    }
+    l.calls = []
+    for c in all {
+        if c.lands <= now {
+            l.land(c, now)
+        } else {
+            l.calls.push(c)
+        }
+    }
+    if l.stars() == 0 {
+        // Small things are forgotten.
+        l.heat = (l.heat - 0.5 * dt).max(0.0)
+        l.has_lead = false
+        l.cooling = 0.0
+        return
+    }
+    if seen {
+        l.identify(at, now)
+    }
+    l.know(now, dt, at)
+}
+
+/// The trail cools while nobody sees the suspect, faster far away from the area.
+pub fn Level.know(mut l: Level, now: f64, dt: f32, at: Vec3) {
+    if l.known() {
+        l.cooling = 0.0
+        l.reported_at = NEVER
+        return
+    }
+    if l.reported() && now - l.reported_at < REPORT_STALE {
+        return
+    }
+    let away: bool = !l.in_area(at)
+    let unseen: f64 = now - l.lead_at
+    let rate: f32 = if away {
+        if l.in_ring(at) { RING_RATE } else { 1.0 }
+    } else if unseen > HIDE_AFTER {
+        0.25
+    } else {
+        0.0
+    }
+    l.cooling += rate * dt / (QUIET + l.heat / COOL_RATE)
+    if l.cooling >= 1.0 {
+        l.clear(now)
+    }
+}
+
+/// Everything is forgotten, the calls on their way too.
+pub fn Level.clear(mut l: Level, now: f64) {
+    l.heat = 0.0
+    l.deeds = []
+    l.calls = []
+    l.has_lead = false
+    l.lead_at = NEVER
+    l.reported_at = NEVER
+    l.identified_at = NEVER
+    l.cooling = 0.0
+    l.now = now
+}
