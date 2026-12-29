@@ -2,55 +2,6 @@
 // main loop may need this service: the game rules stay pure and testable.
 namespace oc.host
 
-/// One mesh vertex. `mat` picks the surface look in the shader (see the MAT_ constants).
-@repr(C)
-@derive(Copy)
-pub struct Vertex {
-    pub px: f32
-    pub py: f32
-    pub pz: f32
-    pub nx: f32
-    pub ny: f32
-    pub nz: f32
-    pub color: u32
-    pub u: f32
-    pub v: f32
-    pub mat: u32
-}
-
-pub const MAT_PLAIN: u32 = 0
-pub const MAT_ASPHALT: u32 = 1
-/// Windows drawn from uv: u along the wall in metres, v height above the ground in metres.
-pub const MAT_FACADE: u32 = 2
-/// Unlit, its own colour: lamps, head lights, signal lights.
-pub const MAT_EMISSIVE: u32 = 3
-pub const MAT_GRASS: u32 = 4
-pub const MAT_PAVING: u32 = 5
-pub const MAT_WATER: u32 = 6
-pub const MAT_PAINT: u32 = 7
-pub const MAT_GLASS: u32 = 8
-pub const MAT_FOLIAGE: u32 = 9
-/// Shines by itself at night: shop signs.
-pub const MAT_SIGN: u32 = 10
-
-pub const DRAW_BLEND: i32 = 1
-pub const DRAW_NO_SHADOW: i32 = 2
-pub const DRAW_NO_CULL: i32 = 4
-
-/// A colour in the form the host takes: 0xAABBGGRR.
-pub fn rgb(r: u8, g: u8, b: u8) -> u32 { rgba(r, g, b, 255) }
-
-pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> u32 {
-    r.to_u32() | (g.to_u32() << 8) | (b.to_u32() << 16) | (a.to_u32() << 24)
-}
-
-/// From the 0xRRGGBB form that the city export and the Bevy game use.
-pub fn hex(rgb24: u32) -> u32 {
-    ((rgb24 >> 16) & 255) | (rgb24 & 0xFF00) | ((rgb24 & 255) << 16) | 0xFF00_0000
-}
-
-pub const WHITE: u32 = 0xFFFF_FFFF
-
 pub extern service Native {
     fn open(width: i32, height: i32, title: [u8], flags: i32) -> i32 = "oc_open";
     fn close() = "oc_close";

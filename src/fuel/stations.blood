@@ -1,0 +1,162 @@
+// Port of crates/oc-fuel/src/stations.rs: the twelve filling stations, their pumps, and what is built beside those.
+// All are the same building, turned or not. A point of a lot is `at + out * local`.
+namespace oc.fuel
+
+pub struct Station {
+    pub id: str
+    pub name: str
+    pub x: f32
+    pub z: f32
+    pub out: f32
+    /// A litre.
+    pub cents: i64
+}
+
+pub const STATION_COUNT: u64 = 12
+
+fn station(id: str, name: str, x: f32, z: f32, out: f32, cents: i64) -> Station {
+    Station { id: id.clone(), name: name.clone(), x, z, out, cents }
+}
+
+/// The dear ones are those on the way out of the town.
+pub fn stations() -> Vec<Station> {
+    [
+        station("kettle", "Kettle Corner Shop", -494.13, -562.9, -1.0, 62),
+        station("brindle-fuel", "Brindle Fuel", -97.59, -120.48, -1.0, 55),
+        station("breakwater", "Breakwater Fuel Stop", -549.19, -478.33, 1.0, 64),
+        station("key-lime-stop", "Key Lime Fuel Stop", -94.34, -562.9, -1.0, 63),
+        station("sunfish", "Sunfish Fuel Stop", -85.14, -478.33, 1.0, 60),
+        station("heron", "Heron Petrol", -256.68, -411.58, -1.0, 57),
+        station("driftwood", "Driftwood Petrol", -244.98, -332.49, 1.0, 56),
+        station("ledger", "Ledger Petrol", -374.17, -265.74, -1.0, 58),
+        station("ibis", "Ibis Fuel Stop", -77.16, -265.74, -1.0, 57),
+        station("key-lime-go", "Key Lime Fuel & Go", -452.62, -120.48, -1.0, 59),
+        station("sunray", "Sunray Gas", -535.12, -37.66, 1.0, 61),
+        station("brindle-petrol", "Brindle Petrol", -87.54, -37.66, 1.0, 54),
+    ]
+}
+
+/// The six pumps of a lot, in three islands of two.
+pub const PUMP_COUNT: u64 = 6
+fn pump_local(i: u64) -> Vec2 {
+    v2(4.0 + 6.0 * (i / 2).to_f32(), if i % 2 == 0 { 5.2 } else { 10.6 })
+}
+/// Half of a pump, which is a solid box of the city, and the height of its middle.
+pub const HALF_X: f32 = 0.375
+pub const HALF_Y: f32 = 0.8
+pub const HALF_Z: f32 = 0.275
+pub const MIDDLE: f32 = 1.16
+const ISLAND: f32 = 0.34
+/// Farther than this from the middle of the pumps there is nothing of a station that matters here.
+pub const REACH: f32 = 16.0
+
+pub fn Station.point(s: Station, x: f32, z: f32) -> Vec2 { v2(s.x + s.out * x, s.z + s.out * z) }
+/// Between the pumps.
+pub fn Station.middle(s: Station) -> Vec2 { s.point(10.0, 7.9) }
+pub fn Station.pump(s: Station, i: u64) -> Vec2 {
+    let p: Vec2 = pump_local(i)
+    s.point(p.x, p.y)
+}
+/// The middle of a pump's box.
+pub fn Station.box_of(s: Station, i: u64) -> Vec3 {
+    let p: Vec2 = s.pump(i)
+    v3(p.x, MIDDLE, p.y)
+}
+
+/// The nearest station, and how far its pumps are.
+pub fn nearest(list: Vec<Station>, p: Vec2) -> (u64, f32) {
+    let best: u64 = 0
+    let far: f32 = 1000000000.0
+    for i in 0..list.len() {
+        let d: f32 = list[i].middle().dist(p)
+        if d < far {
+            far = d
+            best = i
+        }
+    }
+    (best, far)
+}
+
+/// The pump within `reach` of a place, the nearest first.
+pub fn pump_near(s: Station, p: Vec2, reach: f32) -> Option<u64> {
+    let best: Option<u64> = .None
+    let far: f32 = reach
+    for i in 0..PUMP_COUNT {
+        let d: f32 = s.pump(i).dist(p)
+        if d < far {
+            far = d
+            best = .Some(i)
+        }
+    }
+    best
+}
+
+/// The pump within `reach` of the side of a car, the nearest first.
+pub fn pump_beside(s: Station, at: Vec2, yaw: f32, half: Vec2, reach: f32) -> Option<u64> {
+    let best: Option<u64> = .None
+    let far: f32 = reach
+    for i in 0..PUMP_COUNT {
+        let d: f32 = beside(at, yaw, half, s.pump(i))
+        if d < far {
+            far = d
+            best = .Some(i)
+        }
+    }
+    best
+}
+
+/// Which pump a shot that ended at `p` has hit: (station, pump).
+pub fn struck(list: Vec<Station>, p: Vec3) -> Option<(u64, u64)> {
+    let near: (u64, f32) = nearest(list, p.flat())
+    if near.1 > REACH { return .None }
+    for i in 0..PUMP_COUNT {
+        let d: Vec3 = p.sub(list[near.0].box_of(i))
+        if d.x.abs() <= HALF_X + 0.12 && d.y.abs() <= HALF_Y + 0.12 && d.z.abs() <= HALF_Z + 0.12 {
+            return .Some((near.0, i))
+        }
+    }
+    .None
+}
+
+/// How far `p` is from the side of a car that stands at `at`, 0 inside of it. `half` is (half width, half length).
+pub fn beside(at: Vec2, yaw: f32, half: Vec2, p: Vec2) -> f32 {
+    let way: Vec2 = p.sub(at)
+    let lx: f32 = (way.x * yaw.cos() - way.y * yaw.sin()).abs()
+    let lz: f32 = (way.x * yaw.sin() + way.y * yaw.cos()).abs()
+    v2((lx - half.x).max(0.0), (lz - half.y).max(0.0)).len()
+}
+
+/// A box of the rack or of soot.
+@derive(Copy)
+pub struct Block {
+    pub centre: Vec3
+    pub size: Vec3
+    /// 0xRRGGBB
+    pub colour: u32
+    pub solid: bool
+}
+
+/// The colour of the cans.
+pub const RED: u32 = 0xb83a2c
+
+/// On the island in the middle, between its pumps: a rack with cans, so that one sees there are some.
+pub fn rack(s: Station) -> Vec<Block> {
+    let out: Vec<Block> = []
+    let mid: Vec2 = s.point(10.0, 7.9)
+    out.push(Block { centre: v3(mid.x, ISLAND + 0.22, mid.y), size: v3(0.5, 0.44, 1.3), colour: 0x5c6470, solid: true })
+    for k in [0u32, 1, 2] {
+        let p: Vec2 = s.point(10.0, 7.9 + (k.to_f32() - 1.0) * 0.42)
+        out.push(Block { centre: v3(p.x, ISLAND + 0.64, p.y), size: v3(0.18, 0.4, 0.32), colour: RED, solid: false })
+        out.push(Block { centre: v3(p.x, ISLAND + 0.86, p.y), size: v3(0.05, 0.05, 0.18), colour: 0x222428, solid: false })
+    }
+    out
+}
+
+/// Soot round a pump that has burnt out. Only paint: the city's own box is what one runs into.
+pub fn soot(s: Station, pump: u64) -> Vec<Block> {
+    let at: Vec3 = s.box_of(pump)
+    [
+        Block { centre: at, size: v3(HALF_X * 2.0 + 0.05, HALF_Y * 2.0 + 0.05, HALF_Z * 2.0 + 0.05), colour: 0x1b1a19, solid: false },
+        Block { centre: v3(at.x, ISLAND + 0.02, at.z), size: v3(1.1, 0.03, 2.2), colour: 0x262422, solid: false },
+    ]
+}

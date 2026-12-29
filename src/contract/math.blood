@@ -53,6 +53,8 @@ pub fn Vec3.with_y(a: Vec3, y: f32) -> Vec3 { Vec3 { x: a.x, y, z: a.z } }
 
 /// The unit vector on the ground that a yaw looks along.
 pub fn dir_of(yaw: f32) -> Vec3 { Vec3 { x: yaw.sin(), y: 0.0, z: yaw.cos() } }
+/// What is to the right on the screen when looking along `yaw`. So turning right LOWERS yaw, turning left raises it.
+pub fn right_of(yaw: f32) -> Vec3 { Vec3 { x: 0.0 - yaw.cos(), y: 0.0, z: yaw.sin() } }
 pub fn yaw_of(x: f32, z: f32) -> f32 { x.atan2(z) }
 
 /// The same angle between -PI and PI.

@@ -1,0 +1,427 @@
+// Port of crates/oc-fuel/src/plugin*.rs, the system: this file is the pattern every system follows.
+//
+//   pub struct State        everything the system remembers
+//   pub fn init(..)         loads data, builds meshes once
+//   pub fn think(s, b)      every step before things move: read the player's input, set pedals, offer prompts
+//   pub fn react(s, b)      every step after things moved: read messages, answer them
+//   pub fn draw(s, b, ..)   once a frame: put meshes, lights and HUD parts into the scene
+//
+// Not ported: mending engine and tyres at a pump (no engine or tyre damage in this version yet),
+// and tanks in the save (they need the fleet numbers of the economy).
+namespace oc.fuel
+
+const RANK: u8 = 6
+/// The hose reaches so far from a pump to the side of a car.
+const HOSE: f32 = 3.0
+/// So near one stands at a pump, or at a car to pour.
+const BESIDE: f32 = 2.0
+/// Whoever walks farther than this from the pump has hung the hose up.
+const LEAVES: f32 = 6.5
+const STANDS: f32 = 0.6
+const PUFF: f64 = 0.12
+const SEEN: f32 = 130.0
+const CRIME: f64 = 10.0
+/// A car that somebody drove until now is not full, and never nearly empty.
+const LEFT_LOW: f32 = 0.35
+const LEFT_HIGH: f32 = 0.95
+
+@derive(Copy)
+pub struct Tank {
+    pub litres: f32
+    pub full: f32
+    /// What the player has been told of it (a `level`).
+    pub told: u8
+}
+pub fn Tank.share(t: Tank) -> f32 { t.litres / t.full }
+
+@derive(Copy)
+pub struct Hose {
+    pub car: u32
+    pub station: u64
+    pub pump: u64
+    pub filling: Filling
+}
+
+pub struct State {
+    pub tanks: Map<u32, Tank>
+    pub dice: Dice
+    /// A mission runs: it is hard enough without this.
+    pub mission: str
+    pub hose: Option<Hose>
+    pub can: bool
+    pub poured: f32
+    pub fires: Fires
+    pub puff: f64
+    pub crime: f64
+    pub seen: u64
+    /// The mesh of each station's rack, and of its soot (0 for none).
+    pub racks: Vec<u32>
+    pub sooty: Vec<u32>
+    pub built: bool
+    /// The gauge to show, negative when there is none.
+    pub gauge: f32
+    /// How far the pouring is, negative when not pouring.
+    pub pouring: f32
+}
+
+pub fn new_state() -> State {
+    State {
+        tanks: Map.new(), dice: dice(0xf0e1), mission: "", hose: .None, can: false, poured: 0.0, fires: new_fires(),
+        puff: -1000.0, crime: -1000.0, seen: 0, racks: [], sooty: [], built: false, gauge: -1.0, pouring: -1.0,
+    }
+}
+
+fn blocks_mesh(blocks: Vec<Block>) -> MeshData {
+    let m: MeshData = new_mesh()
+    for k in blocks {
+        m.block(k.centre, k.size, 0.0, 0.0, hex(k.colour), MAT_PLAIN, false)
+    }
+    m
+}
+
+/// Builds the racks (mesh and collision) and puts the stations on the map.
+pub fn init(mut b: Board, mut lib: Library) -> State {
+    let s: State = new_state()
+    for i in 0..STATION_COUNT {
+        let blocks: Vec<Block> = rack(s.fires.places[i])
+        for k in blocks {
+            if k.solid { let _id: u32 = b.solids.add(obb(k.centre, k.size, 0.0, 0.0, .Solid)) }
+        }
+        s.racks.push(lib.add(blocks_mesh(blocks)))
+        s.sooty.push(0)
+        let mid: Vec2 = s.fires.places[i].middle()
+        let id: str = s.fires.places[i].id.clone()
+        b.set_blip("fuel/$id", v3(mid.x, 0.2, mid.y), .Fuel, false)
+    }
+    s
+}
+
+/// Whether this one has a tank that anybody looks at.
+fn drinks(b: Board, c: Car) -> bool {
+    let pedalled: bool = c.model.to_u64() < b.models.len() && b.models[c.model.to_u64()].bike && drink(b.models[c.model.to_u64()].id).litres == 60.0
+    let lent: bool = match c.owner {
+        .Missions | .Encounters | .Errands | .Transit => true,
+        _ => false,
+    }
+    !pedalled && c.kind == .Road && c.keeper != .Story && !lent
+}
+
+fn model_id(b: Board, c: Car) -> str {
+    if c.model.to_u64() < b.models.len() { b.models[c.model.to_u64()].id.clone() } else { "" }
+}
+
+/// The engine of what the player drives.
+fn runs(mut s: State, mut b: Board) {
+    s.gauge = -1.0
+    let me: Person = b.me()
+    let driven: u32 = if me.car != 0 && me.seat == 0 { me.car } else { 0 }
+    // Whoever else takes the wheel has some in a can.
+    for i in 0..b.cars.len() {
+        if b.cars[i].stalled && b.cars[i].id != driven && b.cars[i].seat0 != 0 { b.cars[i].stalled = false }
+    }
+    if driven == 0 { return }
+    if b.car_index(driven) is .Some(i) {
+        let c: Car = b.cars[i]
+        if !drinks(b, c) { return }
+        let model: str = model_id(b, c)
+        if s.tanks.lookup(driven) is .Some(old) {
+            let t: Tank = old
+            let ahead: f32 = c.speed()
+            if b.clock.dt > 0.0 && s.mission == "" && c.shape > 0.0 && t.litres > 0.0 {
+                t.litres = (t.litres - drink(model).burns(ahead, c.pedals.drive, b.clock.dt)).max(0.0)
+            }
+            let share: f32 = t.share()
+            let now_level: u8 = level(share)
+            let pulling: bool = pulls(share, b.clock.seconds)
+            if !pulling { b.cars[i].pedals.drive = pedal(c.pedals.drive, ahead) }
+            b.cars[i].stalled = !pulling
+            if now_level > t.told {
+                if now_level == 1 {
+                    let near: (u64, f32) = nearest(s.fires.places, c.at.flat())
+                    let name: str = s.fires.places[near.0].name.clone()
+                    let metres: i32 = ((near.1 / 10.0).round() * 10.0).to_i32()
+                    b.notice("Low on fuel · $name is $metres m away")
+                    b.send(.Hint { id: "fuel-low", title: "Fuel", text: "Stop beside a pump and press E. The map shows them." })
+                } else {
+                    b.notice("Out of fuel")
+                    b.send(.Hint { id: "fuel-out", title: "Out of fuel", text: "Filling stations sell cans. Hold E beside the car to pour." })
+                    b.sound("shutdown", c.at, 0.7)
+                }
+            }
+            t.told = now_level
+            s.tanks.insert(driven, t)
+            s.gauge = share
+        } else {
+            let full: f32 = drink(model).litres
+            let share: f32 = s.dice.between(LEFT_LOW, LEFT_HIGH)
+            s.tanks.insert(driven, Tank { litres: full * share, full, told: 0 })
+        }
+    }
+}
+
+fn half_of(b: Board, c: Car) -> Vec2 {
+    if c.model.to_u64() < b.models.len() {
+        let h: Vec3 = b.models[c.model.to_u64()].half
+        v2(h.x, h.z)
+    } else {
+        v2(0.9, 2.2)
+    }
+}
+
+/// The nearest standing, unwrecked car to a place, with how far its side is. Only cars with room in the tank when `room`.
+fn car_near(s: State, b: Board, p: Vec2, reach: f32, room: bool) -> u32 {
+    let best: u32 = 0
+    let far: f32 = reach
+    for c in b.cars {
+        if c.shape <= 0.0 || c.velocity.len() >= STANDS { continue }
+        if room {
+            let full: bool = if s.tanks.lookup(c.id) is .Some(t) { t.full - t.litres < WORTH } else { true }
+            if full { continue }
+        }
+        let d: f32 = beside(c.at.flat(), c.yaw, half_of(b, c), p)
+        if d < far {
+            far = d
+            best = c.id
+        }
+    }
+    best
+}
+
+/// The hose is in: fuel runs while the car stands there.
+fn hose_runs(mut s: State, mut b: Board, hose: Hose, able: bool) {
+    let h: Hose = hose
+    let me: Person = b.me()
+    let p: Vec2 = s.fires.places[h.station].pump(h.pump)
+    let on: bool = false
+    if b.car_index(h.car) is .Some(i) {
+        let c: Car = b.cars[i]
+        if able && !s.fires.is_shut(h.station) && c.velocity.len() < STANDS
+            && beside(c.at.flat(), c.yaw, half_of(b, c), p) < HOSE + 0.4 && me.at.flat().dist(p) < LEAVES {
+            if s.tanks.lookup(h.car) is .Some(old) {
+                let t: Tank = old
+                let more: f32 = h.filling.runs(t.full, t.full - t.litres, b.wallet.funds(), b.clock.dt)
+                t.litres += more
+                on = (more > 0.0 && t.full - t.litres > 0.01) || b.clock.dt == 0.0
+                s.tanks.insert(h.car, t)
+                if on && b.pressed.focus == .Game {
+                    let litres: i32 = h.filling.litres.round().to_i32()
+                    let cost: i64 = h.filling.costs()
+                    on = !b.tapped(RANK, "E  STOP · $litres L · $$$cost")
+                }
+            }
+        }
+        if !on { b.cars[i].stalled = false }
+    }
+    if on {
+        s.hose = .Some(h)
+        return
+    }
+    s.hose = .None
+    let cost: i64 = min_i64(h.filling.costs(), b.wallet.funds())
+    if cost > 0 {
+        let litres: i32 = h.filling.litres.round().to_i32()
+        b.send(.Pay { amount: 0 - cost, why: "Fuel · $litres L" })
+        b.sound("click", v3(p.x, 1.2, p.y), 0.7)
+    }
+}
+
+/// The player is at a pump, in a car or beside one. True when the key belongs to it.
+fn at_pump(mut s: State, mut b: Board) -> bool {
+    let me: Person = b.me()
+    let here: Vec2 = me.at.flat()
+    let near: (u64, f32) = nearest(s.fires.places, here)
+    if near.1 > REACH { return false }
+    let station: u64 = near.0
+    let pump: u64 = 0
+    let car: u32 = 0
+    if me.car != 0 {
+        if b.car_index(me.car) is .Some(i) {
+            let c: Car = b.cars[i]
+            if me.seat != 0 || c.velocity.len() >= STANDS { return false }
+            let found: Option<u64> = pump_beside(s.fires.places[station], c.at.flat(), c.yaw, half_of(b, c), HOSE)
+            let .Some(p) = found else { return false }
+            pump = p
+            car = c.id
+        }
+    } else {
+        let found: Option<u64> = pump_near(s.fires.places[station], here, BESIDE)
+        let .Some(p) = found else { return false }
+        pump = p
+        car = car_near(s, b, s.fires.places[station].pump(p), HOSE, false)
+    }
+    if s.fires.is_shut(station) {
+        b.prompt.offer(RANK, "SHUT AFTER THE FIRE")
+        return true
+    }
+    let cents: i64 = s.fires.places[station].cents
+    if car != 0 {
+        if s.tanks.lookup(car) is .Some(t) {
+            if t.full - t.litres >= WORTH {
+                if b.wallet.funds() <= 0 {
+                    b.prompt.offer(RANK, "NO MONEY FOR FUEL")
+                } else {
+                    let price: str = a_litre(cents)
+                    if b.tapped(RANK, "E  FILL UP · $price A LITRE") {
+                        s.hose = .Some(Hose { car, station, pump, filling: Filling { cents, litres: 0.0 } })
+                        b.sound("metal_light", me.at.add(v3(0.0, 1.0, 0.0)), 0.5)
+                    }
+                }
+                return true
+            }
+        }
+    }
+    if me.car != 0 || s.can { return false }
+    if b.wallet.funds() < CAN_COSTS {
+        b.prompt.offer(RANK, "A CAN OF FUEL COSTS $$$CAN_COSTS")
+    } else if b.tapped(RANK, "E  BUY A CAN OF FUEL · $$$CAN_COSTS") {
+        s.can = true
+        b.send(.Pay { amount: 0 - CAN_COSTS, why: "Can of fuel" })
+        b.sound("metal_light", s.fires.places[station].box_of(pump), 0.6)
+    }
+    true
+}
+
+/// Pouring the can into a car: hold E.
+fn pour(mut s: State, mut b: Board, poured: f32) {
+    let me: Person = b.me()
+    let car: u32 = car_near(s, b, me.at.flat(), BESIDE, true)
+    if car == 0 { return }
+    b.prompt.offer(RANK, "HOLD E  POUR THE CAN IN")
+    if b.prompt.text != "HOLD E  POUR THE CAN IN" || !b.pressed.holds(.Interact) { return }
+    b.pressed.eat(.Interact)
+    s.poured = poured + b.clock.dt
+    s.pouring = (s.poured / POURS).min(1.0)
+    if s.poured < POURS { return }
+    if s.tanks.lookup(car) is .Some(old) {
+        let t: Tank = old
+        t.litres = (t.litres + CAN).min(t.full)
+        s.tanks.insert(car, t)
+        s.can = false
+        s.poured = 0.0
+        s.pouring = -1.0
+        if b.car_index(car) is .Some(i) {
+            b.cars[i].stalled = false
+            b.sound("click", b.cars[i].at.add(v3(0.0, 1.0, 0.0)), 0.7)
+        }
+        let now: i32 = t.litres.round().to_i32()
+        let full: i32 = t.full.round().to_i32()
+        b.notice("The can is empty · $now of $full L in the tank")
+    }
+}
+
+fn serve(mut s: State, mut b: Board) {
+    let me: Person = b.me()
+    if me.id == 0 { return }
+    let cuffed: bool = me.act is .Cuffed
+    let able: bool = !me.dead && !cuffed && !(me.act is .HandsUp) && !(me.act is .Limp)
+    if me.dead || cuffed { s.can = false }
+    let poured: f32 = s.poured
+    s.poured = 0.0
+    s.pouring = -1.0
+    if s.hose is .Some(h) {
+        hose_runs(mut s, mut b, h, able)
+        if s.hose is .Some(_) { return }
+    }
+    if !able || b.pressed.focus != .Game { return }
+    if !at_pump(mut s, mut b) && s.can && me.car == 0 { pour(mut s, mut b, poured) }
+}
+
+pub fn think(mut s: State, mut b: Board) {
+    runs(mut s, mut b)
+    serve(mut s, mut b)
+}
+
+fn soot_mesh(s: State, station: u64) -> MeshData {
+    let blocks: Vec<Block> = []
+    for p in s.fires.pumps {
+        if p.station != station || p.phase != .Burnt { continue }
+        for k in soot(s.fires.places[station], p.pump) {
+            blocks.push(k)
+        }
+    }
+    blocks_mesh(blocks)
+}
+
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {
+    let now: f64 = b.clock.seconds
+    let here: Vec2 = b.player_at().flat()
+    let news: Vec<News> = []
+    for m in b.read(mut s.seen) {
+        match m {
+            .MissionStarted { id } => s.mission = id.clone(),
+            .MissionEnded { id, won: _ } => { if s.mission == id { s.mission = "" } },
+            .Fired { by, from: _, to, hit } => {
+                if hit == 0 {
+                    if struck(s.fires.places, to) is .Some(found) { s.fires.shot(now, found.0, found.1, by, mut news) }
+                }
+            }
+            .Blast { at, by, size } => s.fires.blast(now, at, size, by, mut news),
+            .GroundFire { at } => s.fires.flames(now, at, 0, mut news),
+            _ => {}
+        }
+    }
+    s.fires.step(now, here, mut news)
+    for n in news {
+        match n.kind {
+            .Leak | .Fire => {
+                if n.by != 0 && n.by == b.player && now - s.crime >= CRIME {
+                    s.crime = now
+                    b.send(.Crime { kind: .Damage, by: n.by, victim: 0, at: n.at })
+                }
+                if n.kind == .Leak {
+                    b.sound("metal_light", n.at, 0.8)
+                } else {
+                    b.sound("fire_start", n.at, 1.0)
+                    b.send(.Alarm { at: n.at, kind: .Blast, by: n.by, reach: 30.0 })
+                    if here.dist(n.at.flat()) < 40.0 {
+                        b.send(.Hint { id: "pump-fire", title: "Fire", text: "A burning pump blows up as a car does. Get away from it." })
+                    }
+                }
+            }
+            // Over the pump: inside its box the box itself would shelter everybody.
+            .Blast => b.send(.Blast { at: n.at.add(v3(0.0, 1.0, 0.0)), by: n.by, size: 1.0 }),
+            .Soot => {
+                lib.free(s.sooty[n.station])
+                let m: MeshData = soot_mesh(s, n.station)
+                s.sooty[n.station] = if m.indices.len() == 0 { 0 } else { lib.add(m) }
+            }
+        }
+    }
+    if s.fires.pumps.len() == 0 || now - s.puff < PUFF { return }
+    s.puff = now
+    for p in s.fires.pumps {
+        let at: Vec3 = s.fires.places[p.station].box_of(p.pump)
+        if here.dist(at.flat()) > SEEN { continue }
+        let up: Vec3 = v3(0.0, 1.0, 0.0)
+        match p.phase {
+            .Leaks => b.send(.Effect { kind: .Smoke, at: at.add(v3(0.0, 0.2, 0.0)), way: up, size: 0.35 }),
+            .Burns => {
+                b.send(.Effect { kind: .Flame, at: at.add(v3(0.0, 0.3, 0.0)), way: up, size: 1.0 })
+                b.send(.Effect { kind: .Smoke, at: at.add(up), way: up, size: 1.0 })
+            }
+            .Burnt => {}
+        }
+    }
+}
+
+/// A bar at the bottom right.
+fn bar(mut scene: Scene, y: f32, share: f32, color: u32, label: str) {
+    let x: f32 = scene.width - 230.0
+    scene.rect(x, y, 200.0, 14.0, rgba(0, 0, 0, 150))
+    scene.rect(x + 2.0, y + 2.0, 196.0 * clampf(share, 0.0, 1.0), 10.0, color)
+    scene.text_end(x - 8.0, y - 2.0, 18.0, WHITE, label)
+}
+
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {
+    let eye: Vec3 = scene.lens.eye
+    for i in 0..s.racks.len() {
+        if eye.flat().dist(s.fires.places[i].middle()) > 180.0 { continue }
+        scene.put(s.racks[i], Vec3 {}, 0.0)
+        if s.sooty[i] != 0 { scene.put(s.sooty[i], Vec3 {}, 0.0) }
+    }
+    if s.gauge >= 0.0 {
+        let color: u32 = if level(s.gauge) == 0 { rgb(230, 200, 90) } else { rgb(220, 60, 50) }
+        bar(mut scene, scene.height - 40.0, s.gauge, color, "FUEL")
+    }
+    if s.pouring >= 0.0 { bar(mut scene, scene.height - 62.0, s.pouring, rgb(90, 180, 220), "POURING") }
+}

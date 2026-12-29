@@ -1,0 +1,128 @@
+// Calls every system in its order. A new system is added here and nowhere else.
+namespace oc.app
+
+struct Systems {
+    city: oc.city.State
+    core: oc.core.State
+    vehicles: oc.vehicles.State
+    camera: oc.camera.State
+    sky: oc.sky.State
+    figures: oc.figures.State
+    hud: oc.hud.State
+    sound: oc.sound.State
+    effects: oc.effects.State
+    traffic: oc.traffic.State
+    crowd: oc.crowd.State
+    police: oc.police.State
+    combat: oc.combat.State
+    economy: oc.economy.State
+    missions: oc.missions.State
+    interiors: oc.interiors.State
+    water: oc.water.State
+    animals: oc.animals.State
+    rescue: oc.rescue.State
+    transit: oc.transit.State
+    fuel: oc.fuel.State
+}
+
+fn start(mut b: Board, mut lib: Library) -> Systems needs { std.sys.Fs } {
+    // The city first: everything else stands on it. The cars' models next, people need them.
+    let city: oc.city.State = oc.city.init(mut b, mut lib)
+    let core: oc.core.State = oc.core.init(mut b, mut lib)
+    let vehicles: oc.vehicles.State = oc.vehicles.init(mut b, mut lib)
+    let camera: oc.camera.State = oc.camera.init(mut b, mut lib)
+    let sky: oc.sky.State = oc.sky.init(mut b, mut lib)
+    let figures: oc.figures.State = oc.figures.init(mut b, mut lib)
+    let hud: oc.hud.State = oc.hud.init(mut b, mut lib)
+    let sound: oc.sound.State = oc.sound.init(mut b, mut lib)
+    let effects: oc.effects.State = oc.effects.init(mut b, mut lib)
+    let traffic: oc.traffic.State = oc.traffic.init(mut b, mut lib)
+    let crowd: oc.crowd.State = oc.crowd.init(mut b, mut lib)
+    let police: oc.police.State = oc.police.init(mut b, mut lib)
+    let combat: oc.combat.State = oc.combat.init(mut b, mut lib)
+    let economy: oc.economy.State = oc.economy.init(mut b, mut lib)
+    let missions: oc.missions.State = oc.missions.init(mut b, mut lib)
+    let interiors: oc.interiors.State = oc.interiors.init(mut b, mut lib)
+    let water: oc.water.State = oc.water.init(mut b, mut lib)
+    let animals: oc.animals.State = oc.animals.init(mut b, mut lib)
+    let rescue: oc.rescue.State = oc.rescue.init(mut b, mut lib)
+    let transit: oc.transit.State = oc.transit.init(mut b, mut lib)
+    let fuel: oc.fuel.State = oc.fuel.init(mut b, mut lib)
+    Systems { city, core, vehicles, camera, sky, figures, hud, sound, effects, traffic, crowd, police, combat, economy, missions, interiors, water, animals, rescue, transit, fuel }
+}
+
+/// One fixed step: think, move, contact, react.
+fn step(mut s: Systems, mut b: Board, mut lib: Library) {
+    b.begin_frame()
+    oc.city.think(mut s.city, mut b)
+    oc.core.think(mut s.core, mut b)
+    oc.vehicles.think(mut s.vehicles, mut b)
+    oc.camera.think(mut s.camera, mut b)
+    oc.sky.think(mut s.sky, mut b)
+    oc.figures.think(mut s.figures, mut b)
+    oc.hud.think(mut s.hud, mut b)
+    oc.sound.think(mut s.sound, mut b)
+    oc.effects.think(mut s.effects, mut b)
+    oc.traffic.think(mut s.traffic, mut b)
+    oc.crowd.think(mut s.crowd, mut b)
+    oc.police.think(mut s.police, mut b)
+    oc.combat.think(mut s.combat, mut b)
+    oc.economy.think(mut s.economy, mut b)
+    oc.missions.think(mut s.missions, mut b)
+    oc.interiors.think(mut s.interiors, mut b)
+    oc.water.think(mut s.water, mut b)
+    oc.animals.think(mut s.animals, mut b)
+    oc.rescue.think(mut s.rescue, mut b)
+    oc.transit.think(mut s.transit, mut b)
+    oc.fuel.think(mut s.fuel, mut b)
+    // Core moves people, vehicles move cars, after every system has said what it wants.
+    oc.core.move_all(mut s.core, mut b)
+    oc.vehicles.move_all(mut s.vehicles, mut b)
+    oc.city.react(mut s.city, mut b, mut lib)
+    oc.core.react(mut s.core, mut b, mut lib)
+    oc.vehicles.react(mut s.vehicles, mut b, mut lib)
+    oc.camera.react(mut s.camera, mut b, mut lib)
+    oc.sky.react(mut s.sky, mut b, mut lib)
+    oc.figures.react(mut s.figures, mut b, mut lib)
+    oc.hud.react(mut s.hud, mut b, mut lib)
+    oc.sound.react(mut s.sound, mut b, mut lib)
+    oc.effects.react(mut s.effects, mut b, mut lib)
+    oc.traffic.react(mut s.traffic, mut b, mut lib)
+    oc.crowd.react(mut s.crowd, mut b, mut lib)
+    oc.police.react(mut s.police, mut b, mut lib)
+    oc.combat.react(mut s.combat, mut b, mut lib)
+    oc.economy.react(mut s.economy, mut b, mut lib)
+    oc.missions.react(mut s.missions, mut b, mut lib)
+    oc.interiors.react(mut s.interiors, mut b, mut lib)
+    oc.water.react(mut s.water, mut b, mut lib)
+    oc.animals.react(mut s.animals, mut b, mut lib)
+    oc.rescue.react(mut s.rescue, mut b, mut lib)
+    oc.transit.react(mut s.transit, mut b, mut lib)
+    oc.fuel.react(mut s.fuel, mut b, mut lib)
+}
+
+/// Once a frame.
+fn picture(mut s: Systems, b: Board, mut lib: Library, mut scene: Scene) {
+    scene.clear()
+    oc.camera.draw(mut s.camera, b, mut lib, mut scene)
+    oc.sky.draw(mut s.sky, b, mut lib, mut scene)
+    oc.city.draw(mut s.city, b, mut lib, mut scene)
+    oc.core.draw(mut s.core, b, mut lib, mut scene)
+    oc.vehicles.draw(mut s.vehicles, b, mut lib, mut scene)
+    oc.figures.draw(mut s.figures, b, mut lib, mut scene)
+    oc.sound.draw(mut s.sound, b, mut lib, mut scene)
+    oc.effects.draw(mut s.effects, b, mut lib, mut scene)
+    oc.traffic.draw(mut s.traffic, b, mut lib, mut scene)
+    oc.crowd.draw(mut s.crowd, b, mut lib, mut scene)
+    oc.police.draw(mut s.police, b, mut lib, mut scene)
+    oc.combat.draw(mut s.combat, b, mut lib, mut scene)
+    oc.economy.draw(mut s.economy, b, mut lib, mut scene)
+    oc.missions.draw(mut s.missions, b, mut lib, mut scene)
+    oc.interiors.draw(mut s.interiors, b, mut lib, mut scene)
+    oc.water.draw(mut s.water, b, mut lib, mut scene)
+    oc.animals.draw(mut s.animals, b, mut lib, mut scene)
+    oc.rescue.draw(mut s.rescue, b, mut lib, mut scene)
+    oc.transit.draw(mut s.transit, b, mut lib, mut scene)
+    oc.fuel.draw(mut s.fuel, b, mut lib, mut scene)
+    oc.hud.draw(mut s.hud, b, mut lib, mut scene)
+}

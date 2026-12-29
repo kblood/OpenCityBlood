@@ -1,0 +1,246 @@
+// Port of crates/oc-fuel/src/tests.rs, and a few of plugin/tests.rs at the level of the board.
+namespace oc.fuel
+
+test "a full tank lasts a long evening" {
+    for m in ["mote_hatch", "fire_engine", "city_bus", "wisp_scooter", "tolvan_box", "skarv_gt", "nobody_knows"] {
+        let d: Drink = drink(m)
+        assert d.litres / d.per_km() > 50.0
+        // An hour at 45 km/h with half the pedal takes no more than nine tenths of it.
+        let hour: f32 = 0.0
+        for _ in 0..3600u32 {
+            hour += d.burns(12.5, 0.5, 1.0)
+        }
+        assert hour > 0.2 * d.litres && hour < 0.95 * d.litres
+    }
+    let car: Drink = drink("mote_hatch")
+    assert car.burns(20.0, 1.0, 1.0) > car.burns(20.0, 0.0, 1.0) && car.burns(0.0, 0.0, 1.0) > 0.0
+    assert car.burns(20.0, 1.0, 0.0) == 0.0
+}
+
+fn pulling(share: f32) -> u32 {
+    let n: u32 = 0
+    for i in 0..200u32 {
+        if pulls(share, i.to_f64() * 0.05) { n += 1 }
+    }
+    n
+}
+
+test "the engine stutters with the last drops and then stops" {
+    assert pulling(1.0) == 200 && pulling(0.05) == 200 && pulling(0.0) == 0
+    let last: u32 = pulling(0.005)
+    assert last >= 60 && last < 180
+    assert level(0.5) == 0 && level(0.1) == 1 && level(0.0) == 2
+}
+
+test "a car without fuel still brakes" {
+    assert pedal(1.0, 10.0) == 0.0
+    assert pedal(-1.0, 10.0) == -1.0
+    assert pedal(-1.0, 0.0) == 0.0
+    assert pedal(1.0, -4.0) == 1.0
+}
+
+test "filling up costs what the sign says and never more than there is" {
+    let f: Filling = Filling { cents: 58, litres: 0.0 }
+    let tank: f32 = 20.0
+    let seconds: f32 = 0.0
+    while tank < 64.99 {
+        tank += f.runs(65.0, 65.0 - tank, 1000, 0.05)
+        seconds += 0.05
+        assert seconds < 15.0
+    }
+    assert (f.litres - 45.0).abs() < 0.05
+    assert f.costs() == 27
+    let g: Filling = Filling { cents: 60, litres: 0.0 }
+    for _ in 0..200u32 {
+        let _more: f32 = g.runs(65.0, 65.0, 6, 0.05)
+    }
+    assert (g.litres - 10.0).abs() < 0.01 && g.costs() == 6
+    assert Filling { cents: 60, litres: 0.0 }.costs() == 0
+    assert a_litre(58) == "$$0.58" && a_litre(105) == "$$1.05"
+}
+
+test "stations are twelve places and their pumps are found" {
+    let list: Vec<Station> = stations()
+    assert list.len() == STATION_COUNT
+    for n in 0..list.len() {
+        assert list[n].cents >= 50 && list[n].cents < 70
+        assert nearest(list, list[n].middle()).0 == n
+        for i in 0..PUMP_COUNT {
+            let p: Vec2 = list[n].pump(i)
+            assert p.dist(list[n].middle()) + 3.0 < REACH
+            let found: Option<u64> = pump_near(list[n], p.add(v2(1.0, 0.0)), 2.0)
+            assert found is .Some(k) && k == i
+            let side: Vec3 = list[n].box_of(i).add(v3(0.375, 0.3, 0.1))
+            assert struck(list, side) is .Some(hit) && hit.0 == n && hit.1 == i
+            assert struck(list, side.add(v3(1.0, 0.0, 0.0))) is .None
+        }
+    }
+    assert struck(list, Vec3 {}) is .None
+}
+
+test "how far a pump is from the side of a car" {
+    let half: Vec2 = v2(0.9, 2.2)
+    let o: Vec2 = Vec2 {}
+    assert (beside(o, 0.0, half, v2(2.9, 0.0)) - 2.0).abs() < 0.001
+    assert (beside(o, 0.0, half, v2(0.0, 4.2)) - 2.0).abs() < 0.001
+    assert (beside(o, PI / 2.0, half, v2(4.2, 0.0)) - 2.0).abs() < 0.001
+    assert (beside(o, PI / 2.0, half, v2(0.0, 2.9)) - 2.0).abs() < 0.001
+    assert beside(o, 0.3, half, v2(0.2, 0.2)) == 0.0
+    let list: Vec<Station> = stations()
+    for lane in [1.5f32, 6.9, 13.0, 18.6] {
+        let at: Vec2 = list[5].point(lane, 6.5)
+        assert pump_beside(list[5], at, 0.0, half, 2.4) is .Some(_)
+    }
+}
+
+test "the rack leaves the pumps free and soot is only paint" {
+    let list: Vec<Station> = stations()
+    for s in 0..list.len() {
+        let solid: u32 = 0
+        for k in rack(list[s]) {
+            if k.solid { solid += 1 }
+            for i in 0..PUMP_COUNT {
+                let d: Vec3 = k.centre.sub(list[s].box_of(i))
+                let free: f32 = (d.x.abs() - k.size.x / 2.0 - HALF_X).max(d.y.abs() - k.size.y / 2.0 - HALF_Y).max(d.z.abs() - k.size.z / 2.0 - HALF_Z)
+                assert free > 0.5
+            }
+        }
+        assert solid == 1
+    }
+    for k in soot(list[0], 1) {
+        assert !k.solid
+    }
+}
+
+fn count(news: Vec<News>, kind: NewsKind) -> u32 {
+    let n: u32 = 0
+    for x in news {
+        if x.kind == kind { n += 1 }
+    }
+    n
+}
+
+test "a pump leaks burns and blows up" {
+    let f: Fires = new_fires()
+    let news: Vec<News> = []
+    f.shot(0.0, 3, 2, 7, mut news)
+    assert news.len() == 1 && news[0].kind == .Leak && news[0].by == 7 && !f.is_shut(3)
+    f.shot(1.0, 3, 2, 7, mut news)
+    assert count(news, .Fire) == 1 && f.is_shut(3) && !f.is_shut(4)
+    let here: Vec2 = f.places[3].middle()
+    f.step(5.9, here, mut news)
+    assert count(news, .Blast) == 0
+    f.step(6.1, here, mut news)
+    assert count(news, .Blast) == 1 && count(news, .Soot) == 1 && f.burnt(3) == 1
+    let before: u64 = news.len()
+    f.shot(7.0, 3, 2, 7, mut news)
+    assert news.len() == before
+}
+
+test "one shot that nothing follows is forgotten" {
+    let f: Fires = new_fires()
+    let news: Vec<News> = []
+    f.shot(0.0, 3, 2, 0, mut news)
+    f.step(12.5, Vec2 {}, mut news)
+    assert f.pumps.len() == 0 && !f.is_shut(3)
+}
+
+test "three pumps burn at most and the station is mended when nobody looks" {
+    let f: Fires = new_fires()
+    let news: Vec<News> = []
+    let here: Vec2 = f.places[3].middle()
+    f.flames(0.0, f.places[3].box_of(0).add(v3(1.0, 0.0, 0.0)), 0, mut news)
+    let now: f64 = 0.0
+    let heard: u64 = 0
+    let looked: u64 = 0
+    while now < 100.0 {
+        now += 0.1
+        f.step(now, here, mut news)
+        // As the vehicles send every blast round.
+        while looked < news.len() {
+            let n: News = news[looked]
+            looked += 1
+            if n.kind == .Blast {
+                heard += 1
+                f.blast(now, n.at, 1.0, 0, mut news)
+            }
+        }
+    }
+    assert heard == 3 && count(news, .Fire) == 3 && f.burnt(3) == 3
+    f.step(400.0, here, mut news)
+    assert f.is_shut(3)
+    f.step(401.0, here.add(v2(300.0, 0.0)), mut news)
+    assert !f.is_shut(3) && f.pumps.len() == 0 && news[news.len() - 1].kind == .Soot
+}
+
+test "a blast far off or a small one lights nothing" {
+    let f: Fires = new_fires()
+    let news: Vec<News> = []
+    let at: Vec3 = f.places[3].box_of(0)
+    f.blast(0.0, at.add(v3(0.0, 0.0, 9.0)), 1.0, 0, mut news)
+    f.blast(0.0, at.add(v3(0.0, 0.0, 4.0)), 0.3, 0, mut news)
+    f.blast(0.0, at.add(v3(0.0, 20.0, 0.0)), 1.0, 0, mut news)
+    f.flames(0.0, at.add(v3(0.0, 0.0, 3.0)), 0, mut news)
+    assert news.len() == 0
+    f.blast(0.0, at.add(v3(0.0, 0.0, 4.0)), 1.0, 0, mut news)
+    assert count(news, .Fire) == 1
+}
+
+/// A board with the player at a pump of station 5 and a standing car beside them.
+fn forecourt(mut b: Board, mut s: State) -> Vec2 {
+    let p: Vec2 = s.fires.places[5].pump(0)
+    let car: Car = Car { id: 2, owner: .Core, keeper: .Player, model: 0, paint: WHITE, at: v3(p.x + 1.8, 0.0, p.y) }
+    b.cars.push(car)
+    b.people.push(Person { id: 1, owner: .Core, role: .Player, seed: 1, at: v3(p.x - 0.8, 0.0, p.y) })
+    b.player = 1
+    b.clock.dt = 0.05
+    p
+}
+
+test "driving burns fuel and an empty tank stalls the car" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    let _p: Vec2 = forecourt(mut b, mut s)
+    b.people[0].car = 2
+    b.cars[0].seat0 = 1
+    b.cars[0].velocity = v3(0.0, 0.0, 20.0)
+    think(mut s, mut b)
+    assert s.tanks.lookup(2) is .Some(_)
+    s.tanks.insert(2, Tank { litres: 0.0001, full: 60.0, told: 0 })
+    for _ in 0..3u32 {
+        b.clock.seconds += 0.05
+        b.cars[0].pedals.drive = 1.0
+        think(mut s, mut b)
+    }
+    assert b.cars[0].stalled && b.cars[0].pedals.drive == 0.0
+    assert s.gauge == 0.0
+}
+
+test "a can is bought at the pump and poured into the car" {
+    let b: Board = new_board(1)
+    let lib: Library = new_library()
+    let s: State = init(mut b, mut lib)
+    let _p: Vec2 = forecourt(mut b, mut s)
+    b.cars[0].at.x += 30.0
+    b.pressed.just.push(.Interact)
+    think(mut s, mut b)
+    assert s.can
+    let seen: u64 = 0
+    let paid: i64 = 0
+    for m in b.read(mut seen) {
+        if m is .Pay { amount, why: _ } { paid += amount }
+    }
+    assert paid == -12
+    // Away from the pumps, beside the car.
+    s.tanks.insert(2, Tank { litres: 1.0, full: 40.0, told: 2 })
+    b.people[0].at = v3(b.cars[0].at.x - 1.8, 0.0, b.cars[0].at.z)
+    b.pressed.just = []
+    b.pressed.down.push(.Interact)
+    for _ in 0..70u32 {
+        b.begin_frame()
+        think(mut s, mut b)
+    }
+    assert !s.can
+    assert s.tanks.lookup(2) is .Some(t) && t.litres == 11.0
+}

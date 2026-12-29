@@ -131,6 +131,10 @@ pub enum Msg {
     PlaySound { name: str, near: bool, at: Vec3, volume: f32, pitch: f32 }
     Effect { kind: Fx, at: Vec3, way: Vec3, size: f32 }
     SaveRequest { load: bool }
+    /// Something blows up (size 1 is a car). Vehicles answer: what it hurts, breaks and lights is theirs.
+    Blast { at: Vec3, by: u32, size: f32 }
+    /// The ground burns there.
+    GroundFire { at: Vec3 }
     // ---- facts: one system writes, anyone reads ----
     GotIn { who: u32, car: u32, seat: u8, pulled_out: u32 }
     GotOut { who: u32, car: u32 }

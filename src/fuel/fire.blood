@@ -1,0 +1,168 @@
+// Port of crates/oc-fuel/src/fire.rs. A pump that is hit does what a car's tank does: the first shot makes a hole,
+// the next one into it lights it, and some seconds later it blows up. A blast lights the pump beside it, but no more
+// than two on its account, and then the station stays shut for a while.
+namespace oc.fuel
+
+const LEAKS: f64 = 12.0
+const FUSE: f64 = 5.0
+const CHAIN_FUSE: f64 = 6.0
+const CHAIN: u8 = 2
+const LIGHTS: f32 = 6.6
+const TOUCHES: f32 = 2.0
+const MENDS: f64 = 240.0
+const AWAY: f32 = 160.0
+
+@derive(Copy, Eq)
+pub enum Phase {
+    Leaks
+    Burns
+    Burnt
+}
+
+/// A pump that is not as it should be. `by` is whoever did it (0 for nobody).
+@derive(Copy)
+pub struct Hurt {
+    pub station: u64
+    pub pump: u64
+    pub phase: Phase
+    pub until: f64
+    pub by: u32
+}
+
+@derive(Copy, Eq)
+pub enum NewsKind {
+    Leak
+    Fire
+    Blast
+    /// The soot of this station is another now.
+    Soot
+}
+
+@derive(Copy)
+pub struct News {
+    pub kind: NewsKind
+    pub at: Vec3 = Vec3 {}
+    pub by: u32 = 0
+    pub station: u64 = 0
+}
+
+@derive(Copy)
+pub struct Shut {
+    pub on: bool = false
+    pub since: f64 = 0.0
+    /// How many more of its pumps a blast may light.
+    pub left: u8 = 0
+}
+
+pub struct Fires {
+    pub places: Vec<Station>
+    pub pumps: Vec<Hurt>
+    pub shut: Vec<Shut>
+}
+
+pub fn new_fires() -> Fires {
+    let shut: Vec<Shut> = []
+    for _ in 0..STATION_COUNT {
+        shut.push(Shut {})
+    }
+    Fires { places: stations(), pumps: [], shut }
+}
+
+pub fn Fires.is_shut(f: Fires, station: u64) -> bool { f.shut[station].on }
+
+/// How many pumps of a station are burnt out.
+pub fn Fires.burnt(f: Fires, station: u64) -> u32 {
+    let n: u32 = 0
+    for p in f.pumps {
+        if p.station == station && p.phase == .Burnt { n += 1 }
+    }
+    n
+}
+
+fn Fires.find(f: Fires, station: u64, pump: u64) -> Option<u64> {
+    for i in 0..f.pumps.len() {
+        if f.pumps[i].station == station && f.pumps[i].pump == pump { return .Some(i) }
+    }
+    .None
+}
+
+fn Fires.light(mut f: Fires, station: u64, pump: u64, by: u32, until: f64, now: f64, mut news: Vec<News>) {
+    if f.find(station, pump) is .Some(i) {
+        if f.pumps[i].phase != .Leaks { return }
+        f.pumps[i].phase = .Burns
+        f.pumps[i].until = until
+        if by != 0 { f.pumps[i].by = by }
+    } else {
+        f.pumps.push(Hurt { station, pump, phase: .Burns, until, by })
+    }
+    if !f.shut[station].on { f.shut[station] = Shut { on: true, since: now, left: CHAIN } }
+    news.push(News { kind: .Fire, at: f.places[station].box_of(pump), by, station })
+}
+
+pub fn Fires.shot(mut f: Fires, now: f64, station: u64, pump: u64, by: u32, mut news: Vec<News>) {
+    if f.find(station, pump) is .Some(i) {
+        if f.pumps[i].phase == .Leaks { f.light(station, pump, by, now + FUSE, now, mut news) }
+    } else {
+        f.pumps.push(Hurt { station, pump, phase: .Leaks, until: now + LEAKS, by })
+        news.push(News { kind: .Leak, at: f.places[station].box_of(pump), by, station })
+    }
+}
+
+/// The nearest pump within `reach` that does not burn yet.
+fn Fires.whole(f: Fires, at: Vec2, reach: f32) -> Option<(u64, u64)> {
+    let best: Option<(u64, u64)> = .None
+    let far: f32 = reach
+    for s in 0..STATION_COUNT {
+        if f.places[s].middle().dist(at) >= REACH + reach { continue }
+        for i in 0..PUMP_COUNT {
+            let off: f32 = f.places[s].pump(i).dist(at)
+            if off >= far { continue }
+            if f.find(s, i) is .Some(k) {
+                if f.pumps[k].phase != .Leaks { continue }
+            }
+            far = off
+            best = .Some((s, i))
+        }
+    }
+    best
+}
+
+/// Something blew up, one of these or anything else. 1 is a car.
+pub fn Fires.blast(mut f: Fires, now: f64, at: Vec3, size: f32, by: u32, mut news: Vec<News>) {
+    if at.y >= 6.0 { return }
+    let id: Option<(u64, u64)> = f.whole(at.flat(), LIGHTS * clampf(size, 0.3, 1.5))
+    if id is .Some(found) {
+        if f.shut[found.0].on {
+            if f.shut[found.0].left == 0 { return }
+            f.shut[found.0].left -= 1
+        }
+        f.light(found.0, found.1, by, now + CHAIN_FUSE, now, mut news)
+    }
+}
+
+/// The ground burns there.
+pub fn Fires.flames(mut f: Fires, now: f64, at: Vec3, by: u32, mut news: Vec<News>) {
+    if at.y >= 3.0 { return }
+    let id: Option<(u64, u64)> = f.whole(at.flat(), TOUCHES)
+    if id is .Some(found) { f.light(found.0, found.1, by, now + FUSE, now, mut news) }
+}
+
+pub fn Fires.step(mut f: Fires, now: f64, hero: Vec2, mut news: Vec<News>) {
+    if f.pumps.len() == 0 { return }
+    for i in 0..f.pumps.len() {
+        if f.pumps[i].phase == .Burns && now >= f.pumps[i].until {
+            f.pumps[i].phase = .Burnt
+            let p: Hurt = f.pumps[i]
+            news.push(News { kind: .Blast, at: f.places[p.station].box_of(p.pump), by: p.by, station: p.station })
+            news.push(News { kind: .Soot, station: p.station })
+        }
+    }
+    f.pumps.retain { p => !(p.phase == Phase.Leaks && now >= p.until) }
+    for s in 0..STATION_COUNT {
+        if f.shut[s].on && now - f.shut[s].since > MENDS && f.places[s].middle().dist(hero) > AWAY {
+            f.shut[s] = Shut {}
+            f.pumps.retain { p => p.station != s }
+            news.push(News { kind: .Soot, station: s })
+        }
+    }
+}

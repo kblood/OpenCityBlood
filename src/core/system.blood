@@ -1,0 +1,15 @@
+// People and cars: creating and removing them, walking, getting in and out, the player's input.
+// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+namespace oc.core
+
+pub struct State {
+    pub seen: u64
+}
+
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
+pub fn think(mut s: State, mut b: Board) {}
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}
+
+/// Moves the people, after every system has thought.
+pub fn move_all(mut s: State, mut b: Board) {}

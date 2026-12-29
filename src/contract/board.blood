@@ -175,3 +175,12 @@ test "a reader sees each message once, also over frames" {
     b.send(.Saving)
     assert b.read(mut seen).len() == 1
 }
+
+/// Offers a hint line ("E  FILL UP") and answers whether the player pressed E for it this frame.
+/// The highest rank wins; one press does one thing.
+pub fn Board.tapped(mut b: Board, rank: u8, text: str) -> bool {
+    b.prompt.offer(rank, text)
+    let mine: bool = b.pressed.focus == .Game && b.prompt.text == text && b.pressed.now(.Interact)
+    if mine { b.pressed.eat(.Interact) }
+    mine
+}

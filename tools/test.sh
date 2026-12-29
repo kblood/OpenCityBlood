@@ -11,6 +11,7 @@ BLOOD="${BLOOD:-/c/Users/Caldor/AppData/Local/Programs/Blood/bin/blood.exe}"
 export PATH="$PATH:/c/Program Files/LLVM/bin"
 export BLOOD_CC="${BLOOD_CC:-C:/Program Files/LLVM/bin/clang.exe}"
 BASE="${TMPDIR:-/tmp}/oc-blood-test"
+export OC_ROOT="$(cd "$ROOT" && pwd -W 2>/dev/null || pwd)"
 mkdir -p "$BASE"
 slot=""
 for try in $(seq 1 90); do
@@ -35,6 +36,4 @@ for s in "$@"; do
   cp -r "$ROOT/src/$s" "$work/src/"
 done
 printf 'Package {\n    name: "opencity"\n    version: "0.1.0"\n}\n' > "$work/package.blood"
-# Data that tests read by a relative path.
-for s in "$@"; do [ -d "$ROOT/assets/$s" ] && mkdir -p "$work/assets" && cp -r "$ROOT/assets/$s" "$work/assets/"; done
 cd "$work" && timeout 600 "$BLOOD" test < /dev/null 2>&1

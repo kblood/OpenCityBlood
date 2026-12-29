@@ -1,0 +1,175 @@
+// The program: window, fixed step, saving. Run it from the repository folder.
+//
+// Options (for testing):
+//   --frames N       quit after N frames (and count time as 1/60 s a frame)
+//   --shot FILE.bmp  write a picture of the last frame
+//   --hidden         no window on screen
+//   --mute           no sound
+//   --hold KEY:A-B   hold a key (a letter, a digit, SPACE, SHIFT, ENTER, ESC, UP, DOWN, LEFT, RIGHT, FIRE, AIM) from frame A to B
+//   --hour H         start at this hour
+//   --at X,Z         put the player here
+//   --stats          print frame times at the end
+namespace oc.app
+
+const STEP: f32 = 1.0 / 60.0
+const SAVE_FILE: str = "opencity.sav"
+
+struct Options {
+    frames: u64
+    shot: str
+    hidden: bool
+    mute: bool
+    script: Vec<Scripted>
+    hour: f32
+    at: Option<Vec2>
+    stats: bool
+}
+
+fn key_code(name: str) -> i32 {
+    match name {
+        "SPACE" => 32, "SHIFT" => 16, "ENTER" => 13, "ESC" => 27, "TAB" => 9,
+        "UP" => 38, "DOWN" => 40, "LEFT" => 37, "RIGHT" => 39, "FIRE" => -1, "AIM" => -2,
+        _ => if name.len() == 1 { name.byte(0).to_i32() } else { 0 },
+    }
+}
+
+fn whole(s: str) -> u64 { std.num.parse_u64(s) ?? 0 }
+fn number(s: str) -> f32 { (std.num.parse_f64(s) ?? 0.0).to_f32() }
+
+fn options() -> Options needs { std.sys.Env } {
+    let o: Options = Options { frames: 0, shot: "", hidden: false, mute: false, script: [], hour: -1.0, at: .None, stats: false }
+    let args: Vec<str> = std.os.args()
+    let i: u64 = 0
+    while i < args.len() {
+        let a: str = args[i].clone()
+        let next: str = if i + 1 < args.len() { args[i + 1].clone() } else { "" }
+        match a {
+            "--frames" => { o.frames = whole(next); i += 1 }
+            "--shot" => { o.shot = next.clone(); i += 1 }
+            "--hidden" => o.hidden = true,
+            "--mute" => o.mute = true,
+            "--stats" => o.stats = true,
+            "--hour" => { o.hour = number(next); i += 1 }
+            "--at" => {
+                let parts: Vec<str> = next.split(",")
+                if parts.len() == 2 { o.at = .Some(v2(number(parts[0]), number(parts[1]))) }
+                i += 1
+            }
+            "--hold" => {
+                let parts: Vec<str> = next.split(":")
+                if parts.len() == 2 {
+                    let range: Vec<str> = parts[1].split("-")
+                    if range.len() == 2 { o.script.push(Scripted { key: key_code(parts[0]), from: whole(range[0]), to: whole(range[1]) }) }
+                }
+                i += 1
+            }
+            _ => {}
+        }
+        i += 1
+    }
+    o
+}
+
+fn save(b: Board) needs { std.sys.Fs } {
+    let text: str = std.json.encode<Map<str, str>>(b.saves)
+    try { std.sys.write_text(SAVE_FILE, text)? } catch { _ => return }
+}
+
+fn load(mut b: Board) -> bool needs { std.sys.Fs } {
+    try {
+        let text: str = std.sys.Fs.read_text(SAVE_FILE)?
+        b.saves = std.json.decode<Map<str, str>>(text)?
+        true
+    } catch { _ => false }
+}
+
+pub fn main() -> u8 needs { std.sys.Env } {
+    provide { std.sys.Host, oc.host.Native } { run(options()) }
+}
+
+fn run(o: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio, oc.host.Native } {
+    let flags: i32 = if o.hidden { 3 } else { 0 }
+    if oc.host.Native.open(1280, 720, "OpenCity Blood", flags) == 0 { return 1 }
+    defer oc.host.Native.close()
+    let mute: bool = o.mute || oc.host.Native.audio_open() == 0
+    let shown: Shown = Shown { meshes: [], textures: Map.new(), sounds: Map.new(), loops: Map.new(), mute }
+    let testing: bool = o.frames > 0
+    let t0: u64 = oc.host.Native.time_us()
+
+    let b: Board = new_board(1704)
+    let lib: Library = new_library()
+    let systems: Systems = start(mut b, mut lib)
+    if o.hour >= 0.0 { b.clock.hour = o.hour }
+    if o.at is .Some(p) { b.send(.Teleport { who: b.player, at: v3(p.x, 0.0, p.y), yaw: 0.0 }) }
+    upload(mut shown, mut lib)
+    let loaded: u64 = oc.host.Native.time_us() - t0
+
+    let binds: Vec<(i32, Action)> = bindings()
+    let was: Vec<bool> = Vec.filled<bool>(binds.len(), false)
+    let scene: Scene = new_scene(1280.0, 720.0)
+    let frame: u64 = 0
+    let last: u64 = oc.host.Native.time_us()
+    let owed: f32 = 0.0
+    let worst: u64 = 0
+    let spent: u64 = 0
+    let slow: u64 = 0
+    while oc.host.Native.pump() != 0 {
+        frame += 1
+        let now: u64 = oc.host.Native.time_us()
+        let real: u64 = now - last
+        last = now
+        if frame > 30 {
+            spent += real
+            if real > worst { worst = real }
+            if real > 20000 { slow += 1 }
+        }
+        // A test run counts its frames, so that it goes the same way every time.
+        owed += if testing { STEP } else { (real.to_f32() / 1000000.0).min(0.1) }
+        read_input(binds, o.script, frame, mut was, mut b.pressed, !testing)
+        let playing: bool = b.pressed.focus == .Game || b.pressed.focus == .Play
+        oc.host.Native.mouse_capture(if playing && !testing { 1 } else { 0 })
+        while owed >= STEP - 0.0005 {
+            owed -= STEP
+            let still: bool = b.pressed.focus == .Paused || b.filming
+            b.clock.dt = if still { 0.0 } else { STEP }
+            if !still { b.clock.seconds += STEP.to_f64() }
+            let asked: u64 = b.msg_base + b.msgs.len()
+            step(mut systems, mut b, mut lib)
+            // Saving and loading: the parts are in board.saves.
+            let from: u64 = if asked > b.msg_base { asked - b.msg_base } else { 0 }
+            let save_now: bool = false
+            let load_now: bool = false
+            for i in from..b.msgs.len() {
+                if b.msgs[i] is .SaveRequest { load } {
+                    if load { load_now = true } else { save_now = true }
+                }
+                if b.msgs[i] is .Saving { save(b) }
+            }
+            if save_now { b.send(.Saving) }
+            if load_now && load(mut b) { b.send(.Restored) }
+            // A press counts for one step, and so does the mouse's way.
+            b.pressed.just = []
+            b.pressed.look = v2(0.0, 0.0)
+        }
+        scene.width = oc.host.Native.width().to_f32()
+        scene.height = oc.host.Native.height().to_f32()
+        picture(mut systems, b, mut lib, mut scene)
+        upload(mut shown, mut lib)
+        show(mut shown, scene, b.clock.seconds.to_f32(), b.weather.wet)
+        hear(mut shown, scene)
+        if testing && frame >= o.frames && o.shot != "" { oc.host.Native.screenshot(o.shot) }
+        let draws: i32 = oc.host.Native.draw_count()
+        oc.host.Native.end()
+        if testing && frame >= o.frames {
+            if o.stats {
+                let n: u64 = if frame > 30 { frame - 30 } else { 1 }
+                let mean: u64 = spent / n
+                let load_ms: u64 = loaded / 1000
+                let worst_ms: u64 = worst / 1000
+                std.sys.Stdio.eprintln("load ${load_ms} ms, frame mean $mean us, worst $worst_ms ms, over 20 ms: $slow, draws $draws")
+            }
+            break
+        }
+    }
+    0
+}

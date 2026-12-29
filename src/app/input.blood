@@ -1,0 +1,66 @@
+// Keys to actions.
+namespace oc.app
+
+/// (Windows virtual key, action)
+fn bindings() -> Vec<(i32, Action)> {
+    let out: Vec<(i32, Action)> = [
+        (70, Action.EnterCar), (69, Action.Interact), (32, Action.Jump), (16, Action.Run), (67, Action.Crouch),
+        (82, Action.Reload), (32, Action.Handbrake), (72, Action.Horn), (76, Action.Headlights), (188, Action.RadioLast),
+        (190, Action.RadioNext), (84, Action.Phone), (77, Action.Map), (38, Action.Up), (40, Action.Down), (37, Action.Left),
+        (39, Action.Right), (87, Action.Up), (83, Action.Down), (65, Action.Left), (68, Action.Right), (13, Action.Accept),
+        (8, Action.Back), (80, Action.Pause), (27, Action.Pause), (86, Action.LookBehind), (90, Action.Camera),
+        (81, Action.SignalLeft), (88, Action.Melee), (71, Action.Block), (82, Action.Cover), (9, Action.Wheel),
+        (78, Action.NextHour), (85, Action.Unstick), (73, Action.Eat),
+    ]
+    for n in [1u8, 2, 3, 4, 5, 6, 7, 8, 9] {
+        out.push((48 + n.to_i32(), Action.Weapon(n)))
+    }
+    out
+}
+
+/// A scripted key: held from one frame up to another. Mouse buttons are -1 (left) and -2 (right).
+@derive(Copy)
+pub struct Scripted {
+    key: i32
+    from: u64
+    to: u64
+}
+
+fn scripted(list: Vec<Scripted>, key: i32, frame: u64) -> bool {
+    for k in list {
+        if k.key == key && frame >= k.from && frame < k.to { return true }
+    }
+    false
+}
+
+fn read_input(binds: Vec<(i32, Action)>, script: Vec<Scripted>, frame: u64, mut was: Vec<bool>, mut p: Pressed, live: bool)
+    needs { oc.host.Native } {
+    p.down = []
+    for i in 0..binds.len() {
+        let b: (i32, Action) = binds[i]
+        let held: bool = (live && oc.host.Native.key_down(b.0) != 0) || scripted(script, b.0, frame)
+        if held {
+            p.down.push(b.1)
+            if !was[i] { p.just.push(b.1) }
+        }
+        was[i] = held
+    }
+    let fire: bool = (live && oc.host.Native.mouse_down(0) != 0) || scripted(script, -1, frame)
+    let aim: bool = (live && oc.host.Native.mouse_down(1) != 0) || scripted(script, -2, frame)
+    if fire { p.down.push(.Fire) }
+    if aim { p.down.push(.Aim) }
+    if (live && oc.host.Native.mouse_pressed(0) != 0) || (scripted(script, -1, frame) && !scripted(script, -1, frame - 1)) { p.just.push(.Fire) }
+    if live && oc.host.Native.mouse_pressed(1) != 0 { p.just.push(.Aim) }
+    let wheel: i32 = if live { oc.host.Native.mouse_wheel() } else { 0 }
+    if wheel > 0 { p.just.push(.NextWeapon) }
+    if wheel < 0 { p.just.push(.LastWeapon) }
+    let x: f32 = 0.0
+    let y: f32 = 0.0
+    if p.holds(.Right) { x += 1.0 }
+    if p.holds(.Left) { x -= 1.0 }
+    if p.holds(.Up) { y += 1.0 }
+    if p.holds(.Down) { y -= 1.0 }
+    p.step = v2(x, y)
+    p.look = if live { v2(oc.host.Native.mouse_dx().to_f32(), oc.host.Native.mouse_dy().to_f32()) } else { v2(0.0, 0.0) }
+    p.fly = p.step
+}

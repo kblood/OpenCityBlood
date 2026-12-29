@@ -1,0 +1,12 @@
+// Crimes, the wanted level, officers and arrests.
+// Stub: not ported yet. Keep these four signatures; src/app calls them. See docs/ARCHITECTURE.md.
+namespace oc.police
+
+pub struct State {
+    pub seen: u64
+}
+
+pub fn init(mut b: Board, mut lib: Library) -> State needs { std.sys.Fs } { State { seen: 0 } }
+pub fn think(mut s: State, mut b: Board) {}
+pub fn react(mut s: State, mut b: Board, mut lib: Library) {}
+pub fn draw(mut s: State, b: Board, mut lib: Library, mut scene: Scene) {}

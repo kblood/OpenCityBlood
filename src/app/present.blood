@@ -1,0 +1,130 @@
+// Hands a scene to the host: meshes, 3D, 2D and sound.
+namespace oc.app
+
+pub struct Shown {
+    /// The host's mesh for each library id (index id - 1).
+    meshes: Vec<u32>
+    textures: Map<str, u32>
+    sounds: Map<str, u32>
+    loops: Map<str, u32>
+    mute: bool
+}
+
+fn upload(mut shown: Shown, mut lib: Library) needs { oc.host.Native } {
+    for i in 0..lib.pending.len() {
+        let id: u64 = lib.pending[i].id.to_u64()
+        while shown.meshes.len() < id {
+            shown.meshes.push(0)
+        }
+        if lib.pending[i].data.indices.len() == 0 { continue }
+        let handle: u32 = oc.host.Native.mesh(lib.pending[i].data.vertices, lib.pending[i].data.indices)
+        let path: str = lib.pending[i].data.texture.clone()
+        if path != "" {
+            if !shown.textures.contains(path) { shown.textures.insert(path.clone(), oc.host.Native.texture_load(path)) }
+            oc.host.Native.mesh_texture(handle, shown.textures.lookup(path) ?? 0)
+        }
+        shown.meshes[id - 1] = handle
+    }
+    lib.pending = []
+    for id in lib.freed {
+        if id.to_u64() <= shown.meshes.len() && shown.meshes[id.to_u64() - 1] != 0 {
+            oc.host.Native.mesh_free(shown.meshes[id.to_u64() - 1])
+            shown.meshes[id.to_u64() - 1] = 0
+        }
+    }
+    lib.freed = []
+}
+
+fn sound_id(mut shown: Shown, name: str) -> u32 needs { oc.host.Native, std.sys.Fs } {
+    if shown.sounds.lookup(name) is .Some(id) { return id }
+    let ogg: str = "assets/sound/$name.ogg"
+    let found: bool = std.sys.Fs.exists(ogg) ?? false
+    let id: u32 = if found { oc.host.Native.sound_load(ogg) } else {
+        let wav: str = "assets/sound/$name.wav"
+        oc.host.Native.sound_load(wav)
+    }
+    shown.sounds.insert(name.clone(), id)
+    id
+}
+
+fn hear(mut shown: Shown, scene: Scene) needs { oc.host.Native, std.sys.Fs } {
+    if shown.mute { return }
+    let keep: Map<str, u32> = Map.new()
+    for c in scene.sounds {
+        match c {
+            .Play { name, volume, pan, pitch } => {
+                let id: u32 = sound_id(mut shown, name)
+                let _voice: u32 = oc.host.Native.sound_play(id, volume, pan, pitch, 0)
+            }
+            .Loop { key, name, volume, pan, pitch } => {
+                if shown.loops.lookup(key) is .Some(voice) {
+                    oc.host.Native.voice_set(voice, volume, pan, pitch)
+                    keep.insert(key.clone(), voice)
+                } else {
+                    let id: u32 = sound_id(mut shown, name)
+                    keep.insert(key.clone(), oc.host.Native.sound_play(id, volume, pan, pitch, 1))
+                }
+            }
+        }
+    }
+    for key in shown.loops.keys_view() {
+        if !keep.contains(key) { oc.host.Native.voice_stop(shown.loops.lookup(key) ?? 0) }
+    }
+    shown.loops = move keep
+}
+
+fn rgb_of(c: Vec3, mut f: [f32; 30], at: u64) {
+    f[at] = c.x
+    f[at + 1] = c.y
+    f[at + 2] = c.z
+}
+
+fn show(mut shown: Shown, scene: Scene, time: f32, wet: f32) needs { oc.host.Native } {
+    let f: [f32; 30] = [0.0f32; 30]
+    rgb_of(scene.lens.eye, mut f, 0)
+    rgb_of(scene.lens.target, mut f, 3)
+    f[6] = scene.lens.fov
+    f[7] = 0.15
+    f[8] = 1800.0
+    rgb_of(scene.sky.sun.norm(), mut f, 9)
+    rgb_of(scene.sky.sun_color, mut f, 12)
+    rgb_of(scene.sky.ambient, mut f, 15)
+    rgb_of(scene.sky.top, mut f, 18)
+    rgb_of(scene.sky.horizon, mut f, 21)
+    f[24] = scene.sky.fog
+    f[25] = scene.sky.night
+    f[26] = scene.sky.cloud
+    f[27] = scene.sky.wet.max(wet)
+    f[28] = time
+    f[29] = 60.0
+    oc.host.Native.begin(f)
+    // The host takes 32 lights: the nearest ones.
+    let lights: Vec<(f32, u64)> = []
+    for i in 0..scene.lights.len() {
+        let l: Light = scene.lights[i]
+        lights.push((l.at.dist(scene.lens.target) - l.radius, i))
+    }
+    if lights.len() > 32 { lights.sort_by { a, b => if a.0 < b.0 { .Less } else if a.0 > b.0 { .Greater } else { .Equal } } }
+    for k in 0..lights.len() {
+        if k >= 32 { break }
+        let l: Light = scene.lights[lights[k].1]
+        oc.host.Native.light(l.at.x, l.at.y, l.at.z, l.color.x, l.color.y, l.color.z, l.radius)
+    }
+    for d in scene.draws {
+        if d.mesh == 0 || d.mesh.to_u64() > shown.meshes.len() { continue }
+        let handle: u32 = shown.meshes[d.mesh.to_u64() - 1]
+        if handle == 0 { continue }
+        oc.host.Native.draw(handle, d.at.x, d.at.y, d.at.z, d.yaw, d.pitch, d.roll, d.scale.x, d.scale.y, d.scale.z, d.tint, d.flags)
+    }
+    for u in scene.ui {
+        match u {
+            .Rect { x, y, w, h, color } => oc.host.Native.rect(x, y, w, h, color),
+            .Tri { a, b, c, color } => oc.host.Native.tri(a.x, a.y, b.x, b.y, c.x, c.y, color),
+            .Text { x, y, size, color, text, align } => {
+                let wide: f32 = if align == 0 { 0.0 } else { oc.host.Native.text_width(text, size) }
+                let left: f32 = if align == 1 { x - wide / 2.0 } else { x - wide }
+                oc.host.Native.text(left, y, size, color, text)
+            }
+        }
+    }
+}
