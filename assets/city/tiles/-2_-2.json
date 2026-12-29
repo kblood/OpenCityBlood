@@ -1,0 +1,1492 @@
+{
+ "schema": "opencity.city-export.v1",
+ "key": "-2_-2",
+ "i": -2,
+ "j": -2,
+ "cell": "0_0",
+ "bounds": {
+  "minX": -432,
+  "minZ": -432,
+  "maxX": -240,
+  "maxZ": -240
+ },
+ "binary": {
+  "file": "-2_-2.bin",
+  "bytes": 54992,
+  "sha256": "f6bfdc21c848bba53f45cce3eac37efc43169de69d02cc4fab5c1828199f5472",
+  "sections": {
+   "roads": {
+    "offset": 0,
+    "count": 2,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "class",
+     "street"
+    ]
+   },
+   "slabs": {
+    "offset": 96,
+    "count": 0,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "kind",
+     "block"
+    ]
+   },
+   "flats": {
+    "offset": 96,
+    "count": 178,
+    "stride": 56,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "depth",
+     "colour",
+     "kind"
+    ]
+   },
+   "boxes": {
+    "offset": 10064,
+    "count": 486,
+    "stride": 88,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "height",
+     "depth",
+     "yaw",
+     "pitch",
+     "colour",
+     "flags",
+     "facade"
+    ]
+   },
+   "trees": {
+    "offset": 52832,
+    "count": 45,
+    "stride": 48,
+    "fields": [
+     "x",
+     "z",
+     "s",
+     "yaw",
+     "species",
+     "crown"
+    ]
+   }
+  }
+ },
+ "strings": [
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.53831,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "membrane",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.3145,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "membrane",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.91253,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "membrane",
+   "wear": 0.45,
+   "trim": 0.85
+  }
+ ],
+ "blocks": [
+  {
+   "id": "paint.-2:-2",
+   "district": null,
+   "face": null,
+   "extent": [
+    -432,
+    -432,
+    -431,
+    -431
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "street.-2:-2",
+   "district": null,
+   "face": null,
+   "extent": [
+    -446.533,
+    -429.67100000000005,
+    -238.31250749932974,
+    -243.18232589825618
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  }
+ ],
+ "sites": [
+  {
+   "id": "corridor:b1_1.1",
+   "archetype": "gas-station-real",
+   "name": "Heron Petrol",
+   "district": "corridor",
+   "block": "b1_1",
+   "role": null,
+   "lot": {
+    "x": -256.6846522120992,
+    "y": 0.16,
+    "z": -411.576,
+    "yaw": 3.141592653589793
+   },
+   "bounds": {
+    "min": [
+     -281.685,
+     -434.076
+    ],
+    "max": [
+     -231.685,
+     -389.076
+    ]
+   },
+   "height": 4.5,
+   "footprint": {
+    "width": 50,
+    "depth": 45
+   },
+   "plan": {
+    "lot": [
+     50,
+     45
+    ],
+    "lotArea": 2250,
+    "building": {
+     "width": 20,
+     "depth": 14,
+     "area": 280
+    },
+    "entrance": [
+     -8.5,
+     -6
+    ],
+    "store": {
+     "width": 20,
+     "depth": 14,
+     "area": 280
+    },
+    "canopy": {
+     "width": 24,
+     "depth": 14,
+     "clear": 5
+    },
+    "pumps": 6,
+    "positions": 12
+   },
+   "storeys": [
+    {
+     "use": "retail",
+     "height": 4.5
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco-band",
+    "palette": {
+     "wall": "#cfdde6",
+     "trim": "#2e4a73",
+     "accent": "#2e4a73",
+     "glass": "#41575f",
+     "roof": "#9a978f"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "retail",
+      "y": 0,
+      "height": 4.5
+     }
+    ],
+    "totalHeight": 4.5,
+    "trims": {
+     "parapet": {
+      "height": 0.9
+     },
+     "band": {
+      "y": 3.2,
+      "height": 1.3,
+      "color": "#2e4a73"
+     },
+     "plinth": {
+      "height": 0.3
+     }
+    },
+    "roof": {
+     "kind": "flat",
+     "parapet": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "retail": 1
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       -233.685,
+       0.16,
+       -405.576
+      ],
+      "yaw": 3.142,
+      "length": 20,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 0,
+          "to": 1
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 1,
+          "to": 3.9
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 3.9,
+          "to": 6.8
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 6.8,
+          "to": 9.7
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 9.7,
+          "to": 12.6
+         },
+         {
+          "kind": "blank",
+          "width": 0.68,
+          "from": 12.6,
+          "to": 13.28
+         },
+         {
+          "kind": "entrance",
+          "width": 2.44,
+          "door": "corridor:b1_1.1:store-door",
+          "use": "slider",
+          "from": 13.28,
+          "to": 15.72
+         },
+         {
+          "kind": "blank",
+          "width": 0.68,
+          "from": 15.72,
+          "to": 16.4
+         },
+         {
+          "kind": "storefront",
+          "width": 1.4,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 16.4,
+          "to": 17.8
+         },
+         {
+          "kind": "storefront",
+          "width": 1.4,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 17.8,
+          "to": 19.2
+         },
+         {
+          "kind": "blank",
+          "width": 0.8,
+          "from": 19.2,
+          "to": 20
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       -253.685,
+       0.16,
+       -405.576
+      ],
+      "yaw": 4.712,
+      "length": 14,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 14,
+          "card": "none",
+          "from": 0,
+          "to": 14
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       -253.685,
+       0.16,
+       -391.576
+      ],
+      "yaw": 6.283,
+      "length": 20,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 20,
+          "card": "none",
+          "from": 0,
+          "to": 20
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       -233.685,
+       0.16,
+       -391.576
+      ],
+      "yaw": 1.571,
+      "length": 14,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 14,
+          "card": "none",
+          "from": 0,
+          "to": 14
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "full"
+  },
+  {
+   "id": "corridor:b1_1.2",
+   "archetype": "gas-station-real",
+   "name": "Driftwood Petrol",
+   "district": "corridor",
+   "block": "b1_1",
+   "role": null,
+   "lot": {
+    "x": -244.9772459104983,
+    "y": 0.16,
+    "z": -332.494,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     -269.977,
+     -354.994
+    ],
+    "max": [
+     -219.977,
+     -309.994
+    ]
+   },
+   "height": 4.5,
+   "footprint": {
+    "width": 50,
+    "depth": 45
+   },
+   "plan": {
+    "lot": [
+     50,
+     45
+    ],
+    "lotArea": 2250,
+    "building": {
+     "width": 20,
+     "depth": 14,
+     "area": 280
+    },
+    "entrance": [
+     -8.5,
+     -6
+    ],
+    "store": {
+     "width": 20,
+     "depth": 14,
+     "area": 280
+    },
+    "canopy": {
+     "width": 24,
+     "depth": 14,
+     "clear": 5
+    },
+    "pumps": 6,
+    "positions": 12
+   },
+   "storeys": [
+    {
+     "use": "retail",
+     "height": 4.5
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco-band",
+    "palette": {
+     "wall": "#efd2c4",
+     "trim": "#c4553f",
+     "accent": "#c4553f",
+     "glass": "#41575f",
+     "roof": "#9a978f"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "retail",
+      "y": 0,
+      "height": 4.5
+     }
+    ],
+    "totalHeight": 4.5,
+    "trims": {
+     "parapet": {
+      "height": 0.9
+     },
+     "band": {
+      "y": 3.2,
+      "height": 1.3,
+      "color": "#c4553f"
+     },
+     "plinth": {
+      "height": 0.3
+     }
+    },
+    "roof": {
+     "kind": "flat",
+     "parapet": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "retail": 1
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       -267.977,
+       0.16,
+       -338.494
+      ],
+      "yaw": 0,
+      "length": 20,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 0,
+          "to": 1
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 1,
+          "to": 3.9
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 3.9,
+          "to": 6.8
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 6.8,
+          "to": 9.7
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 9.7,
+          "to": 12.6
+         },
+         {
+          "kind": "blank",
+          "width": 0.68,
+          "from": 12.6,
+          "to": 13.28
+         },
+         {
+          "kind": "entrance",
+          "width": 2.44,
+          "door": "corridor:b1_1.2:store-door",
+          "use": "slider",
+          "from": 13.28,
+          "to": 15.72
+         },
+         {
+          "kind": "blank",
+          "width": 0.68,
+          "from": 15.72,
+          "to": 16.4
+         },
+         {
+          "kind": "storefront",
+          "width": 1.4,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 16.4,
+          "to": 17.8
+         },
+         {
+          "kind": "storefront",
+          "width": 1.4,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 17.8,
+          "to": 19.2
+         },
+         {
+          "kind": "blank",
+          "width": 0.8,
+          "from": 19.2,
+          "to": 20
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       -247.977,
+       0.16,
+       -338.494
+      ],
+      "yaw": 1.571,
+      "length": 14,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 14,
+          "card": "none",
+          "from": 0,
+          "to": 14
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       -247.977,
+       0.16,
+       -352.494
+      ],
+      "yaw": 3.142,
+      "length": 20,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 20,
+          "card": "none",
+          "from": 0,
+          "to": 20
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       -267.977,
+       0.16,
+       -352.494
+      ],
+      "yaw": -1.571,
+      "length": 14,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 14,
+          "card": "none",
+          "from": 0,
+          "to": 14
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "full"
+  },
+  {
+   "id": "corridor:b0_2.1",
+   "archetype": "gas-station-real",
+   "name": "Ledger Petrol",
+   "district": "corridor",
+   "block": "b0_2",
+   "role": null,
+   "lot": {
+    "x": -374.17114935044947,
+    "y": 0.16,
+    "z": -265.744,
+    "yaw": 3.141592653589793
+   },
+   "bounds": {
+    "min": [
+     -399.171,
+     -288.244
+    ],
+    "max": [
+     -349.171,
+     -243.244
+    ]
+   },
+   "height": 4.5,
+   "footprint": {
+    "width": 50,
+    "depth": 45
+   },
+   "plan": {
+    "lot": [
+     50,
+     45
+    ],
+    "lotArea": 2250,
+    "building": {
+     "width": 20,
+     "depth": 14,
+     "area": 280
+    },
+    "entrance": [
+     -8.5,
+     -6
+    ],
+    "store": {
+     "width": 20,
+     "depth": 14,
+     "area": 280
+    },
+    "canopy": {
+     "width": 24,
+     "depth": 14,
+     "clear": 5
+    },
+    "pumps": 6,
+    "positions": 12
+   },
+   "storeys": [
+    {
+     "use": "retail",
+     "height": 4.5
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco-band",
+    "palette": {
+     "wall": "#cfdde6",
+     "trim": "#c4553f",
+     "accent": "#c4553f",
+     "glass": "#41575f",
+     "roof": "#9a978f"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "retail",
+      "y": 0,
+      "height": 4.5
+     }
+    ],
+    "totalHeight": 4.5,
+    "trims": {
+     "parapet": {
+      "height": 0.9
+     },
+     "band": {
+      "y": 3.2,
+      "height": 1.3,
+      "color": "#c4553f"
+     },
+     "plinth": {
+      "height": 0.3
+     }
+    },
+    "roof": {
+     "kind": "flat",
+     "parapet": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "retail": 1
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       -351.171,
+       0.16,
+       -259.744
+      ],
+      "yaw": 3.142,
+      "length": 20,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 0,
+          "to": 1
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 1,
+          "to": 3.9
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 3.9,
+          "to": 6.8
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 6.8,
+          "to": 9.7
+         },
+         {
+          "kind": "storefront",
+          "width": 2.9,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 9.7,
+          "to": 12.6
+         },
+         {
+          "kind": "blank",
+          "width": 0.68,
+          "from": 12.6,
+          "to": 13.28
+         },
+         {
+          "kind": "entrance",
+          "width": 2.44,
+          "door": "corridor:b0_2.1:store-door",
+          "use": "slider",
+          "from": 13.28,
+          "to": 15.72
+         },
+         {
+          "kind": "blank",
+          "width": 0.68,
+          "from": 15.72,
+          "to": 16.4
+         },
+         {
+          "kind": "storefront",
+          "width": 1.4,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 16.4,
+          "to": 17.8
+         },
+         {
+          "kind": "storefront",
+          "width": 1.4,
+          "card": "shop",
+          "glazing": {
+           "sill": 0.45,
+           "head": 3.2
+          },
+          "from": 17.8,
+          "to": 19.2
+         },
+         {
+          "kind": "blank",
+          "width": 0.8,
+          "from": 19.2,
+          "to": 20
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       -371.171,
+       0.16,
+       -259.744
+      ],
+      "yaw": 4.712,
+      "length": 14,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 14,
+          "card": "none",
+          "from": 0,
+          "to": 14
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       -371.171,
+       0.16,
+       -245.744
+      ],
+      "yaw": 6.283,
+      "length": 20,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 20,
+          "card": "none",
+          "from": 0,
+          "to": 20
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       -351.171,
+       0.16,
+       -245.744
+      ],
+      "yaw": 1.571,
+      "length": 14,
+      "height": 4.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 4.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 14,
+          "card": "none",
+          "from": 0,
+          "to": 14
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "full"
+  }
+ ],
+ "props": [
+  {
+   "id": "lamp-679",
+   "kind": "lamp",
+   "x": -426.5,
+   "y": 0,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-680",
+   "kind": "lamp",
+   "x": -393.5,
+   "y": 0,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-681",
+   "kind": "lamp",
+   "x": -360.5,
+   "y": 0,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-682",
+   "kind": "lamp",
+   "x": -327.5,
+   "y": 0,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "hydrant-92",
+   "kind": "hydrant",
+   "x": -381.32399999999996,
+   "y": 0.16,
+   "z": -307.09400000000005,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "bin-84",
+   "kind": "bin",
+   "x": -334.328,
+   "y": 0.16,
+   "z": -307.09400000000005,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "lamp-683",
+   "kind": "lamp",
+   "x": -267.006,
+   "y": 0,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "hydrant-93",
+   "kind": "hydrant",
+   "x": -252.322,
+   "y": 0.16,
+   "z": -307.09400000000005,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "lamp-726",
+   "kind": "lamp",
+   "x": -292.911,
+   "y": 0,
+   "z": -427.67100000000005,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-727",
+   "kind": "lamp",
+   "x": -292.911,
+   "y": 0,
+   "z": -394.67100000000005,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-728",
+   "kind": "lamp",
+   "x": -292.911,
+   "y": 0,
+   "z": -361.67100000000005,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-729",
+   "kind": "lamp",
+   "x": -292.911,
+   "y": 0,
+   "z": -328.67100000000005,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "hydrant-104",
+   "kind": "hydrant",
+   "x": -308.761,
+   "y": 0.16,
+   "z": -401.683,
+   "yaw": 1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bin-99",
+   "kind": "bin",
+   "x": -308.761,
+   "y": 0.16,
+   "z": -345.543,
+   "yaw": -1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "lamp-730",
+   "kind": "lamp",
+   "x": -308.661,
+   "y": 0,
+   "z": -265.33900000000006,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "hydrant-105",
+   "kind": "hydrant",
+   "x": -308.761,
+   "y": 0.16,
+   "z": -250.65500000000003,
+   "yaw": 1.5707963267948966,
+   "level": 1
+  }
+ ],
+ "lamps": [
+  {
+   "id": "lamp-679",
+   "x": -426.5,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    -426.5,
+    5.34,
+    -305.994
+   ]
+  },
+  {
+   "id": "lamp-680",
+   "x": -393.5,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    -393.5,
+    5.34,
+    -305.994
+   ]
+  },
+  {
+   "id": "lamp-681",
+   "x": -360.5,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    -360.5,
+    5.34,
+    -305.994
+   ]
+  },
+  {
+   "id": "lamp-682",
+   "x": -327.5,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    -327.5,
+    5.34,
+    -305.994
+   ]
+  },
+  {
+   "id": "lamp-683",
+   "x": -267.006,
+   "z": -306.994,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    -267.006,
+    5.34,
+    -305.994
+   ]
+  },
+  {
+   "id": "lamp-726",
+   "x": -292.911,
+   "z": -427.67100000000005,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    -293.911,
+    5.34,
+    -427.67100000000005
+   ]
+  },
+  {
+   "id": "lamp-727",
+   "x": -292.911,
+   "z": -394.67100000000005,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    -293.911,
+    5.34,
+    -394.67100000000005
+   ]
+  },
+  {
+   "id": "lamp-728",
+   "x": -292.911,
+   "z": -361.67100000000005,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    -293.911,
+    5.34,
+    -361.67100000000005
+   ]
+  },
+  {
+   "id": "lamp-729",
+   "x": -292.911,
+   "z": -328.67100000000005,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    -293.911,
+    5.34,
+    -328.67100000000005
+   ]
+  },
+  {
+   "id": "lamp-730",
+   "x": -308.661,
+   "z": -265.33900000000006,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    -307.661,
+    5.34,
+    -265.33900000000006
+   ]
+  }
+ ],
+ "signalPoles": [
+  {
+   "id": "signal-13",
+   "intersection": "j:-300.786:-299.119",
+   "x": -292.811,
+   "z": -291.144,
+   "dx": -1,
+   "dz": -1,
+   "yaw": 0.7853981633974483
+  },
+  {
+   "id": "signal-14",
+   "intersection": "j:-300.786:-299.119",
+   "x": -308.761,
+   "z": -291.144,
+   "dx": 1,
+   "dz": -1,
+   "yaw": -0.7853981633974483
+  },
+  {
+   "id": "signal-15",
+   "intersection": "j:-300.786:-299.119",
+   "x": -292.811,
+   "z": -307.09400000000005,
+   "dx": -1,
+   "dz": 1,
+   "yaw": 2.356194490192345
+  },
+  {
+   "id": "signal-16",
+   "intersection": "j:-300.786:-299.119",
+   "x": -308.761,
+   "z": -307.09400000000005,
+   "dx": 1,
+   "dz": 1,
+   "yaw": -2.356194490192345
+  }
+ ],
+ "anchors": [
+  "corridor-street",
+  "drive-corridor"
+ ]
+}

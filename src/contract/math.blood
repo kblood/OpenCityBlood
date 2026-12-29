@@ -1,0 +1,78 @@
+// Shared maths. No namespace on purpose: everything in src/contract is visible everywhere by its bare name.
+// Frame: right-handed, y up, metres, seconds, yaw = atan2(x, z).
+
+pub const PI: f32 = 3.14159265
+pub const TAU: f32 = 6.2831853
+
+@derive(Copy, Eq)
+pub struct Vec2 {
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+}
+
+/// On the ground plane `y` of a Vec2 is the world's z.
+@derive(Copy, Eq)
+pub struct Vec3 {
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub z: f32 = 0.0
+}
+
+pub fn v2(x: f32, y: f32) -> Vec2 { Vec2 { x, y } }
+pub fn v3(x: f32, y: f32, z: f32) -> Vec3 { Vec3 { x, y, z } }
+
+pub fn Vec2.add(a: Vec2, b: Vec2) -> Vec2 { Vec2 { x: a.x + b.x, y: a.y + b.y } }
+pub fn Vec2.sub(a: Vec2, b: Vec2) -> Vec2 { Vec2 { x: a.x - b.x, y: a.y - b.y } }
+pub fn Vec2.scale(a: Vec2, k: f32) -> Vec2 { Vec2 { x: a.x * k, y: a.y * k } }
+pub fn Vec2.dot(a: Vec2, b: Vec2) -> f32 { a.x * b.x + a.y * b.y }
+pub fn Vec2.len(a: Vec2) -> f32 { (a.x * a.x + a.y * a.y).sqrt() }
+pub fn Vec2.dist(a: Vec2, b: Vec2) -> f32 { a.sub(b).len() }
+/// Unit length, or zero for a zero vector.
+pub fn Vec2.norm(a: Vec2) -> Vec2 {
+    let l: f32 = a.len()
+    if l > 0.00001 { a.scale(1.0 / l) } else { Vec2 {} }
+}
+
+pub fn Vec3.add(a: Vec3, b: Vec3) -> Vec3 { Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+pub fn Vec3.sub(a: Vec3, b: Vec3) -> Vec3 { Vec3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+pub fn Vec3.scale(a: Vec3, k: f32) -> Vec3 { Vec3 { x: a.x * k, y: a.y * k, z: a.z * k } }
+pub fn Vec3.dot(a: Vec3, b: Vec3) -> f32 { a.x * b.x + a.y * b.y + a.z * b.z }
+pub fn Vec3.len(a: Vec3) -> f32 { (a.x * a.x + a.y * a.y + a.z * a.z).sqrt() }
+pub fn Vec3.dist(a: Vec3, b: Vec3) -> f32 { a.sub(b).len() }
+pub fn Vec3.cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }
+}
+pub fn Vec3.norm(a: Vec3) -> Vec3 {
+    let l: f32 = a.len()
+    if l > 0.00001 { a.scale(1.0 / l) } else { Vec3 {} }
+}
+pub fn Vec3.lerp(a: Vec3, b: Vec3, t: f32) -> Vec3 { a.add(b.sub(a).scale(t)) }
+/// The place on the ground plane.
+pub fn Vec3.flat(a: Vec3) -> Vec2 { Vec2 { x: a.x, y: a.z } }
+pub fn Vec3.with_y(a: Vec3, y: f32) -> Vec3 { Vec3 { x: a.x, y, z: a.z } }
+
+/// The unit vector on the ground that a yaw looks along.
+pub fn dir_of(yaw: f32) -> Vec3 { Vec3 { x: yaw.sin(), y: 0.0, z: yaw.cos() } }
+pub fn yaw_of(x: f32, z: f32) -> f32 { x.atan2(z) }
+
+/// The same angle between -PI and PI.
+pub fn wrap_angle(a: f32) -> f32 {
+    let t: f32 = a + PI
+    t - (t / TAU).floor() * TAU - PI
+}
+
+pub fn lerpf(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+pub fn clampf(v: f32, lo: f32, hi: f32) -> f32 {
+    if v < lo { lo } else if v > hi { hi } else { v }
+}
+/// Moves `v` towards `target` by at most `step`.
+pub fn approach(v: f32, target: f32, step: f32) -> f32 {
+    if v < target { (v + step).min(target) } else { (v - step).max(target) }
+}
+/// Frame rate independent smoothing: `rate` per second.
+pub fn damp(v: f32, target: f32, rate: f32, dt: f32) -> f32 { lerpf(v, target, 1.0 - (0.0 - rate * dt).exp()) }
+/// Turns `yaw` towards `target` by at most `step`, the short way round.
+pub fn turn_to(yaw: f32, target: f32, step: f32) -> f32 {
+    let d: f32 = wrap_angle(target - yaw)
+    wrap_angle(yaw + clampf(d, 0.0 - step, step))
+}

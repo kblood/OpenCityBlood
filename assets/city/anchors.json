@@ -1,0 +1,1215 @@
+{
+ "schema": "opencity.city-export.v1",
+ "note": "ahead = position + (sin yaw, 0, cos yaw): one metre along the heading, JS frame",
+ "anchors": [
+  {
+   "name": "atm-1",
+   "kind": "walk",
+   "position": [
+    52.97,
+    0.16,
+    91.491
+   ],
+   "yaw": 0,
+   "tile": "0_0",
+   "ahead": [
+    52.97,
+    0.16,
+    92.491
+   ]
+  },
+  {
+   "name": "atm-2",
+   "kind": "walk",
+   "position": [
+    104.97,
+    0.16,
+    91.491
+   ],
+   "yaw": 0,
+   "tile": "0_0",
+   "ahead": [
+    104.97,
+    0.16,
+    92.491
+   ]
+  },
+  {
+   "name": "beach",
+   "kind": "shore",
+   "position": [
+    608,
+    0,
+    -210
+   ],
+   "yaw": -1.571,
+   "tile": "3_-1",
+   "ahead": [
+    607.0000000207414,
+    0,
+    -210.00020367320369
+   ]
+  },
+  {
+   "name": "bus-stop-1",
+   "kind": "walk",
+   "position": [
+    295.6,
+    0.16,
+    293.67
+   ],
+   "yaw": 0,
+   "ref": "d1-1",
+   "tile": "1_1",
+   "ahead": [
+    295.6,
+    0.16,
+    294.67
+   ]
+  },
+  {
+   "name": "bus-stop-2",
+   "kind": "walk",
+   "position": [
+    227.95,
+    0.16,
+    371.98
+   ],
+   "yaw": -1.571,
+   "ref": "d1-4",
+   "tile": "1_2",
+   "ahead": [
+    226.95000002074138,
+    0.16,
+    371.9797963267963
+   ]
+  },
+  {
+   "name": "bus-stop-3",
+   "kind": "walk",
+   "position": [
+    295.6,
+    0.16,
+    470.95
+   ],
+   "yaw": 0,
+   "ref": "d1-2",
+   "tile": "1_2",
+   "ahead": [
+    295.6,
+    0.16,
+    471.95
+   ]
+  },
+  {
+   "name": "bus-stop-4",
+   "kind": "walk",
+   "position": [
+    13.65,
+    0.16,
+    187.38
+   ],
+   "yaw": -3.142,
+   "ref": "r2-b1",
+   "tile": "0_1",
+   "ahead": [
+    13.650407346398941,
+    0.16,
+    186.38000008296555
+   ]
+  },
+  {
+   "name": "corridor-street",
+   "kind": "walk",
+   "position": [
+    -275.786,
+    0.16,
+    -308.794
+   ],
+   "yaw": 1.571,
+   "tile": "-2_-2",
+   "ahead": [
+    -274.78600002074137,
+    0.16,
+    -308.7942036732037
+   ]
+  },
+  {
+   "name": "downtown-street",
+   "kind": "walk",
+   "position": [
+    295.598,
+    0.16,
+    277.679
+   ],
+   "yaw": 0,
+   "tile": "1_1",
+   "ahead": [
+    295.598,
+    0.16,
+    278.679
+   ]
+  },
+  {
+   "name": "drive-corridor",
+   "kind": "drive",
+   "position": [
+    -297.586,
+    0,
+    -372.035
+   ],
+   "yaw": -3.141,
+   "ref": "lane:corridor.v1.0#1:b0",
+   "tile": "-2_-2",
+   "ahead": [
+    -297.5865926535551,
+    0,
+    -373.0349998243809
+   ]
+  },
+  {
+   "name": "drive-downtown",
+   "kind": "drive",
+   "position": [
+    301.523,
+    0,
+    316.129
+   ],
+   "yaw": 0,
+   "ref": "lane:downtown.v2.0#2:f0",
+   "tile": "1_1",
+   "ahead": [
+    301.523,
+    0,
+    317.129
+   ]
+  },
+  {
+   "name": "drive-midrise",
+   "kind": "drive",
+   "position": [
+    -302.505,
+    0,
+    314.347
+   ],
+   "yaw": -1.571,
+   "ref": "lane:midrise.u3.0#1:b0",
+   "tile": "-2_1",
+   "ahead": [
+    -303.5049999792586,
+    0,
+    314.34679632679627
+   ]
+  },
+  {
+   "name": "drive-suburb",
+   "kind": "drive",
+   "position": [
+    272.075,
+    0,
+    -351.152
+   ],
+   "yaw": 0,
+   "ref": "lane:suburb.v1.0#2:f0",
+   "tile": "1_-2",
+   "ahead": [
+    272.075,
+    0,
+    -350.152
+   ]
+  },
+  {
+   "name": "fixture-yard",
+   "kind": "walk",
+   "position": [
+    227.719,
+    0.16,
+    260.279
+   ],
+   "yaw": 0,
+   "tile": "1_1",
+   "ahead": [
+    227.719,
+    0.16,
+    261.279
+   ]
+  },
+  {
+   "name": "garage-ledger",
+   "kind": "walk",
+   "position": [
+    245.685,
+    0.16,
+    437.599
+   ],
+   "yaw": 1.571,
+   "ref": "downtown:b1_3.1",
+   "tile": "1_2",
+   "ahead": [
+    246.6849999792586,
+    0.16,
+    437.5987963267963
+   ]
+  },
+  {
+   "name": "garage-lockups",
+   "kind": "walk",
+   "position": [
+    -314.061,
+    0.16,
+    -214.938
+   ],
+   "yaw": -1.571,
+   "ref": "corridor:b0_2.3",
+   "tile": "-2_-1",
+   "ahead": [
+    -315.0609999792586,
+    0.16,
+    -214.93820367320367
+   ]
+  },
+  {
+   "name": "garage-warehouse",
+   "kind": "walk",
+   "position": [
+    -410.661,
+    0.16,
+    -79.069
+   ],
+   "yaw": -1.571,
+   "ref": "corridor:b0_3.4",
+   "tile": "-2_-1",
+   "ahead": [
+    -411.66099997925863,
+    0.16,
+    -79.0692036732037
+   ]
+  },
+  {
+   "name": "garage-wren",
+   "kind": "walk",
+   "position": [
+    231.119,
+    0.16,
+    12.65
+   ],
+   "yaw": 0,
+   "ref": "downtown:b1_0.0",
+   "tile": "1_0",
+   "ahead": [
+    231.119,
+    0.16,
+    13.65
+   ]
+  },
+  {
+   "name": "gas-1-pump-1",
+   "kind": "drive",
+   "position": [
+    -96.891,
+    0.16,
+    -126.683
+   ],
+   "yaw": -3.141,
+   "ref": "corridor:b1_3.1:fuel/pump-1",
+   "tile": "-1_-1",
+   "ahead": [
+    -96.89159265355511,
+    0.16,
+    -127.68299982438087
+   ]
+  },
+  {
+   "name": "gas-1-pump-2",
+   "kind": "drive",
+   "position": [
+    -106.291,
+    0.16,
+    -124.684
+   ],
+   "yaw": 0,
+   "ref": "corridor:b1_3.1:fuel/pump-2",
+   "tile": "-1_-1",
+   "ahead": [
+    -106.291,
+    0.16,
+    -123.684
+   ]
+  },
+  {
+   "name": "gas-1-pump-3",
+   "kind": "drive",
+   "position": [
+    -96.891,
+    0.16,
+    -132.083
+   ],
+   "yaw": -3.141,
+   "ref": "corridor:b1_3.1:fuel/pump-3",
+   "tile": "-1_-1",
+   "ahead": [
+    -96.89159265355511,
+    0.16,
+    -133.08299982438086
+   ]
+  },
+  {
+   "name": "gas-1-pump-4",
+   "kind": "drive",
+   "position": [
+    -106.291,
+    0.16,
+    -130.084
+   ],
+   "yaw": 0,
+   "ref": "corridor:b1_3.1:fuel/pump-4",
+   "tile": "-1_-1",
+   "ahead": [
+    -106.291,
+    0.16,
+    -129.084
+   ]
+  },
+  {
+   "name": "gas-heron-pump-1",
+   "kind": "drive",
+   "position": [
+    -96.891,
+    0.16,
+    -126.683
+   ],
+   "yaw": -3.141,
+   "ref": "corridor:b1_3.1:fuel/pump-1",
+   "tile": "-1_-1",
+   "ahead": [
+    -96.89159265355511,
+    0.16,
+    -127.68299982438087
+   ]
+  },
+  {
+   "name": "gas-heron-pump-2",
+   "kind": "drive",
+   "position": [
+    -106.291,
+    0.16,
+    -124.684
+   ],
+   "yaw": 0,
+   "ref": "corridor:b1_3.1:fuel/pump-2",
+   "tile": "-1_-1",
+   "ahead": [
+    -106.291,
+    0.16,
+    -123.684
+   ]
+  },
+  {
+   "name": "gas-heron-pump-3",
+   "kind": "drive",
+   "position": [
+    -96.891,
+    0.16,
+    -132.083
+   ],
+   "yaw": -3.141,
+   "ref": "corridor:b1_3.1:fuel/pump-3",
+   "tile": "-1_-1",
+   "ahead": [
+    -96.89159265355511,
+    0.16,
+    -133.08299982438086
+   ]
+  },
+  {
+   "name": "gas-heron-pump-4",
+   "kind": "drive",
+   "position": [
+    -106.291,
+    0.16,
+    -130.084
+   ],
+   "yaw": 0,
+   "ref": "corridor:b1_3.1:fuel/pump-4",
+   "tile": "-1_-1",
+   "ahead": [
+    -106.291,
+    0.16,
+    -129.084
+   ]
+  },
+  {
+   "name": "home-bay",
+   "kind": "drive",
+   "position": [
+    231.119,
+    0.16,
+    13.05
+   ],
+   "yaw": -3.142,
+   "tile": "1_0",
+   "ahead": [
+    231.11940734639893,
+    0.16,
+    12.050000082965548
+   ]
+  },
+  {
+   "name": "home-desk",
+   "kind": "walk",
+   "position": [
+    234.419,
+    0.16,
+    13.85
+   ],
+   "yaw": -3.142,
+   "tile": "1_0",
+   "ahead": [
+    234.41940734639894,
+    0.16,
+    12.850000082965547
+   ]
+  },
+  {
+   "name": "hospital-1",
+   "kind": "walk",
+   "position": [
+    25,
+    0.16,
+    13.65
+   ],
+   "yaw": 1.571,
+   "tile": "0_0",
+   "ahead": [
+    25.999999979258615,
+    0.16,
+    13.649796326796306
+   ]
+  },
+  {
+   "name": "lake",
+   "kind": "shore",
+   "position": [
+    -321.5,
+    0,
+    600
+   ],
+   "yaw": 1.571,
+   "tile": "-2_3",
+   "ahead": [
+    -320.50000002074137,
+    0,
+    599.9997963267963
+   ]
+  },
+  {
+   "name": "midrise-street",
+   "kind": "walk",
+   "position": [
+    -304.181,
+    0.16,
+    308.422
+   ],
+   "yaw": 1.571,
+   "tile": "-2_1",
+   "ahead": [
+    -303.18100002074135,
+    0.16,
+    308.4217963267963
+   ]
+  },
+  {
+   "name": "motel-sawgrass",
+   "kind": "walk",
+   "position": [
+    -106.787,
+    0.16,
+    -189.233
+   ],
+   "yaw": -3.142,
+   "ref": "corridor:b1_2.2",
+   "tile": "-1_-1",
+   "ahead": [
+    -106.78659265360106,
+    0.16,
+    -190.23299991703445
+   ]
+  },
+  {
+   "name": "plaza-centre",
+   "kind": "walk",
+   "position": [
+    72.97,
+    0.16,
+    90.791
+   ],
+   "yaw": 0,
+   "tile": "0_0",
+   "ahead": [
+    72.97,
+    0.16,
+    91.791
+   ]
+  },
+  {
+   "name": "plaza-market",
+   "kind": "walk",
+   "position": [
+    72.97,
+    0.16,
+    93.791
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_0.0:store",
+   "tile": "0_0",
+   "ahead": [
+    72.97,
+    0.16,
+    94.791
+   ]
+  },
+  {
+   "name": "police-station",
+   "kind": "walk",
+   "position": [
+    234.719,
+    0.16,
+    119.391
+   ],
+   "yaw": 0,
+   "tile": "1_0",
+   "ahead": [
+    234.719,
+    0.16,
+    120.391
+   ]
+  },
+  {
+   "name": "quay",
+   "kind": "shore",
+   "position": [
+    608,
+    0,
+    40
+   ],
+   "yaw": -1.571,
+   "tile": "3_0",
+   "ahead": [
+    607.0000000207414,
+    0,
+    39.99979632679631
+   ]
+  },
+  {
+   "name": "respray",
+   "kind": "walk",
+   "position": [
+    220.719,
+    0.16,
+    119.391
+   ],
+   "yaw": 0,
+   "tile": "1_0",
+   "ahead": [
+    220.719,
+    0.16,
+    120.391
+   ]
+  },
+  {
+   "name": "shop-armory-counter",
+   "kind": "walk",
+   "position": [
+    102.97,
+    0.16,
+    104.221
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_0.0:armory",
+   "tile": "0_0",
+   "ahead": [
+    102.97,
+    0.16,
+    105.221
+   ]
+  },
+  {
+   "name": "shop-armory-door",
+   "kind": "walk",
+   "position": [
+    102.97,
+    0.16,
+    98.291
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_0.0:armory",
+   "tile": "0_0",
+   "ahead": [
+    102.97,
+    0.16,
+    99.291
+   ]
+  },
+  {
+   "name": "shop-bank-1-counter",
+   "kind": "walk",
+   "position": [
+    89.97,
+    0.16,
+    153.616
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:bank-1",
+   "tile": "0_1",
+   "ahead": [
+    89.97,
+    0.16,
+    154.616
+   ]
+  },
+  {
+   "name": "shop-bank-1-door",
+   "kind": "walk",
+   "position": [
+    89.97,
+    0.16,
+    138.491
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:bank-1",
+   "tile": "0_0",
+   "ahead": [
+    89.97,
+    0.16,
+    139.491
+   ]
+  },
+  {
+   "name": "shop-barber-counter",
+   "kind": "walk",
+   "position": [
+    88.97,
+    0.16,
+    103.891
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_0.0:barber",
+   "tile": "0_0",
+   "ahead": [
+    88.97,
+    0.16,
+    104.891
+   ]
+  },
+  {
+   "name": "shop-barber-door",
+   "kind": "walk",
+   "position": [
+    88.97,
+    0.16,
+    98.291
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_0.0:barber",
+   "tile": "0_0",
+   "ahead": [
+    88.97,
+    0.16,
+    99.291
+   ]
+  },
+  {
+   "name": "shop-burger-1-counter",
+   "kind": "walk",
+   "position": [
+    111.97,
+    0.16,
+    153.616
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:burger-1",
+   "tile": "0_1",
+   "ahead": [
+    111.97,
+    0.16,
+    154.616
+   ]
+  },
+  {
+   "name": "shop-burger-1-door",
+   "kind": "walk",
+   "position": [
+    111.97,
+    0.16,
+    138.491
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:burger-1",
+   "tile": "0_0",
+   "ahead": [
+    111.97,
+    0.16,
+    139.491
+   ]
+  },
+  {
+   "name": "shop-corner-1-counter",
+   "kind": "walk",
+   "position": [
+    -489.133,
+    0.16,
+    -555.705
+   ],
+   "yaw": 0,
+   "ref": "corridor:b0_0.1:store",
+   "tile": "-3_-3",
+   "ahead": [
+    -489.133,
+    0.16,
+    -554.705
+   ]
+  },
+  {
+   "name": "shop-corner-1-door",
+   "kind": "walk",
+   "position": [
+    -485.633,
+    0.16,
+    -561.005
+   ],
+   "yaw": 0,
+   "ref": "corridor:b0_0.1:store",
+   "tile": "-3_-3",
+   "ahead": [
+    -485.633,
+    0.16,
+    -560.005
+   ]
+  },
+  {
+   "name": "shop-diner-1-counter",
+   "kind": "walk",
+   "position": [
+    100.97,
+    0.16,
+    153.616
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:diner-1",
+   "tile": "0_1",
+   "ahead": [
+    100.97,
+    0.16,
+    154.616
+   ]
+  },
+  {
+   "name": "shop-diner-1-door",
+   "kind": "walk",
+   "position": [
+    100.97,
+    0.16,
+    138.491
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:diner-1",
+   "tile": "0_0",
+   "ahead": [
+    100.97,
+    0.16,
+    139.491
+   ]
+  },
+  {
+   "name": "shop-gas-1-counter",
+   "kind": "walk",
+   "position": [
+    -92.591,
+    0.16,
+    -113.283
+   ],
+   "yaw": 0,
+   "ref": "corridor:b1_3.1:store",
+   "tile": "-1_-1",
+   "ahead": [
+    -92.591,
+    0.16,
+    -112.283
+   ]
+  },
+  {
+   "name": "shop-gas-1-door",
+   "kind": "walk",
+   "position": [
+    -89.091,
+    0.16,
+    -118.583
+   ],
+   "yaw": 0,
+   "ref": "corridor:b1_3.1:store",
+   "tile": "-1_-1",
+   "ahead": [
+    -89.091,
+    0.16,
+    -117.583
+   ]
+  },
+  {
+   "name": "shop-grocer-1-counter",
+   "kind": "walk",
+   "position": [
+    -339.661,
+    0.16,
+    -537.005
+   ],
+   "yaw": 0,
+   "ref": "corridor:b0_0.0:store",
+   "tile": "-2_-3",
+   "ahead": [
+    -339.661,
+    0.16,
+    -536.005
+   ]
+  },
+  {
+   "name": "shop-grocer-1-door",
+   "kind": "walk",
+   "position": [
+    -360.911,
+    0.16,
+    -543.405
+   ],
+   "yaw": 1.571,
+   "ref": "corridor:b0_0.0:store",
+   "tile": "-2_-3",
+   "ahead": [
+    -359.91100002074137,
+    0.16,
+    -543.4052036732037
+   ]
+  },
+  {
+   "name": "shop-liquor-1-counter",
+   "kind": "walk",
+   "position": [
+    78.97,
+    0.16,
+    153.616
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:liquor-1",
+   "tile": "0_1",
+   "ahead": [
+    78.97,
+    0.16,
+    154.616
+   ]
+  },
+  {
+   "name": "shop-liquor-1-door",
+   "kind": "walk",
+   "position": [
+    78.97,
+    0.16,
+    138.491
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:liquor-1",
+   "tile": "0_0",
+   "ahead": [
+    78.97,
+    0.16,
+    139.491
+   ]
+  },
+  {
+   "name": "shop-market-counter",
+   "kind": "walk",
+   "position": [
+    72.97,
+    0.16,
+    103.341
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_0.0:store",
+   "tile": "0_0",
+   "ahead": [
+    72.97,
+    0.16,
+    104.341
+   ]
+  },
+  {
+   "name": "shop-market-door",
+   "kind": "walk",
+   "position": [
+    72.97,
+    0.16,
+    98.291
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_0.0:store",
+   "tile": "0_0",
+   "ahead": [
+    72.97,
+    0.16,
+    99.291
+   ]
+  },
+  {
+   "name": "shop-outfitter-counter",
+   "kind": "walk",
+   "position": [
+    60.92,
+    0.16,
+    104.341
+   ],
+   "yaw": 1.571,
+   "ref": "downtown:b0_0.0:outfitter",
+   "tile": "0_0",
+   "ahead": [
+    61.91999997925861,
+    0.16,
+    104.3407963267963
+   ]
+  },
+  {
+   "name": "shop-outfitter-door",
+   "kind": "walk",
+   "position": [
+    53.47,
+    0.16,
+    99.791
+   ],
+   "yaw": 1.571,
+   "ref": "downtown:b0_0.0:outfitter",
+   "tile": "0_0",
+   "ahead": [
+    54.46999997925861,
+    0.16,
+    99.7907963267963
+   ]
+  },
+  {
+   "name": "shop-pawn-1-counter",
+   "kind": "walk",
+   "position": [
+    67.97,
+    0.16,
+    153.616
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:pawn-1",
+   "tile": "0_1",
+   "ahead": [
+    67.97,
+    0.16,
+    154.616
+   ]
+  },
+  {
+   "name": "shop-pawn-1-door",
+   "kind": "walk",
+   "position": [
+    67.97,
+    0.16,
+    138.491
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:pawn-1",
+   "tile": "0_0",
+   "ahead": [
+    67.97,
+    0.16,
+    139.491
+   ]
+  },
+  {
+   "name": "shop-pharmacy-1-counter",
+   "kind": "walk",
+   "position": [
+    -214.511,
+    0.16,
+    -543.505
+   ],
+   "yaw": 0,
+   "ref": "corridor:b1_0.0:suite-2",
+   "tile": "-1_-3",
+   "ahead": [
+    -214.511,
+    0.16,
+    -542.505
+   ]
+  },
+  {
+   "name": "shop-pharmacy-1-door",
+   "kind": "walk",
+   "position": [
+    -214.911,
+    0.16,
+    -551.305
+   ],
+   "yaw": 0,
+   "ref": "corridor:b1_0.0:suite-2",
+   "tile": "-1_-3",
+   "ahead": [
+    -214.911,
+    0.16,
+    -550.305
+   ]
+  },
+  {
+   "name": "shop-pizza-1-counter",
+   "kind": "walk",
+   "position": [
+    45.97,
+    0.16,
+    153.616
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:pizza-1",
+   "tile": "0_1",
+   "ahead": [
+    45.97,
+    0.16,
+    154.616
+   ]
+  },
+  {
+   "name": "shop-pizza-1-door",
+   "kind": "walk",
+   "position": [
+    45.97,
+    0.16,
+    138.491
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:pizza-1",
+   "tile": "0_0",
+   "ahead": [
+    45.97,
+    0.16,
+    139.491
+   ]
+  },
+  {
+   "name": "shop-volt-1-counter",
+   "kind": "walk",
+   "position": [
+    56.97,
+    0.16,
+    153.616
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:volt-1",
+   "tile": "0_1",
+   "ahead": [
+    56.97,
+    0.16,
+    154.616
+   ]
+  },
+  {
+   "name": "shop-volt-1-door",
+   "kind": "walk",
+   "position": [
+    56.97,
+    0.16,
+    138.491
+   ],
+   "yaw": 0,
+   "ref": "downtown:b0_1.0:volt-1",
+   "tile": "0_0",
+   "ahead": [
+    56.97,
+    0.16,
+    139.491
+   ]
+  },
+  {
+   "name": "spawn",
+   "kind": "walk",
+   "position": [
+    227.719,
+    0.16,
+    260.279
+   ],
+   "yaw": 0,
+   "tile": "1_1",
+   "ahead": [
+    227.719,
+    0.16,
+    261.279
+   ]
+  },
+  {
+   "name": "suburb-street",
+   "kind": "walk",
+   "position": [
+    265.9,
+    0.16,
+    -277.155
+   ],
+   "yaw": 0,
+   "tile": "1_-2",
+   "ahead": [
+    265.9,
+    0.16,
+    -276.155
+   ]
+  },
+  {
+   "name": "swim-bay",
+   "kind": "swim",
+   "position": [
+    620,
+    -2,
+    40
+   ],
+   "yaw": 1.571,
+   "tile": "3_0",
+   "ahead": [
+    620.9999999792586,
+    -2,
+    39.99979632679631
+   ]
+  },
+  {
+   "name": "swim-lake",
+   "kind": "swim",
+   "position": [
+    -190,
+    -0.25,
+    600
+   ],
+   "yaw": 0,
+   "tile": "-1_3",
+   "ahead": [
+    -190,
+    -0.25,
+    601
+   ]
+  },
+  {
+   "name": "viewpoint-high",
+   "kind": "view",
+   "position": [
+    509.752,
+    112.9,
+    37.661
+   ],
+   "yaw": -0.903,
+   "look": [
+    227.719,
+    0,
+    260.279
+   ],
+   "tile": "2_0",
+   "ahead": [
+    508.96681178823343,
+    112.9,
+    38.28025719382399
+   ]
+  }
+ ]
+}

@@ -1,0 +1,2706 @@
+{
+ "schema": "opencity.city-export.v1",
+ "key": "1_2",
+ "i": 1,
+ "j": 2,
+ "cell": "0_1",
+ "bounds": {
+  "minX": 144,
+  "minZ": 336,
+  "maxX": 336,
+  "maxZ": 528
+ },
+ "binary": {
+  "file": "1_2.bin",
+  "bytes": 185880,
+  "sha256": "e8f8946d658f931291d4afca69e719c2668424bf1d401abab05969413a9d1801",
+  "sections": {
+   "roads": {
+    "offset": 0,
+    "count": 4,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "class",
+     "street"
+    ]
+   },
+   "slabs": {
+    "offset": 192,
+    "count": 5,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "kind",
+     "block"
+    ]
+   },
+   "flats": {
+    "offset": 432,
+    "count": 277,
+    "stride": 56,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "depth",
+     "colour",
+     "kind"
+    ]
+   },
+   "boxes": {
+    "offset": 15944,
+    "count": 1888,
+    "stride": 88,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "height",
+     "depth",
+     "yaw",
+     "pitch",
+     "colour",
+     "flags",
+     "facade"
+    ]
+   },
+   "trees": {
+    "offset": 182088,
+    "count": 79,
+    "stride": 48,
+    "fields": [
+     "x",
+     "z",
+     "s",
+     "yaw",
+     "species",
+     "crown"
+    ]
+   }
+  }
+ },
+ "strings": [
+  {
+   "layer": "concrete",
+   "scheme": "none",
+   "seed": 0.21592,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "membrane",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "concrete",
+   "scheme": "none",
+   "seed": 0.99211,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "membrane",
+   "wear": 0.45,
+   "trim": 0.85
+  }
+ ],
+ "blocks": [
+  {
+   "id": "downtown.b1_3",
+   "district": "downtown",
+   "face": [
+    161.69,
+    389.029,
+    293.748,
+    496.25
+   ],
+   "extent": [
+    157.99,
+    385.329,
+    297.448,
+    499.95
+   ],
+   "insets": {
+    "W": 3.7,
+    "E": 3.7,
+    "N": 3.7,
+    "S": 3.7
+   },
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "paint.1:2",
+   "district": null,
+   "face": null,
+   "extent": [
+    144,
+    336,
+    145,
+    337
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "edge.1:2",
+   "district": null,
+   "face": null,
+   "extent": [
+    128.06,
+    511.45,
+    362.88,
+    515.15
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "street.1:2",
+   "district": null,
+   "face": null,
+   "extent": [
+    143.54000000000002,
+    339.32174274692875,
+    337.125838087175,
+    514.4
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  }
+ ],
+ "sites": [
+  {
+   "id": "downtown:b1_3.0",
+   "archetype": "parking-garage-real",
+   "name": "Low Tide Parking",
+   "district": "downtown",
+   "block": "b1_3",
+   "role": null,
+   "lot": {
+    "x": 202.78090732047707,
+    "y": 0.16,
+    "z": 465.25,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     181.781,
+     434.25
+    ],
+    "max": [
+     223.781,
+     496.25
+    ]
+   },
+   "height": 13.2,
+   "footprint": {
+    "width": 42,
+    "depth": 62
+   },
+   "plan": {
+    "lot": [
+     42,
+     62
+    ],
+    "lotArea": 2604,
+    "building": {
+     "width": 36.6,
+     "depth": 56.7,
+     "area": 2075.2
+    },
+    "entrance": [
+     -11.4,
+     28.35
+    ],
+    "module": 36.6,
+    "bays": [
+     18.3,
+     18.3
+    ],
+    "columnGrid": [
+     9.15,
+     8.1
+    ],
+    "decks": 4,
+    "stall": [
+     2.7,
+     5.5
+    ],
+    "aisle": 7.3,
+    "stalls": 168,
+    "ramp": {
+     "width": 7.3,
+     "length": 21,
+     "grade": 0.152
+    }
+   },
+   "storeys": [
+    {
+     "use": "parking",
+     "height": 3.6
+    },
+    {
+     "use": "parking",
+     "height": 3.2
+    },
+    {
+     "use": "parking",
+     "height": 3.2
+    },
+    {
+     "use": "parking",
+     "height": 3.2
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "concrete-open",
+    "palette": {
+     "wall": "#c9c5bb",
+     "trim": "#2f7f86",
+     "accent": "#2f7f86",
+     "glass": "#41575f",
+     "roof": "#a9a69d"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "parking",
+      "y": 0,
+      "height": 3.6
+     },
+     {
+      "index": 1,
+      "use": "parking",
+      "y": 3.6,
+      "height": 3.2
+     },
+     {
+      "index": 2,
+      "use": "parking",
+      "y": 6.8,
+      "height": 3.2
+     },
+     {
+      "index": 3,
+      "use": "parking",
+      "y": 10,
+      "height": 3.2
+     }
+    ],
+    "totalHeight": 13.2,
+    "trims": {
+     "parapet": {
+      "height": 1.1
+     },
+     "band": {
+      "y": 13.200000000000001,
+      "height": 1,
+      "color": "#2f7f86"
+     },
+     "fins": {
+      "spacing": 1.2,
+      "side": "street"
+     }
+    },
+    "roof": {
+     "kind": "flat",
+     "parapet": 0.9
+    },
+    "night": {
+     "deckLit": 1
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       184.481,
+       0.16,
+       493.6
+      ],
+      "yaw": 0,
+      "length": 36.6,
+      "height": 13.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.6,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 0,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 9.15
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 0,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 9.15,
+          "to": 18.3
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 0,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.3,
+          "to": 27.45
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 0,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 27.45,
+          "to": 36.6
+         }
+        ]
+       },
+       {
+        "id": "deck",
+        "y0": 3.6,
+        "y1": 6.8,
+        "storeys": [
+         1,
+         4
+        ],
+        "repeat": 3,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 9.15
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 9.15,
+          "to": 18.3
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.3,
+          "to": 27.45
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 27.45,
+          "to": 36.6
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       221.081,
+       0.16,
+       493.6
+      ],
+      "yaw": 1.571,
+      "length": 56.7,
+      "height": 13.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.6,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 8.1
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 8.1,
+          "to": 16.2
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 16.2,
+          "to": 24.3
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 24.3,
+          "to": 32.4
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 32.4,
+          "to": 40.5
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 40.5,
+          "to": 48.6
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 48.6,
+          "to": 56.7
+         }
+        ]
+       },
+       {
+        "id": "deck",
+        "y0": 3.6,
+        "y1": 6.8,
+        "storeys": [
+         1,
+         4
+        ],
+        "repeat": 3,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 8.1
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 8.1,
+          "to": 16.2
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 16.2,
+          "to": 24.3
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 24.3,
+          "to": 32.4
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 32.4,
+          "to": 40.5
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 40.5,
+          "to": 48.6
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 48.6,
+          "to": 56.7
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       221.081,
+       0.16,
+       436.9
+      ],
+      "yaw": 3.142,
+      "length": 36.6,
+      "height": 13.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.6,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 9.15
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 9.15,
+          "to": 18.3
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.3,
+          "to": 27.45
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 27.45,
+          "to": 36.6
+         }
+        ]
+       },
+       {
+        "id": "deck",
+        "y0": 3.6,
+        "y1": 6.8,
+        "storeys": [
+         1,
+         4
+        ],
+        "repeat": 3,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 9.15
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 9.15,
+          "to": 18.3
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.3,
+          "to": 27.45
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 27.45,
+          "to": 36.6
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       184.481,
+       0.16,
+       436.9
+      ],
+      "yaw": -1.571,
+      "length": 56.7,
+      "height": 13.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.6,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "entrance",
+          "width": 1.4,
+          "use": "personal",
+          "door": "downtown:b1_3.0:ped-door",
+          "color": "#2f7f86",
+          "from": 0,
+          "to": 1.4
+         },
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 1.4,
+          "to": 3.6
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 3.6,
+          "to": 11.186
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 11.186,
+          "to": 18.771
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.771,
+          "to": 26.357
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 26.357,
+          "to": 33.943
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 33.943,
+          "to": 41.529
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 41.529,
+          "to": 49.114
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 49.114,
+          "to": 56.7
+         }
+        ]
+       },
+       {
+        "id": "deck",
+        "y0": 3.6,
+        "y1": 6.8,
+        "storeys": [
+         1,
+         4
+        ],
+        "repeat": 3,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 8.1
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 8.1,
+          "to": 16.2
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 16.2,
+          "to": 24.3
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 24.3,
+          "to": 32.4
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 32.4,
+          "to": 40.5
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 40.5,
+          "to": 48.6
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 48.6,
+          "to": 56.7
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "full"
+  },
+  {
+   "id": "downtown:b1_3.1",
+   "archetype": "parking-garage-real",
+   "name": "Gulfstar Park & Lock",
+   "district": "downtown",
+   "block": "b1_3",
+   "role": null,
+   "lot": {
+    "x": 266.4848878471919,
+    "y": 0.16,
+    "z": 465.25,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     245.485,
+     434.25
+    ],
+    "max": [
+     287.485,
+     496.25
+    ]
+   },
+   "height": 13.2,
+   "footprint": {
+    "width": 42,
+    "depth": 62
+   },
+   "plan": {
+    "lot": [
+     42,
+     62
+    ],
+    "lotArea": 2604,
+    "building": {
+     "width": 36.6,
+     "depth": 56.7,
+     "area": 2075.2
+    },
+    "entrance": [
+     -11.4,
+     28.35
+    ],
+    "module": 36.6,
+    "bays": [
+     18.3,
+     18.3
+    ],
+    "columnGrid": [
+     9.15,
+     8.1
+    ],
+    "decks": 4,
+    "stall": [
+     2.7,
+     5.5
+    ],
+    "aisle": 7.3,
+    "stalls": 168,
+    "ramp": {
+     "width": 7.3,
+     "length": 21,
+     "grade": 0.152
+    }
+   },
+   "storeys": [
+    {
+     "use": "parking",
+     "height": 3.6
+    },
+    {
+     "use": "parking",
+     "height": 3.2
+    },
+    {
+     "use": "parking",
+     "height": 3.2
+    },
+    {
+     "use": "parking",
+     "height": 3.2
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "concrete-open",
+    "palette": {
+     "wall": "#c9c5bb",
+     "trim": "#d9664f",
+     "accent": "#d9664f",
+     "glass": "#41575f",
+     "roof": "#a9a69d"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "parking",
+      "y": 0,
+      "height": 3.6
+     },
+     {
+      "index": 1,
+      "use": "parking",
+      "y": 3.6,
+      "height": 3.2
+     },
+     {
+      "index": 2,
+      "use": "parking",
+      "y": 6.8,
+      "height": 3.2
+     },
+     {
+      "index": 3,
+      "use": "parking",
+      "y": 10,
+      "height": 3.2
+     }
+    ],
+    "totalHeight": 13.2,
+    "trims": {
+     "parapet": {
+      "height": 1.1
+     },
+     "band": {
+      "y": 13.200000000000001,
+      "height": 1,
+      "color": "#d9664f"
+     },
+     "fins": {
+      "spacing": 1.2,
+      "side": "street"
+     }
+    },
+    "roof": {
+     "kind": "flat",
+     "parapet": 0.9
+    },
+    "night": {
+     "deckLit": 1
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       248.185,
+       0.16,
+       493.6
+      ],
+      "yaw": 0,
+      "length": 36.6,
+      "height": 13.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.6,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 0,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 9.15
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 0,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 9.15,
+          "to": 18.3
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 0,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.3,
+          "to": 27.45
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 0,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 27.45,
+          "to": 36.6
+         }
+        ]
+       },
+       {
+        "id": "deck",
+        "y0": 3.6,
+        "y1": 6.8,
+        "storeys": [
+         1,
+         4
+        ],
+        "repeat": 3,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 9.15
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 9.15,
+          "to": 18.3
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.3,
+          "to": 27.45
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 27.45,
+          "to": 36.6
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       284.785,
+       0.16,
+       493.6
+      ],
+      "yaw": 1.571,
+      "length": 56.7,
+      "height": 13.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.6,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 8.1
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 8.1,
+          "to": 16.2
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 16.2,
+          "to": 24.3
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 24.3,
+          "to": 32.4
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 32.4,
+          "to": 40.5
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 40.5,
+          "to": 48.6
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 48.6,
+          "to": 56.7
+         }
+        ]
+       },
+       {
+        "id": "deck",
+        "y0": 3.6,
+        "y1": 6.8,
+        "storeys": [
+         1,
+         4
+        ],
+        "repeat": 3,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 8.1
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 8.1,
+          "to": 16.2
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 16.2,
+          "to": 24.3
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 24.3,
+          "to": 32.4
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 32.4,
+          "to": 40.5
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 40.5,
+          "to": 48.6
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 48.6,
+          "to": 56.7
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       284.785,
+       0.16,
+       436.9
+      ],
+      "yaw": 3.142,
+      "length": 36.6,
+      "height": 13.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.6,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 9.15
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 9.15,
+          "to": 18.3
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.3,
+          "to": 27.45
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 27.45,
+          "to": 36.6
+         }
+        ]
+       },
+       {
+        "id": "deck",
+        "y0": 3.6,
+        "y1": 6.8,
+        "storeys": [
+         1,
+         4
+        ],
+        "repeat": 3,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 9.15
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 9.15,
+          "to": 18.3
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.3,
+          "to": 27.45
+         },
+         {
+          "kind": "open",
+          "width": 9.15,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 27.45,
+          "to": 36.6
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       248.185,
+       0.16,
+       436.9
+      ],
+      "yaw": -1.571,
+      "length": 56.7,
+      "height": 13.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.6,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "entrance",
+          "width": 1.4,
+          "use": "personal",
+          "door": "downtown:b1_3.1:ped-door",
+          "color": "#d9664f",
+          "from": 0,
+          "to": 1.4
+         },
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 1.4,
+          "to": 3.6
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 3.6,
+          "to": 11.186
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 11.186,
+          "to": 18.771
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 18.771,
+          "to": 26.357
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 26.357,
+          "to": 33.943
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 33.943,
+          "to": 41.529
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 41.529,
+          "to": 49.114
+         },
+         {
+          "kind": "open",
+          "width": 7.586,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 49.114,
+          "to": 56.7
+         }
+        ]
+       },
+       {
+        "id": "deck",
+        "y0": 3.6,
+        "y1": 6.8,
+        "storeys": [
+         1,
+         4
+        ],
+        "repeat": 3,
+        "bays": [
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 0,
+          "to": 8.1
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 8.1,
+          "to": 16.2
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 16.2,
+          "to": 24.3
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 24.3,
+          "to": 32.4
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 32.4,
+          "to": 40.5
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 40.5,
+          "to": 48.6
+         },
+         {
+          "kind": "open",
+          "width": 8.1,
+          "sill": 1.07,
+          "pier": 0.25,
+          "beam": 0.4,
+          "from": 48.6,
+          "to": 56.7
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "full"
+  }
+ ],
+ "props": [
+  {
+   "id": "lamp-193",
+   "kind": "lamp",
+   "x": 167.99,
+   "y": 0,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-194",
+   "kind": "lamp",
+   "x": 195.99,
+   "y": 0,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-195",
+   "kind": "lamp",
+   "x": 223.99,
+   "y": 0,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-196",
+   "kind": "lamp",
+   "x": 251.99,
+   "y": 0,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-197",
+   "kind": "lamp",
+   "x": 279.99,
+   "y": 0,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-198",
+   "kind": "lamp",
+   "x": 181.99,
+   "y": 0,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-199",
+   "kind": "lamp",
+   "x": 209.99,
+   "y": 0,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-200",
+   "kind": "lamp",
+   "x": 237.99,
+   "y": 0,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-201",
+   "kind": "lamp",
+   "x": 265.99,
+   "y": 0,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "hydrant-30",
+   "kind": "hydrant",
+   "x": 190.618,
+   "y": 0.16,
+   "z": 373.129,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "bin-17",
+   "kind": "bin",
+   "x": 246.758,
+   "y": 0.16,
+   "z": 373.129,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "bench-10",
+   "kind": "bench",
+   "x": 197.99,
+   "y": 0.16,
+   "z": 372.229,
+   "yaw": 0,
+   "level": 2
+  },
+  {
+   "id": "lamp-202",
+   "kind": "lamp",
+   "x": 318.948,
+   "y": 0,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-207",
+   "kind": "lamp",
+   "x": 332.948,
+   "y": 0,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-229",
+   "kind": "lamp",
+   "x": 167.99,
+   "y": 0,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-230",
+   "kind": "lamp",
+   "x": 195.99,
+   "y": 0,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-231",
+   "kind": "lamp",
+   "x": 223.99,
+   "y": 0,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-232",
+   "kind": "lamp",
+   "x": 251.99,
+   "y": 0,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-233",
+   "kind": "lamp",
+   "x": 279.99,
+   "y": 0,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-234",
+   "kind": "lamp",
+   "x": 181.99,
+   "y": 0,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-235",
+   "kind": "lamp",
+   "x": 209.99,
+   "y": 0,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-236",
+   "kind": "lamp",
+   "x": 237.99,
+   "y": 0,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-237",
+   "kind": "lamp",
+   "x": 265.99,
+   "y": 0,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "hydrant-34",
+   "kind": "hydrant",
+   "x": 199.582,
+   "y": 0.16,
+   "z": 499.25,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "bin-21",
+   "kind": "bin",
+   "x": 252.866,
+   "y": 0.16,
+   "z": 499.25,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "bench-14",
+   "kind": "bench",
+   "x": 197.99,
+   "y": 0.16,
+   "z": 498.34999999999997,
+   "yaw": 0,
+   "level": 2
+  },
+  {
+   "id": "lamp-238",
+   "kind": "lamp",
+   "x": 318.948,
+   "y": 0,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-243",
+   "kind": "lamp",
+   "x": 332.948,
+   "y": 0,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-273",
+   "kind": "lamp",
+   "x": 158.59,
+   "y": 0,
+   "z": 352.429,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-276",
+   "kind": "lamp",
+   "x": 145.89000000000001,
+   "y": 0,
+   "z": 338.429,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "bin-26",
+   "kind": "bin",
+   "x": 145.79000000000002,
+   "y": 0.16,
+   "z": 344.221,
+   "yaw": -1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "lamp-277",
+   "kind": "lamp",
+   "x": 158.59,
+   "y": 0,
+   "z": 395.329,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-278",
+   "kind": "lamp",
+   "x": 158.59,
+   "y": 0,
+   "z": 423.329,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-279",
+   "kind": "lamp",
+   "x": 158.59,
+   "y": 0,
+   "z": 451.329,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-280",
+   "kind": "lamp",
+   "x": 158.59,
+   "y": 0,
+   "z": 479.329,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-281",
+   "kind": "lamp",
+   "x": 145.89000000000001,
+   "y": 0,
+   "z": 409.329,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-282",
+   "kind": "lamp",
+   "x": 145.89000000000001,
+   "y": 0,
+   "z": 437.329,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-283",
+   "kind": "lamp",
+   "x": 145.89000000000001,
+   "y": 0,
+   "z": 465.329,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "hydrant-40",
+   "kind": "hydrant",
+   "x": 145.79000000000002,
+   "y": 0.16,
+   "z": 417.957,
+   "yaw": 1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bin-27",
+   "kind": "bin",
+   "x": 145.79000000000002,
+   "y": 0.16,
+   "z": 474.097,
+   "yaw": -1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bench-20",
+   "kind": "bench",
+   "x": 144.89000000000001,
+   "y": 0.16,
+   "z": 425.329,
+   "yaw": -1.5707963267948966,
+   "level": 2
+  },
+  {
+   "id": "lamp-301",
+   "kind": "lamp",
+   "x": 309.548,
+   "y": 0,
+   "z": 352.429,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-304",
+   "kind": "lamp",
+   "x": 296.84799999999996,
+   "y": 0,
+   "z": 338.429,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "bin-30",
+   "kind": "bin",
+   "x": 296.748,
+   "y": 0.16,
+   "z": 344.221,
+   "yaw": -1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "lamp-305",
+   "kind": "lamp",
+   "x": 309.548,
+   "y": 0,
+   "z": 395.329,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-306",
+   "kind": "lamp",
+   "x": 309.548,
+   "y": 0,
+   "z": 423.329,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-307",
+   "kind": "lamp",
+   "x": 309.548,
+   "y": 0,
+   "z": 451.329,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-308",
+   "kind": "lamp",
+   "x": 309.548,
+   "y": 0,
+   "z": 479.329,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-309",
+   "kind": "lamp",
+   "x": 296.84799999999996,
+   "y": 0,
+   "z": 409.329,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-310",
+   "kind": "lamp",
+   "x": 296.84799999999996,
+   "y": 0,
+   "z": 437.329,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-311",
+   "kind": "lamp",
+   "x": 296.84799999999996,
+   "y": 0,
+   "z": 465.329,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "hydrant-44",
+   "kind": "hydrant",
+   "x": 296.748,
+   "y": 0.16,
+   "z": 420.261,
+   "yaw": 1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bin-31",
+   "kind": "bin",
+   "x": 296.748,
+   "y": 0.16,
+   "z": 476.401,
+   "yaw": -1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bench-24",
+   "kind": "bench",
+   "x": 295.84799999999996,
+   "y": 0.16,
+   "z": 425.329,
+   "yaw": -1.5707963267948966,
+   "level": 2
+  }
+ ],
+ "lamps": [
+  {
+   "id": "lamp-193",
+   "x": 167.99,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    167.99,
+    5.34,
+    384.92900000000003
+   ]
+  },
+  {
+   "id": "lamp-194",
+   "x": 195.99,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    195.99,
+    5.34,
+    384.92900000000003
+   ]
+  },
+  {
+   "id": "lamp-195",
+   "x": 223.99,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    223.99,
+    5.34,
+    384.92900000000003
+   ]
+  },
+  {
+   "id": "lamp-196",
+   "x": 251.99,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    251.99,
+    5.34,
+    384.92900000000003
+   ]
+  },
+  {
+   "id": "lamp-197",
+   "x": 279.99,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    279.99,
+    5.34,
+    384.92900000000003
+   ]
+  },
+  {
+   "id": "lamp-198",
+   "x": 181.99,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    181.99,
+    5.34,
+    374.229
+   ]
+  },
+  {
+   "id": "lamp-199",
+   "x": 209.99,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    209.99,
+    5.34,
+    374.229
+   ]
+  },
+  {
+   "id": "lamp-200",
+   "x": 237.99,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    237.99,
+    5.34,
+    374.229
+   ]
+  },
+  {
+   "id": "lamp-201",
+   "x": 265.99,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    265.99,
+    5.34,
+    374.229
+   ]
+  },
+  {
+   "id": "lamp-202",
+   "x": 318.948,
+   "z": 385.92900000000003,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    318.948,
+    5.34,
+    384.92900000000003
+   ]
+  },
+  {
+   "id": "lamp-207",
+   "x": 332.948,
+   "z": 373.229,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    332.948,
+    5.34,
+    374.229
+   ]
+  },
+  {
+   "id": "lamp-229",
+   "x": 167.99,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    167.99,
+    5.34,
+    511.04999999999995
+   ]
+  },
+  {
+   "id": "lamp-230",
+   "x": 195.99,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    195.99,
+    5.34,
+    511.04999999999995
+   ]
+  },
+  {
+   "id": "lamp-231",
+   "x": 223.99,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    223.99,
+    5.34,
+    511.04999999999995
+   ]
+  },
+  {
+   "id": "lamp-232",
+   "x": 251.99,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    251.99,
+    5.34,
+    511.04999999999995
+   ]
+  },
+  {
+   "id": "lamp-233",
+   "x": 279.99,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    279.99,
+    5.34,
+    511.04999999999995
+   ]
+  },
+  {
+   "id": "lamp-234",
+   "x": 181.99,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    181.99,
+    5.34,
+    500.34999999999997
+   ]
+  },
+  {
+   "id": "lamp-235",
+   "x": 209.99,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    209.99,
+    5.34,
+    500.34999999999997
+   ]
+  },
+  {
+   "id": "lamp-236",
+   "x": 237.99,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    237.99,
+    5.34,
+    500.34999999999997
+   ]
+  },
+  {
+   "id": "lamp-237",
+   "x": 265.99,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    265.99,
+    5.34,
+    500.34999999999997
+   ]
+  },
+  {
+   "id": "lamp-238",
+   "x": 318.948,
+   "z": 512.05,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    318.948,
+    5.34,
+    511.04999999999995
+   ]
+  },
+  {
+   "id": "lamp-243",
+   "x": 332.948,
+   "z": 499.34999999999997,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    332.948,
+    5.34,
+    500.34999999999997
+   ]
+  },
+  {
+   "id": "lamp-273",
+   "x": 158.59,
+   "z": 352.429,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    157.59,
+    5.34,
+    352.429
+   ]
+  },
+  {
+   "id": "lamp-276",
+   "x": 145.89000000000001,
+   "z": 338.429,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    146.89000000000001,
+    5.34,
+    338.429
+   ]
+  },
+  {
+   "id": "lamp-277",
+   "x": 158.59,
+   "z": 395.329,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    157.59,
+    5.34,
+    395.329
+   ]
+  },
+  {
+   "id": "lamp-278",
+   "x": 158.59,
+   "z": 423.329,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    157.59,
+    5.34,
+    423.329
+   ]
+  },
+  {
+   "id": "lamp-279",
+   "x": 158.59,
+   "z": 451.329,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    157.59,
+    5.34,
+    451.329
+   ]
+  },
+  {
+   "id": "lamp-280",
+   "x": 158.59,
+   "z": 479.329,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    157.59,
+    5.34,
+    479.329
+   ]
+  },
+  {
+   "id": "lamp-281",
+   "x": 145.89000000000001,
+   "z": 409.329,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    146.89000000000001,
+    5.34,
+    409.329
+   ]
+  },
+  {
+   "id": "lamp-282",
+   "x": 145.89000000000001,
+   "z": 437.329,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    146.89000000000001,
+    5.34,
+    437.329
+   ]
+  },
+  {
+   "id": "lamp-283",
+   "x": 145.89000000000001,
+   "z": 465.329,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    146.89000000000001,
+    5.34,
+    465.329
+   ]
+  },
+  {
+   "id": "lamp-301",
+   "x": 309.548,
+   "z": 352.429,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    308.548,
+    5.34,
+    352.429
+   ]
+  },
+  {
+   "id": "lamp-304",
+   "x": 296.84799999999996,
+   "z": 338.429,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    297.84799999999996,
+    5.34,
+    338.429
+   ]
+  },
+  {
+   "id": "lamp-305",
+   "x": 309.548,
+   "z": 395.329,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    308.548,
+    5.34,
+    395.329
+   ]
+  },
+  {
+   "id": "lamp-306",
+   "x": 309.548,
+   "z": 423.329,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    308.548,
+    5.34,
+    423.329
+   ]
+  },
+  {
+   "id": "lamp-307",
+   "x": 309.548,
+   "z": 451.329,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    308.548,
+    5.34,
+    451.329
+   ]
+  },
+  {
+   "id": "lamp-308",
+   "x": 309.548,
+   "z": 479.329,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    308.548,
+    5.34,
+    479.329
+   ]
+  },
+  {
+   "id": "lamp-309",
+   "x": 296.84799999999996,
+   "z": 409.329,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    297.84799999999996,
+    5.34,
+    409.329
+   ]
+  },
+  {
+   "id": "lamp-310",
+   "x": 296.84799999999996,
+   "z": 437.329,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    297.84799999999996,
+    5.34,
+    437.329
+   ]
+  },
+  {
+   "id": "lamp-311",
+   "x": 296.84799999999996,
+   "z": 465.329,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    297.84799999999996,
+    5.34,
+    465.329
+   ]
+  }
+ ],
+ "signalPoles": [
+  {
+   "id": "signal-141",
+   "intersection": "j:152.24:379.579",
+   "x": 158.69,
+   "z": 386.029,
+   "dx": -1,
+   "dz": -1,
+   "yaw": 0.7853981633974483
+  },
+  {
+   "id": "signal-142",
+   "intersection": "j:152.24:379.579",
+   "x": 145.79000000000002,
+   "z": 386.029,
+   "dx": 1,
+   "dz": -1,
+   "yaw": -0.7853981633974483
+  },
+  {
+   "id": "signal-143",
+   "intersection": "j:152.24:379.579",
+   "x": 158.69,
+   "z": 373.129,
+   "dx": -1,
+   "dz": 1,
+   "yaw": 2.356194490192345
+  },
+  {
+   "id": "signal-144",
+   "intersection": "j:152.24:379.579",
+   "x": 145.79000000000002,
+   "z": 373.129,
+   "dx": 1,
+   "dz": 1,
+   "yaw": -2.356194490192345
+  },
+  {
+   "id": "signal-145",
+   "intersection": "j:303.198:379.579",
+   "x": 309.64799999999997,
+   "z": 386.029,
+   "dx": -1,
+   "dz": -1,
+   "yaw": 0.7853981633974483
+  },
+  {
+   "id": "signal-146",
+   "intersection": "j:303.198:379.579",
+   "x": 296.748,
+   "z": 386.029,
+   "dx": 1,
+   "dz": -1,
+   "yaw": -0.7853981633974483
+  },
+  {
+   "id": "signal-147",
+   "intersection": "j:303.198:379.579",
+   "x": 309.64799999999997,
+   "z": 373.129,
+   "dx": -1,
+   "dz": 1,
+   "yaw": 2.356194490192345
+  },
+  {
+   "id": "signal-148",
+   "intersection": "j:303.198:379.579",
+   "x": 296.748,
+   "z": 373.129,
+   "dx": 1,
+   "dz": 1,
+   "yaw": -2.356194490192345
+  }
+ ],
+ "anchors": [
+  "bus-stop-2",
+  "bus-stop-3",
+  "garage-ledger"
+ ]
+}

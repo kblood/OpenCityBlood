@@ -1,0 +1,295 @@
+{
+ "schema": "opencity.city-export.v1",
+ "key": "0_3",
+ "i": 0,
+ "j": 3,
+ "cell": "0_1",
+ "bounds": {
+  "minX": -48,
+  "minZ": 528,
+  "maxX": 144,
+  "maxZ": 720
+ },
+ "binary": {
+  "file": "0_3.bin",
+  "bytes": 11560,
+  "sha256": "ad6a121f46a8781a0b74dbcdde87000d5a8e147f705643ab461f1ff4fe651aa0",
+  "sections": {
+   "roads": {
+    "offset": 0,
+    "count": 2,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "class",
+     "street"
+    ]
+   },
+   "slabs": {
+    "offset": 96,
+    "count": 6,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "kind",
+     "block"
+    ]
+   },
+   "flats": {
+    "offset": 384,
+    "count": 81,
+    "stride": 56,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "depth",
+     "colour",
+     "kind"
+    ]
+   },
+   "boxes": {
+    "offset": 4920,
+    "count": 70,
+    "stride": 88,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "height",
+     "depth",
+     "yaw",
+     "pitch",
+     "colour",
+     "flags",
+     "facade"
+    ]
+   },
+   "trees": {
+    "offset": 11080,
+    "count": 10,
+    "stride": 48,
+    "fields": [
+     "x",
+     "z",
+     "s",
+     "yaw",
+     "species",
+     "crown"
+    ]
+   }
+  }
+ },
+ "strings": [],
+ "blocks": [
+  {
+   "id": "median.0:3",
+   "district": null,
+   "face": null,
+   "extent": [
+    -2.45,
+    536.45,
+    2.45,
+    605
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "paint.0:3",
+   "district": null,
+   "face": null,
+   "extent": [
+    -48,
+    528,
+    -47,
+    529
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "edge.0:3",
+   "district": null,
+   "face": null,
+   "extent": [
+    -69.35500000000002,
+    511.45,
+    15.15,
+    612
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "street.0:3",
+   "district": null,
+   "face": null,
+   "extent": [
+    -46.72365914231165,
+    530.4000000000001,
+    13.4,
+    602
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  }
+ ],
+ "sites": [],
+ "props": [
+  {
+   "id": "lamp-108",
+   "kind": "lamp",
+   "x": 11.25,
+   "y": 0,
+   "z": 541.45,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-109",
+   "kind": "lamp",
+   "x": 11.25,
+   "y": 0,
+   "z": 573.45,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-110",
+   "kind": "lamp",
+   "x": -11.25,
+   "y": 0,
+   "z": 557.45,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-111",
+   "kind": "lamp",
+   "x": -11.25,
+   "y": 0,
+   "z": 589.45,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "hydrant-20",
+   "kind": "hydrant",
+   "x": -11.35,
+   "y": 0.16,
+   "z": 568.062,
+   "yaw": 1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "lamp-546",
+   "kind": "lamp",
+   "x": -22.080000000000013,
+   "y": 0,
+   "z": 532.0500000000001,
+   "yaw": 3.141592653589793,
+   "level": 0
+  }
+ ],
+ "lamps": [
+  {
+   "id": "lamp-108",
+   "x": 11.25,
+   "z": 541.45,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    10.25,
+    5.34,
+    541.45
+   ]
+  },
+  {
+   "id": "lamp-109",
+   "x": 11.25,
+   "z": 573.45,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    10.25,
+    5.34,
+    573.45
+   ]
+  },
+  {
+   "id": "lamp-110",
+   "x": -11.25,
+   "z": 557.45,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    -10.25,
+    5.34,
+    557.45
+   ]
+  },
+  {
+   "id": "lamp-111",
+   "x": -11.25,
+   "z": 589.45,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    -10.25,
+    5.34,
+    589.45
+   ]
+  },
+  {
+   "id": "lamp-546",
+   "x": -22.080000000000013,
+   "z": 532.0500000000001,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    -22.080000000000013,
+    5.34,
+    531.0500000000001
+   ]
+  }
+ ],
+ "signalPoles": [
+  {
+   "id": "signal-169",
+   "intersection": "j:0:525.7",
+   "x": 11.35,
+   "z": 537.0500000000001,
+   "dx": -1,
+   "dz": -1,
+   "yaw": 0.7853981633974483
+  },
+  {
+   "id": "signal-170",
+   "intersection": "j:0:525.7",
+   "x": -11.35,
+   "z": 537.0500000000001,
+   "dx": 1,
+   "dz": -1,
+   "yaw": -0.7853981633974483
+  }
+ ],
+ "anchors": []
+}

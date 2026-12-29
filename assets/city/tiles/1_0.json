@@ -1,0 +1,4275 @@
+{
+ "schema": "opencity.city-export.v1",
+ "key": "1_0",
+ "i": 1,
+ "j": 0,
+ "cell": "0_0",
+ "bounds": {
+  "minX": 144,
+  "minZ": -48,
+  "maxX": 336,
+  "maxZ": 144
+ },
+ "binary": {
+  "file": "1_0.bin",
+  "bytes": 226976,
+  "sha256": "44bc6abaa01df57fe304c60709307c5da5346ffadf2d74cf0b06a5bcf288106f",
+  "sections": {
+   "roads": {
+    "offset": 0,
+    "count": 5,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "class",
+     "street"
+    ]
+   },
+   "slabs": {
+    "offset": 240,
+    "count": 3,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "kind",
+     "block"
+    ]
+   },
+   "flats": {
+    "offset": 384,
+    "count": 404,
+    "stride": 56,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "depth",
+     "colour",
+     "kind"
+    ]
+   },
+   "boxes": {
+    "offset": 23008,
+    "count": 2278,
+    "stride": 88,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "height",
+     "depth",
+     "yaw",
+     "pitch",
+     "colour",
+     "flags",
+     "facade"
+    ]
+   },
+   "trees": {
+    "offset": 223472,
+    "count": 73,
+    "stride": 48,
+    "fields": [
+     "x",
+     "z",
+     "s",
+     "yaw",
+     "species",
+     "crown"
+    ]
+   }
+  }
+ },
+ "strings": [
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.01386,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "roof-tile",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.92339,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "roof-tile",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.1472,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "roof-tile",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.39632,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "roof-tile",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.17251,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "roof-tile",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.5847,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "roof-tile",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.36089,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "roof-tile",
+   "wear": 0.45,
+   "trim": 0.85
+  }
+ ],
+ "blocks": [
+  {
+   "id": "downtown.b1_0",
+   "district": "downtown",
+   "face": [
+    161.69,
+    15.15,
+    293.748,
+    120.341
+   ],
+   "extent": [
+    157.99,
+    10.65,
+    297.448,
+    124.041
+   ],
+   "insets": {
+    "W": 3.7,
+    "E": 3.7,
+    "N": 4.5,
+    "S": 3.7
+   },
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "median.1:0",
+   "district": null,
+   "face": null,
+   "extent": [
+    162.99,
+    -2.45,
+    263.45000000000005,
+    2.45
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "paint.1:0",
+   "district": null,
+   "face": null,
+   "extent": [
+    144,
+    -48,
+    145,
+    -47
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "street.1:0",
+   "district": null,
+   "face": null,
+   "extent": [
+    143.54000000000002,
+    -55.857000000000006,
+    337.73301428786664,
+    138.49099999999999
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  }
+ ],
+ "sites": [
+  {
+   "id": "downtown:b1_0.0",
+   "archetype": "safehouse-garage",
+   "name": "Wren Flat Garage",
+   "district": "downtown",
+   "block": "b1_0",
+   "role": null,
+   "lot": {
+    "x": 227.719,
+    "y": 0.16,
+    "z": 22.15,
+    "yaw": 3.141592653589793
+   },
+   "bounds": {
+    "min": [
+     220.719,
+     15.15
+    ],
+    "max": [
+     234.719,
+     29.15
+    ]
+   },
+   "height": 7,
+   "footprint": {
+    "width": 14,
+    "depth": 14
+   },
+   "plan": null,
+   "storeys": null,
+   "facade": null,
+   "enterable": null
+  },
+  {
+   "id": "downtown:b1_0.1",
+   "archetype": "storefront-row",
+   "name": "Wren Service Row",
+   "district": "downtown",
+   "block": "b1_0",
+   "role": "service",
+   "lot": {
+    "x": 227.719,
+    "y": 0.16,
+    "z": 111.44099999999999,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     213.419,
+     102.541
+    ],
+    "max": [
+     242.019,
+     120.341
+    ]
+   },
+   "height": 11.5,
+   "footprint": {
+    "width": 28.6,
+    "depth": 17.8
+   },
+   "plan": null,
+   "storeys": null,
+   "facade": null,
+   "enterable": null
+  },
+  {
+   "id": "suburb:b0_5.17",
+   "archetype": "house-real",
+   "name": "house suburb b0_5.17",
+   "district": "suburb",
+   "block": "b0_5",
+   "role": null,
+   "lot": {
+    "x": 160.995,
+    "y": 0.16,
+    "z": -33.9,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     150.495,
+     -52.65
+    ],
+    "max": [
+     171.495,
+     -15.15
+    ]
+   },
+   "height": 3.2,
+   "footprint": {
+    "width": 21,
+    "depth": 37.5
+   },
+   "plan": {
+    "lot": [
+     21,
+     37.5
+    ],
+    "lotArea": 788,
+    "building": {
+     "width": 17.4,
+     "depth": 12,
+     "area": 208.8
+    },
+    "entrance": [
+     0.9,
+     11
+    ],
+    "garage": [
+     5.8,
+     6
+    ],
+    "pool": [
+     9,
+     4.5
+    ],
+    "living": 173,
+    "roofPitch": "5:12"
+   },
+   "storeys": [
+    {
+     "use": "dwelling",
+     "height": 3.2
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco",
+    "palette": {
+     "wall": "#e8d9c0",
+     "trim": "#e9e5da",
+     "accent": "#3a9a8f",
+     "glass": "#41575f",
+     "roof": "#8a5a44"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "dwelling",
+      "y": 0,
+      "height": 3.2
+     }
+    ],
+    "totalHeight": 3.2,
+    "trims": {
+     "plinth": {
+      "height": 0.3
+     },
+     "eave": {
+      "overhang": 0.9
+     }
+    },
+    "roof": {
+     "kind": "gable",
+     "pitch": 0.4166666666666667,
+     "ridge": "x",
+     "rise": 2.7,
+     "overhang": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "dwelling": 0.4
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       152.295,
+       0.16,
+       -22.9
+      ],
+      "yaw": 0,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "garage-door",
+          "width": 5.8,
+          "use": "garageDouble",
+          "from": 0,
+          "to": 5.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 5.8,
+          "to": 6.4
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 6.4,
+          "to": 8.6
+         },
+         {
+          "kind": "entrance",
+          "width": 2,
+          "use": "residential",
+          "color": "#3a9a8f",
+          "sidelights": true,
+          "from": 8.6,
+          "to": 10.6
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.6,
+          "to": 12.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 12.8,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.1,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       169.695,
+       0.16,
+       -22.9
+      ],
+      "yaw": 1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 0,
+          "to": 2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2,
+          "to": 4.4
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.4,
+          "to": 7.4
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.4,
+          "to": 9.8
+         },
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 9.8,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       169.695,
+       0.16,
+       -34.9
+      ],
+      "yaw": 3.142,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1.4,
+          "from": 0,
+          "to": 1.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 1.4,
+          "to": 4.4
+         },
+         {
+          "kind": "storefront",
+          "width": 6,
+          "card": "apartment",
+          "glazing": {
+           "inset": 0.05,
+           "sill": 0,
+           "head": 2.2
+          },
+          "from": 4.4,
+          "to": 10.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.4,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 16.4
+         },
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 16.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       152.295,
+       0.16,
+       -34.9
+      ],
+      "yaw": -1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 0,
+          "to": 2.2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2.2,
+          "to": 4.6
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.6,
+          "to": 7.6
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.6,
+          "to": 10
+         },
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 10,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "exterior"
+  },
+  {
+   "id": "suburb:b0_5.18",
+   "archetype": "house-real",
+   "name": "house suburb b0_5.18",
+   "district": "suburb",
+   "block": "b0_5",
+   "role": null,
+   "lot": {
+    "x": 183.34449999999998,
+    "y": 0.16,
+    "z": -33.9,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     172.844,
+     -52.65
+    ],
+    "max": [
+     193.844,
+     -15.15
+    ]
+   },
+   "height": 3.2,
+   "footprint": {
+    "width": 21,
+    "depth": 37.5
+   },
+   "plan": {
+    "lot": [
+     21,
+     37.5
+    ],
+    "lotArea": 788,
+    "building": {
+     "width": 17.4,
+     "depth": 12,
+     "area": 208.8
+    },
+    "entrance": [
+     0.9,
+     11
+    ],
+    "garage": [
+     5.8,
+     6
+    ],
+    "pool": [
+     9,
+     4.5
+    ],
+    "living": 173,
+    "roofPitch": "5:12"
+   },
+   "storeys": [
+    {
+     "use": "dwelling",
+     "height": 3.2
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco",
+    "palette": {
+     "wall": "#efd2c4",
+     "trim": "#e9e5da",
+     "accent": "#c4553f",
+     "glass": "#41575f",
+     "roof": "#b5603f"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "dwelling",
+      "y": 0,
+      "height": 3.2
+     }
+    ],
+    "totalHeight": 3.2,
+    "trims": {
+     "plinth": {
+      "height": 0.3
+     },
+     "eave": {
+      "overhang": 0.9
+     }
+    },
+    "roof": {
+     "kind": "gable",
+     "pitch": 0.4166666666666667,
+     "ridge": "x",
+     "rise": 2.7,
+     "overhang": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "dwelling": 0.4
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       174.645,
+       0.16,
+       -22.9
+      ],
+      "yaw": 0,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "garage-door",
+          "width": 5.8,
+          "use": "garageDouble",
+          "from": 0,
+          "to": 5.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 5.8,
+          "to": 6.4
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 6.4,
+          "to": 8.6
+         },
+         {
+          "kind": "entrance",
+          "width": 2,
+          "use": "residential",
+          "color": "#c4553f",
+          "sidelights": true,
+          "from": 8.6,
+          "to": 10.6
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.6,
+          "to": 12.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 12.8,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.1,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       192.044,
+       0.16,
+       -22.9
+      ],
+      "yaw": 1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 0,
+          "to": 2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2,
+          "to": 4.4
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.4,
+          "to": 7.4
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.4,
+          "to": 9.8
+         },
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 9.8,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       192.044,
+       0.16,
+       -34.9
+      ],
+      "yaw": 3.142,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1.4,
+          "from": 0,
+          "to": 1.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 1.4,
+          "to": 4.4
+         },
+         {
+          "kind": "storefront",
+          "width": 6,
+          "card": "apartment",
+          "glazing": {
+           "inset": 0.05,
+           "sill": 0,
+           "head": 2.2
+          },
+          "from": 4.4,
+          "to": 10.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.4,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 16.4
+         },
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 16.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       174.645,
+       0.16,
+       -34.9
+      ],
+      "yaw": -1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 0,
+          "to": 2.2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2.2,
+          "to": 4.6
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.6,
+          "to": 7.6
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.6,
+          "to": 10
+         },
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 10,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "exterior"
+  },
+  {
+   "id": "suburb:b0_5.19",
+   "archetype": "house-real",
+   "name": "house suburb b0_5.19",
+   "district": "suburb",
+   "block": "b0_5",
+   "role": null,
+   "lot": {
+    "x": 205.9425,
+    "y": 0.16,
+    "z": -33.9,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     195.443,
+     -52.65
+    ],
+    "max": [
+     216.443,
+     -15.15
+    ]
+   },
+   "height": 3.2,
+   "footprint": {
+    "width": 21,
+    "depth": 37.5
+   },
+   "plan": {
+    "lot": [
+     21,
+     37.5
+    ],
+    "lotArea": 788,
+    "building": {
+     "width": 17.4,
+     "depth": 12,
+     "area": 208.8
+    },
+    "entrance": [
+     0.9,
+     11
+    ],
+    "garage": [
+     5.8,
+     6
+    ],
+    "pool": [
+     9,
+     4.5
+    ],
+    "living": 173,
+    "roofPitch": "5:12"
+   },
+   "storeys": [
+    {
+     "use": "dwelling",
+     "height": 3.2
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco",
+    "palette": {
+     "wall": "#f0e3cf",
+     "trim": "#e9e5da",
+     "accent": "#3a9a8f",
+     "glass": "#41575f",
+     "roof": "#7d7f84"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "dwelling",
+      "y": 0,
+      "height": 3.2
+     }
+    ],
+    "totalHeight": 3.2,
+    "trims": {
+     "plinth": {
+      "height": 0.3
+     },
+     "eave": {
+      "overhang": 0.9
+     }
+    },
+    "roof": {
+     "kind": "gable",
+     "pitch": 0.4166666666666667,
+     "ridge": "x",
+     "rise": 2.7,
+     "overhang": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "dwelling": 0.4
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       197.243,
+       0.16,
+       -22.9
+      ],
+      "yaw": 0,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "garage-door",
+          "width": 5.8,
+          "use": "garageDouble",
+          "from": 0,
+          "to": 5.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 5.8,
+          "to": 6.4
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 6.4,
+          "to": 8.6
+         },
+         {
+          "kind": "entrance",
+          "width": 2,
+          "use": "residential",
+          "color": "#3a9a8f",
+          "sidelights": true,
+          "from": 8.6,
+          "to": 10.6
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.6,
+          "to": 12.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 12.8,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.1,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       214.642,
+       0.16,
+       -22.9
+      ],
+      "yaw": 1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 0,
+          "to": 2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2,
+          "to": 4.4
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.4,
+          "to": 7.4
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.4,
+          "to": 9.8
+         },
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 9.8,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       214.642,
+       0.16,
+       -34.9
+      ],
+      "yaw": 3.142,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1.4,
+          "from": 0,
+          "to": 1.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 1.4,
+          "to": 4.4
+         },
+         {
+          "kind": "storefront",
+          "width": 6,
+          "card": "apartment",
+          "glazing": {
+           "inset": 0.05,
+           "sill": 0,
+           "head": 2.2
+          },
+          "from": 4.4,
+          "to": 10.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.4,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 16.4
+         },
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 16.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       197.243,
+       0.16,
+       -34.9
+      ],
+      "yaw": -1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 0,
+          "to": 2.2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2.2,
+          "to": 4.6
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.6,
+          "to": 7.6
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.6,
+          "to": 10
+         },
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 10,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "exterior"
+  },
+  {
+   "id": "suburb:b0_5.20",
+   "archetype": "house-real",
+   "name": "house suburb b0_5.20",
+   "district": "suburb",
+   "block": "b0_5",
+   "role": null,
+   "lot": {
+    "x": 228.593,
+    "y": 0.16,
+    "z": -33.9,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     218.093,
+     -52.65
+    ],
+    "max": [
+     239.093,
+     -15.15
+    ]
+   },
+   "height": 3.2,
+   "footprint": {
+    "width": 21,
+    "depth": 37.5
+   },
+   "plan": {
+    "lot": [
+     21,
+     37.5
+    ],
+    "lotArea": 788,
+    "building": {
+     "width": 17.4,
+     "depth": 12,
+     "area": 208.8
+    },
+    "entrance": [
+     0.9,
+     11
+    ],
+    "garage": [
+     5.8,
+     6
+    ],
+    "pool": [
+     9,
+     4.5
+    ],
+    "living": 173,
+    "roofPitch": "5:12"
+   },
+   "storeys": [
+    {
+     "use": "dwelling",
+     "height": 3.2
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco",
+    "palette": {
+     "wall": "#f0e3cf",
+     "trim": "#e9e5da",
+     "accent": "#d9664f",
+     "glass": "#41575f",
+     "roof": "#a8553a"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "dwelling",
+      "y": 0,
+      "height": 3.2
+     }
+    ],
+    "totalHeight": 3.2,
+    "trims": {
+     "plinth": {
+      "height": 0.3
+     },
+     "eave": {
+      "overhang": 0.9
+     }
+    },
+    "roof": {
+     "kind": "gable",
+     "pitch": 0.4166666666666667,
+     "ridge": "x",
+     "rise": 2.7,
+     "overhang": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "dwelling": 0.4
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       219.893,
+       0.16,
+       -22.9
+      ],
+      "yaw": 0,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "garage-door",
+          "width": 5.8,
+          "use": "garageDouble",
+          "from": 0,
+          "to": 5.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 5.8,
+          "to": 6.4
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 6.4,
+          "to": 8.6
+         },
+         {
+          "kind": "entrance",
+          "width": 2,
+          "use": "residential",
+          "color": "#d9664f",
+          "sidelights": true,
+          "from": 8.6,
+          "to": 10.6
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.6,
+          "to": 12.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 12.8,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.1,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       237.293,
+       0.16,
+       -22.9
+      ],
+      "yaw": 1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 0,
+          "to": 2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2,
+          "to": 4.4
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.4,
+          "to": 7.4
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.4,
+          "to": 9.8
+         },
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 9.8,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       237.293,
+       0.16,
+       -34.9
+      ],
+      "yaw": 3.142,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1.4,
+          "from": 0,
+          "to": 1.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 1.4,
+          "to": 4.4
+         },
+         {
+          "kind": "storefront",
+          "width": 6,
+          "card": "apartment",
+          "glazing": {
+           "inset": 0.05,
+           "sill": 0,
+           "head": 2.2
+          },
+          "from": 4.4,
+          "to": 10.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.4,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 16.4
+         },
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 16.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       219.893,
+       0.16,
+       -34.9
+      ],
+      "yaw": -1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 0,
+          "to": 2.2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2.2,
+          "to": 4.6
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.6,
+          "to": 7.6
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.6,
+          "to": 10
+         },
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 10,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "exterior"
+  },
+  {
+   "id": "suburb:b0_5.21",
+   "archetype": "house-real",
+   "name": "house suburb b0_5.21",
+   "district": "suburb",
+   "block": "b0_5",
+   "role": null,
+   "lot": {
+    "x": 252.39849999999998,
+    "y": 0.16,
+    "z": -33.9,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     241.898,
+     -52.65
+    ],
+    "max": [
+     262.899,
+     -15.15
+    ]
+   },
+   "height": 3.2,
+   "footprint": {
+    "width": 21,
+    "depth": 37.5
+   },
+   "plan": {
+    "lot": [
+     21,
+     37.5
+    ],
+    "lotArea": 788,
+    "building": {
+     "width": 17.4,
+     "depth": 12,
+     "area": 208.8
+    },
+    "entrance": [
+     0.9,
+     11
+    ],
+    "garage": [
+     5.8,
+     6
+    ],
+    "pool": [
+     9,
+     4.5
+    ],
+    "living": 173,
+    "roofPitch": "5:12"
+   },
+   "storeys": [
+    {
+     "use": "dwelling",
+     "height": 3.2
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco",
+    "palette": {
+     "wall": "#f0e3cf",
+     "trim": "#e9e5da",
+     "accent": "#c4553f",
+     "glass": "#41575f",
+     "roof": "#a8553a"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "dwelling",
+      "y": 0,
+      "height": 3.2
+     }
+    ],
+    "totalHeight": 3.2,
+    "trims": {
+     "plinth": {
+      "height": 0.3
+     },
+     "eave": {
+      "overhang": 0.9
+     }
+    },
+    "roof": {
+     "kind": "gable",
+     "pitch": 0.4166666666666667,
+     "ridge": "x",
+     "rise": 2.7,
+     "overhang": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "dwelling": 0.4
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       243.699,
+       0.16,
+       -22.9
+      ],
+      "yaw": 0,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "garage-door",
+          "width": 5.8,
+          "use": "garageDouble",
+          "from": 0,
+          "to": 5.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 5.8,
+          "to": 6.4
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 6.4,
+          "to": 8.6
+         },
+         {
+          "kind": "entrance",
+          "width": 2,
+          "use": "residential",
+          "color": "#c4553f",
+          "sidelights": true,
+          "from": 8.6,
+          "to": 10.6
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.6,
+          "to": 12.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 12.8,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.1,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       261.099,
+       0.16,
+       -22.9
+      ],
+      "yaw": 1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 0,
+          "to": 2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2,
+          "to": 4.4
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.4,
+          "to": 7.4
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.4,
+          "to": 9.8
+         },
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 9.8,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       261.099,
+       0.16,
+       -34.9
+      ],
+      "yaw": 3.142,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1.4,
+          "from": 0,
+          "to": 1.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 1.4,
+          "to": 4.4
+         },
+         {
+          "kind": "storefront",
+          "width": 6,
+          "card": "apartment",
+          "glazing": {
+           "inset": 0.05,
+           "sill": 0,
+           "head": 2.2
+          },
+          "from": 4.4,
+          "to": 10.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.4,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 16.4
+         },
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 16.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       243.699,
+       0.16,
+       -34.9
+      ],
+      "yaw": -1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 0,
+          "to": 2.2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2.2,
+          "to": 4.6
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.6,
+          "to": 7.6
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.6,
+          "to": 10
+         },
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 10,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "exterior"
+  },
+  {
+   "id": "suburb:b1_5.10",
+   "archetype": "house-real",
+   "name": "house suburb b1_5.10",
+   "district": "suburb",
+   "block": "b1_5",
+   "role": null,
+   "lot": {
+    "x": 292.3085,
+    "y": 0.16,
+    "z": -33.9,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     281.809,
+     -52.65
+    ],
+    "max": [
+     302.809,
+     -15.15
+    ]
+   },
+   "height": 3.2,
+   "footprint": {
+    "width": 21,
+    "depth": 37.5
+   },
+   "plan": {
+    "lot": [
+     21,
+     37.5
+    ],
+    "lotArea": 788,
+    "building": {
+     "width": 17.4,
+     "depth": 12,
+     "area": 208.8
+    },
+    "entrance": [
+     0.9,
+     11
+    ],
+    "garage": [
+     5.8,
+     6
+    ],
+    "pool": [
+     9,
+     4.5
+    ],
+    "living": 173,
+    "roofPitch": "5:12"
+   },
+   "storeys": [
+    {
+     "use": "dwelling",
+     "height": 3.2
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco",
+    "palette": {
+     "wall": "#e8d9c0",
+     "trim": "#e9e5da",
+     "accent": "#d9664f",
+     "glass": "#41575f",
+     "roof": "#7d7f84"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "dwelling",
+      "y": 0,
+      "height": 3.2
+     }
+    ],
+    "totalHeight": 3.2,
+    "trims": {
+     "plinth": {
+      "height": 0.3
+     },
+     "eave": {
+      "overhang": 0.9
+     }
+    },
+    "roof": {
+     "kind": "gable",
+     "pitch": 0.4166666666666667,
+     "ridge": "x",
+     "rise": 2.7,
+     "overhang": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "dwelling": 0.4
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       283.609,
+       0.16,
+       -22.9
+      ],
+      "yaw": 0,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "garage-door",
+          "width": 5.8,
+          "use": "garageDouble",
+          "from": 0,
+          "to": 5.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 5.8,
+          "to": 6.4
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 6.4,
+          "to": 8.6
+         },
+         {
+          "kind": "entrance",
+          "width": 2,
+          "use": "residential",
+          "color": "#d9664f",
+          "sidelights": true,
+          "from": 8.6,
+          "to": 10.6
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.6,
+          "to": 12.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 12.8,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.1,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       301.008,
+       0.16,
+       -22.9
+      ],
+      "yaw": 1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 0,
+          "to": 2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2,
+          "to": 4.4
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.4,
+          "to": 7.4
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.4,
+          "to": 9.8
+         },
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 9.8,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       301.008,
+       0.16,
+       -34.9
+      ],
+      "yaw": 3.142,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1.4,
+          "from": 0,
+          "to": 1.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 1.4,
+          "to": 4.4
+         },
+         {
+          "kind": "storefront",
+          "width": 6,
+          "card": "apartment",
+          "glazing": {
+           "inset": 0.05,
+           "sill": 0,
+           "head": 2.2
+          },
+          "from": 4.4,
+          "to": 10.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.4,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 16.4
+         },
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 16.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       283.609,
+       0.16,
+       -34.9
+      ],
+      "yaw": -1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 0,
+          "to": 2.2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2.2,
+          "to": 4.6
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.6,
+          "to": 7.6
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.6,
+          "to": 10
+         },
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 10,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "exterior"
+  },
+  {
+   "id": "suburb:b1_5.11",
+   "archetype": "house-real",
+   "name": "house suburb b1_5.11",
+   "district": "suburb",
+   "block": "b1_5",
+   "role": null,
+   "lot": {
+    "x": 315.1285,
+    "y": 0.16,
+    "z": -33.9,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     304.629,
+     -52.65
+    ],
+    "max": [
+     325.629,
+     -15.15
+    ]
+   },
+   "height": 3.2,
+   "footprint": {
+    "width": 21,
+    "depth": 37.5
+   },
+   "plan": {
+    "lot": [
+     21,
+     37.5
+    ],
+    "lotArea": 788,
+    "building": {
+     "width": 17.4,
+     "depth": 12,
+     "area": 208.8
+    },
+    "entrance": [
+     0.9,
+     11
+    ],
+    "garage": [
+     5.8,
+     6
+    ],
+    "pool": [
+     9,
+     4.5
+    ],
+    "living": 173,
+    "roofPitch": "5:12"
+   },
+   "storeys": [
+    {
+     "use": "dwelling",
+     "height": 3.2
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco",
+    "palette": {
+     "wall": "#f0e3cf",
+     "trim": "#e9e5da",
+     "accent": "#2e4a73",
+     "glass": "#41575f",
+     "roof": "#b5603f"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "dwelling",
+      "y": 0,
+      "height": 3.2
+     }
+    ],
+    "totalHeight": 3.2,
+    "trims": {
+     "plinth": {
+      "height": 0.3
+     },
+     "eave": {
+      "overhang": 0.9
+     }
+    },
+    "roof": {
+     "kind": "gable",
+     "pitch": 0.4166666666666667,
+     "ridge": "x",
+     "rise": 2.7,
+     "overhang": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "dwelling": 0.4
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       306.429,
+       0.16,
+       -22.9
+      ],
+      "yaw": 0,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "garage-door",
+          "width": 5.8,
+          "use": "garageDouble",
+          "from": 0,
+          "to": 5.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 5.8,
+          "to": 6.4
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 6.4,
+          "to": 8.6
+         },
+         {
+          "kind": "entrance",
+          "width": 2,
+          "use": "residential",
+          "color": "#2e4a73",
+          "sidelights": true,
+          "from": 8.6,
+          "to": 10.6
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.20000000000000007,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.6,
+          "to": 12.8
+         },
+         {
+          "kind": "blank",
+          "width": 0.6,
+          "from": 12.8,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.1,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       323.828,
+       0.16,
+       -22.9
+      ],
+      "yaw": 1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 0,
+          "to": 2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2,
+          "to": 4.4
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.4,
+          "to": 7.4
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.4,
+          "to": 9.8
+         },
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 9.8,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       323.828,
+       0.16,
+       -34.9
+      ],
+      "yaw": 3.142,
+      "length": 17.4,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1.4,
+          "from": 0,
+          "to": 1.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 1.4,
+          "to": 4.4
+         },
+         {
+          "kind": "storefront",
+          "width": 6,
+          "card": "apartment",
+          "glazing": {
+           "inset": 0.05,
+           "sill": 0,
+           "head": 2.2
+          },
+          "from": 4.4,
+          "to": 10.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 10.4,
+          "to": 13.4
+         },
+         {
+          "kind": "window",
+          "width": 3,
+          "glazing": {
+           "inset": 0.6,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 13.4,
+          "to": 16.4
+         },
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 16.4,
+          "to": 17.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       306.429,
+       0.16,
+       -34.9
+      ],
+      "yaw": -1.571,
+      "length": 12,
+      "height": 3.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.2,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2.2,
+          "from": 0,
+          "to": 2.2
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 2.2,
+          "to": 4.6
+         },
+         {
+          "kind": "blank",
+          "width": 3,
+          "from": 4.6,
+          "to": 7.6
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.29999999999999993,
+           "sill": 0.9,
+           "head": 2.1
+          },
+          "card": "apartment",
+          "from": 7.6,
+          "to": 10
+         },
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 10,
+          "to": 12
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "exterior"
+  }
+ ],
+ "props": [
+  {
+   "id": "lamp-40",
+   "kind": "lamp",
+   "x": 167.99,
+   "y": 0,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-41",
+   "kind": "lamp",
+   "x": 199.99,
+   "y": 0,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-42",
+   "kind": "lamp",
+   "x": 231.99,
+   "y": 0,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-43",
+   "kind": "lamp",
+   "x": 183.99,
+   "y": 0,
+   "z": -11.25,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-44",
+   "kind": "lamp",
+   "x": 215.99,
+   "y": 0,
+   "z": -11.25,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-45",
+   "kind": "lamp",
+   "x": 247.99,
+   "y": 0,
+   "z": -11.25,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "hydrant-6",
+   "kind": "hydrant",
+   "x": 198.454,
+   "y": 0.16,
+   "z": -11.35,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "bin-6",
+   "kind": "bin",
+   "x": 245.45,
+   "y": 0.16,
+   "z": -11.35,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "lamp-46",
+   "kind": "lamp",
+   "x": 286.65000000000003,
+   "y": 0,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-47",
+   "kind": "lamp",
+   "x": 318.948,
+   "y": 0,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-51",
+   "kind": "lamp",
+   "x": 334.948,
+   "y": 0,
+   "z": -11.25,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-121",
+   "kind": "lamp",
+   "x": 167.99,
+   "y": 0,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-122",
+   "kind": "lamp",
+   "x": 195.99,
+   "y": 0,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-123",
+   "kind": "lamp",
+   "x": 223.99,
+   "y": 0,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-124",
+   "kind": "lamp",
+   "x": 251.99,
+   "y": 0,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-125",
+   "kind": "lamp",
+   "x": 279.99,
+   "y": 0,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-126",
+   "kind": "lamp",
+   "x": 181.99,
+   "y": 0,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-127",
+   "kind": "lamp",
+   "x": 209.99,
+   "y": 0,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-128",
+   "kind": "lamp",
+   "x": 237.99,
+   "y": 0,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-129",
+   "kind": "lamp",
+   "x": 265.99,
+   "y": 0,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "hydrant-22",
+   "kind": "hydrant",
+   "x": 192.298,
+   "y": 0.16,
+   "z": 123.341,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "bin-9",
+   "kind": "bin",
+   "x": 249.014,
+   "y": 0.16,
+   "z": 123.341,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "bench-2",
+   "kind": "bench",
+   "x": 197.99,
+   "y": 0.16,
+   "z": 122.441,
+   "yaw": 0,
+   "level": 2
+  },
+  {
+   "id": "lamp-130",
+   "kind": "lamp",
+   "x": 318.948,
+   "y": 0,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-135",
+   "kind": "lamp",
+   "x": 332.948,
+   "y": 0,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "level": 0
+  },
+  {
+   "id": "lamp-256",
+   "kind": "lamp",
+   "x": 158.59,
+   "y": 0,
+   "z": 20.65,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-257",
+   "kind": "lamp",
+   "x": 158.59,
+   "y": 0,
+   "z": 48.65,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-258",
+   "kind": "lamp",
+   "x": 158.59,
+   "y": 0,
+   "z": 76.65,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-259",
+   "kind": "lamp",
+   "x": 158.59,
+   "y": 0,
+   "z": 104.65,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-260",
+   "kind": "lamp",
+   "x": 145.89000000000001,
+   "y": 0,
+   "z": 34.65,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-261",
+   "kind": "lamp",
+   "x": 145.89000000000001,
+   "y": 0,
+   "z": 62.65,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-262",
+   "kind": "lamp",
+   "x": 145.89000000000001,
+   "y": 0,
+   "z": 90.65,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "hydrant-37",
+   "kind": "hydrant",
+   "x": 145.79000000000002,
+   "y": 0.16,
+   "z": 47.394,
+   "yaw": 1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bin-24",
+   "kind": "bin",
+   "x": 145.79000000000002,
+   "y": 0.16,
+   "z": 101.254,
+   "yaw": -1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bench-17",
+   "kind": "bench",
+   "x": 144.89000000000001,
+   "y": 0.16,
+   "z": 50.65,
+   "yaw": -1.5707963267948966,
+   "level": 2
+  },
+  {
+   "id": "lamp-284",
+   "kind": "lamp",
+   "x": 309.548,
+   "y": 0,
+   "z": 20.65,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-285",
+   "kind": "lamp",
+   "x": 309.548,
+   "y": 0,
+   "z": 48.65,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-286",
+   "kind": "lamp",
+   "x": 309.548,
+   "y": 0,
+   "z": 76.65,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-287",
+   "kind": "lamp",
+   "x": 309.548,
+   "y": 0,
+   "z": 104.65,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-288",
+   "kind": "lamp",
+   "x": 296.84799999999996,
+   "y": 0,
+   "z": 34.65,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-289",
+   "kind": "lamp",
+   "x": 296.84799999999996,
+   "y": 0,
+   "z": 62.65,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-290",
+   "kind": "lamp",
+   "x": 296.84799999999996,
+   "y": 0,
+   "z": 90.65,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "hydrant-41",
+   "kind": "hydrant",
+   "x": 296.748,
+   "y": 0.16,
+   "z": 46.434,
+   "yaw": 1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bin-28",
+   "kind": "bin",
+   "x": 296.748,
+   "y": 0.16,
+   "z": 100.29400000000001,
+   "yaw": -1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bench-21",
+   "kind": "bench",
+   "x": 295.84799999999996,
+   "y": 0.16,
+   "z": 50.65,
+   "yaw": -1.5707963267948966,
+   "level": 2
+  },
+  {
+   "id": "lamp-838",
+   "kind": "lamp",
+   "x": 267.85,
+   "y": 0,
+   "z": -41.564,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  }
+ ],
+ "lamps": [
+  {
+   "id": "lamp-40",
+   "x": 167.99,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    167.99,
+    5.34,
+    10.25
+   ]
+  },
+  {
+   "id": "lamp-41",
+   "x": 199.99,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    199.99,
+    5.34,
+    10.25
+   ]
+  },
+  {
+   "id": "lamp-42",
+   "x": 231.99,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    231.99,
+    5.34,
+    10.25
+   ]
+  },
+  {
+   "id": "lamp-43",
+   "x": 183.99,
+   "z": -11.25,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    183.99,
+    5.34,
+    -10.25
+   ]
+  },
+  {
+   "id": "lamp-44",
+   "x": 215.99,
+   "z": -11.25,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    215.99,
+    5.34,
+    -10.25
+   ]
+  },
+  {
+   "id": "lamp-45",
+   "x": 247.99,
+   "z": -11.25,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    247.99,
+    5.34,
+    -10.25
+   ]
+  },
+  {
+   "id": "lamp-46",
+   "x": 286.65000000000003,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    286.65000000000003,
+    5.34,
+    10.25
+   ]
+  },
+  {
+   "id": "lamp-47",
+   "x": 318.948,
+   "z": 11.25,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    318.948,
+    5.34,
+    10.25
+   ]
+  },
+  {
+   "id": "lamp-51",
+   "x": 334.948,
+   "z": -11.25,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    334.948,
+    5.34,
+    -10.25
+   ]
+  },
+  {
+   "id": "lamp-121",
+   "x": 167.99,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    167.99,
+    5.34,
+    135.141
+   ]
+  },
+  {
+   "id": "lamp-122",
+   "x": 195.99,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    195.99,
+    5.34,
+    135.141
+   ]
+  },
+  {
+   "id": "lamp-123",
+   "x": 223.99,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    223.99,
+    5.34,
+    135.141
+   ]
+  },
+  {
+   "id": "lamp-124",
+   "x": 251.99,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    251.99,
+    5.34,
+    135.141
+   ]
+  },
+  {
+   "id": "lamp-125",
+   "x": 279.99,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    279.99,
+    5.34,
+    135.141
+   ]
+  },
+  {
+   "id": "lamp-126",
+   "x": 181.99,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    181.99,
+    5.34,
+    124.441
+   ]
+  },
+  {
+   "id": "lamp-127",
+   "x": 209.99,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    209.99,
+    5.34,
+    124.441
+   ]
+  },
+  {
+   "id": "lamp-128",
+   "x": 237.99,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    237.99,
+    5.34,
+    124.441
+   ]
+  },
+  {
+   "id": "lamp-129",
+   "x": 265.99,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    265.99,
+    5.34,
+    124.441
+   ]
+  },
+  {
+   "id": "lamp-130",
+   "x": 318.948,
+   "z": 136.141,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    318.948,
+    5.34,
+    135.141
+   ]
+  },
+  {
+   "id": "lamp-135",
+   "x": 332.948,
+   "z": 123.441,
+   "yaw": 6.283185307179586,
+   "axis": "z",
+   "flip": -1,
+   "bulb": [
+    332.948,
+    5.34,
+    124.441
+   ]
+  },
+  {
+   "id": "lamp-256",
+   "x": 158.59,
+   "z": 20.65,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    157.59,
+    5.34,
+    20.65
+   ]
+  },
+  {
+   "id": "lamp-257",
+   "x": 158.59,
+   "z": 48.65,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    157.59,
+    5.34,
+    48.65
+   ]
+  },
+  {
+   "id": "lamp-258",
+   "x": 158.59,
+   "z": 76.65,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    157.59,
+    5.34,
+    76.65
+   ]
+  },
+  {
+   "id": "lamp-259",
+   "x": 158.59,
+   "z": 104.65,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    157.59,
+    5.34,
+    104.65
+   ]
+  },
+  {
+   "id": "lamp-260",
+   "x": 145.89000000000001,
+   "z": 34.65,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    146.89000000000001,
+    5.34,
+    34.65
+   ]
+  },
+  {
+   "id": "lamp-261",
+   "x": 145.89000000000001,
+   "z": 62.65,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    146.89000000000001,
+    5.34,
+    62.65
+   ]
+  },
+  {
+   "id": "lamp-262",
+   "x": 145.89000000000001,
+   "z": 90.65,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    146.89000000000001,
+    5.34,
+    90.65
+   ]
+  },
+  {
+   "id": "lamp-284",
+   "x": 309.548,
+   "z": 20.65,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    308.548,
+    5.34,
+    20.65
+   ]
+  },
+  {
+   "id": "lamp-285",
+   "x": 309.548,
+   "z": 48.65,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    308.548,
+    5.34,
+    48.65
+   ]
+  },
+  {
+   "id": "lamp-286",
+   "x": 309.548,
+   "z": 76.65,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    308.548,
+    5.34,
+    76.65
+   ]
+  },
+  {
+   "id": "lamp-287",
+   "x": 309.548,
+   "z": 104.65,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    308.548,
+    5.34,
+    104.65
+   ]
+  },
+  {
+   "id": "lamp-288",
+   "x": 296.84799999999996,
+   "z": 34.65,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    297.84799999999996,
+    5.34,
+    34.65
+   ]
+  },
+  {
+   "id": "lamp-289",
+   "x": 296.84799999999996,
+   "z": 62.65,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    297.84799999999996,
+    5.34,
+    62.65
+   ]
+  },
+  {
+   "id": "lamp-290",
+   "x": 296.84799999999996,
+   "z": 90.65,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    297.84799999999996,
+    5.34,
+    90.65
+   ]
+  },
+  {
+   "id": "lamp-838",
+   "x": 267.85,
+   "z": -41.564,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    268.85,
+    5.34,
+    -41.564
+   ]
+  }
+ ],
+ "signalPoles": [
+  {
+   "id": "signal-53",
+   "intersection": "j:152.24:0",
+   "x": 163.59,
+   "z": 11.35,
+   "dx": -1,
+   "dz": -1,
+   "yaw": 0.7853981633974483
+  },
+  {
+   "id": "signal-55",
+   "intersection": "j:152.24:0",
+   "x": 163.59,
+   "z": -11.35,
+   "dx": -1,
+   "dz": 1,
+   "yaw": 2.356194490192345
+  },
+  {
+   "id": "signal-57",
+   "intersection": "j:303.198:0",
+   "x": 314.548,
+   "z": 11.35,
+   "dx": -1,
+   "dz": -1,
+   "yaw": 0.7853981633974483
+  },
+  {
+   "id": "signal-58",
+   "intersection": "j:303.198:0",
+   "x": 291.84799999999996,
+   "z": 11.35,
+   "dx": 1,
+   "dz": -1,
+   "yaw": -0.7853981633974483
+  },
+  {
+   "id": "signal-59",
+   "intersection": "j:303.198:0",
+   "x": 314.548,
+   "z": -11.35,
+   "dx": -1,
+   "dz": 1,
+   "yaw": 2.356194490192345
+  },
+  {
+   "id": "signal-60",
+   "intersection": "j:303.198:0",
+   "x": 291.84799999999996,
+   "z": -11.35,
+   "dx": 1,
+   "dz": 1,
+   "yaw": -2.356194490192345
+  },
+  {
+   "id": "signal-85",
+   "intersection": "j:152.24:129.791",
+   "x": 158.69,
+   "z": 136.24099999999999,
+   "dx": -1,
+   "dz": -1,
+   "yaw": 0.7853981633974483
+  },
+  {
+   "id": "signal-86",
+   "intersection": "j:152.24:129.791",
+   "x": 145.79000000000002,
+   "z": 136.24099999999999,
+   "dx": 1,
+   "dz": -1,
+   "yaw": -0.7853981633974483
+  },
+  {
+   "id": "signal-87",
+   "intersection": "j:152.24:129.791",
+   "x": 158.69,
+   "z": 123.341,
+   "dx": -1,
+   "dz": 1,
+   "yaw": 2.356194490192345
+  },
+  {
+   "id": "signal-88",
+   "intersection": "j:152.24:129.791",
+   "x": 145.79000000000002,
+   "z": 123.341,
+   "dx": 1,
+   "dz": 1,
+   "yaw": -2.356194490192345
+  },
+  {
+   "id": "signal-89",
+   "intersection": "j:303.198:129.791",
+   "x": 309.64799999999997,
+   "z": 136.24099999999999,
+   "dx": -1,
+   "dz": -1,
+   "yaw": 0.7853981633974483
+  },
+  {
+   "id": "signal-90",
+   "intersection": "j:303.198:129.791",
+   "x": 296.748,
+   "z": 136.24099999999999,
+   "dx": 1,
+   "dz": -1,
+   "yaw": -0.7853981633974483
+  },
+  {
+   "id": "signal-91",
+   "intersection": "j:303.198:129.791",
+   "x": 309.64799999999997,
+   "z": 123.341,
+   "dx": -1,
+   "dz": 1,
+   "yaw": 2.356194490192345
+  },
+  {
+   "id": "signal-92",
+   "intersection": "j:303.198:129.791",
+   "x": 296.748,
+   "z": 123.341,
+   "dx": 1,
+   "dz": 1,
+   "yaw": -2.356194490192345
+  }
+ ],
+ "anchors": [
+  "garage-wren",
+  "home-bay",
+  "home-desk",
+  "police-station",
+  "respray"
+ ]
+}

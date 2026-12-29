@@ -1,0 +1,161 @@
+{
+  "version": 2,
+  "stations": [
+    {
+      "id": "chrome-hours",
+      "name": "Chrome Hours",
+      "frequency": "107.3",
+      "genre": "Synthwave",
+      "colour": "#c06bff",
+      "gain": 1,
+      "tracks": [
+        {
+          "title": "Night Lane",
+          "file": "tracks/chrome-hours/night-lane.ogg",
+          "seconds": 108.745
+        },
+        {
+          "title": "Afterglow District",
+          "file": "tracks/chrome-hours/afterglow-district.ogg",
+          "seconds": 109.97
+        },
+        {
+          "title": "Carbon Skyline",
+          "file": "tracks/chrome-hours/carbon-skyline.ogg",
+          "seconds": 100.78
+        },
+        {
+          "title": "Static Hearts",
+          "file": "tracks/chrome-hours/static-hearts.ogg",
+          "seconds": 103.099
+        }
+      ],
+      "bed": "beds/chrome-hours.ogg"
+    },
+    {
+      "id": "low-tide",
+      "name": "Low Tide",
+      "frequency": "93.9",
+      "genre": "Lo-fi hip hop",
+      "colour": "#7fd1b9",
+      "gain": 1,
+      "tracks": [
+        {
+          "title": "Red Light Rain",
+          "file": "tracks/low-tide/red-light-rain.ogg",
+          "seconds": 108.435
+        },
+        {
+          "title": "Corner Store Sunrise",
+          "file": "tracks/low-tide/corner-store-sunrise.ogg",
+          "seconds": 109.803
+        },
+        {
+          "title": "Paper Lanterns",
+          "file": "tracks/low-tide/paper-lanterns.ogg",
+          "seconds": 105.854
+        },
+        {
+          "title": "Second Cup",
+          "file": "tracks/low-tide/second-cup.ogg",
+          "seconds": 105.795
+        }
+      ],
+      "bed": "beds/low-tide.ogg"
+    },
+    {
+      "id": "rustline",
+      "name": "Rustline",
+      "frequency": "89.5",
+      "genre": "Rock",
+      "colour": "#ff7a3d",
+      "gain": 1,
+      "tracks": [
+        {
+          "title": "Last Bus Home",
+          "file": "tracks/rustline/last-bus-home.ogg",
+          "seconds": 107.8
+        },
+        {
+          "title": "Highway Nine",
+          "file": "tracks/rustline/highway-nine.ogg",
+          "seconds": 109.173
+        },
+        {
+          "title": "Burnt Toast",
+          "file": "tracks/rustline/burnt-toast.ogg",
+          "seconds": 103.383
+        },
+        {
+          "title": "Fence Season",
+          "file": "tracks/rustline/fence-season.ogg",
+          "seconds": 102.602
+        }
+      ],
+      "bed": "beds/rustline.ogg"
+    },
+    {
+      "id": "sol-y-asfalto",
+      "name": "Sol y Asfalto",
+      "frequency": "97.7",
+      "genre": "Latin urban (instrumental)",
+      "colour": "#ffd23f",
+      "gain": 1,
+      "tracks": [
+        {
+          "title": "Calle Verano",
+          "file": "tracks/sol-y-asfalto/calle-verano.ogg",
+          "seconds": 108.374
+        },
+        {
+          "title": "Malecon Nocturno",
+          "file": "tracks/sol-y-asfalto/malecon-nocturno.ogg",
+          "seconds": 107.845
+        },
+        {
+          "title": "Plaza Siete",
+          "file": "tracks/sol-y-asfalto/plaza-siete.ogg",
+          "seconds": 102.815
+        },
+        {
+          "title": "Ventana Abierta",
+          "file": "tracks/sol-y-asfalto/ventana-abierta.ogg",
+          "seconds": 99.485
+        }
+      ],
+      "bed": "beds/sol-y-asfalto.ogg"
+    },
+    {
+      "id": "quiet-hours",
+      "name": "Quiet Hours",
+      "frequency": "105.9",
+      "genre": "Ambient / chill",
+      "colour": "#8fb8ff",
+      "gain": 1,
+      "tracks": [
+        {
+          "title": "Empty Overpass",
+          "file": "tracks/quiet-hours/empty-overpass.ogg",
+          "seconds": 109.933
+        },
+        {
+          "title": "Harbour Haze",
+          "file": "tracks/quiet-hours/harbour-haze.ogg",
+          "seconds": 109.622
+        },
+        {
+          "title": "Low Clouds",
+          "file": "tracks/quiet-hours/low-clouds.ogg",
+          "seconds": 104.4
+        },
+        {
+          "title": "Night Ferry",
+          "file": "tracks/quiet-hours/night-ferry.ogg",
+          "seconds": 102.803
+        }
+      ],
+      "bed": "beds/quiet-hours.ogg"
+    }
+  ],
+  "break_seconds": 15.0
+}

@@ -1,0 +1,177 @@
+// The board is the whole shared world. A system owns its own state, reads and writes the board, and knows no other system.
+
+/// Where the camera looks from, written by the camera. Aiming goes along `forward`.
+@derive(Copy)
+pub struct View {
+    pub eye: Vec3 = Vec3 {}
+    pub forward: Vec3 = Vec3 {}
+    /// The yaw the player steers by (the camera's).
+    pub yaw: f32 = 0.0
+    pub pitch: f32 = 0.0
+}
+
+pub struct Board {
+    pub clock: Clock
+    pub weather: Weather
+    /// How full the city may be: 0 low, 1 middle, 2 high.
+    pub plenty: u8
+    pub pressed: Pressed
+    pub view: View
+    pub wanted: Wanted
+    pub wallet: Wallet
+    pub held: Held
+    pub blips: Vec<Blip>
+    pub prompt: Prompt
+    pub goal: Goal
+    pub menu: Menu
+    pub people: Vec<Person>
+    pub cars: Vec<Car>
+    pub models: Vec<CarModel>
+    pub player: u32
+    pub next_id: u32
+    pub msgs: Vec<Msg>
+    /// The number of the first message in `msgs`.
+    pub msg_base: u64
+    pub msg_mark: u64
+    pub solids: Solids
+    pub city: CityData
+    pub dice: Dice
+    /// A sequence has the picture and the game stands still.
+    pub filming: bool
+    /// Each system's part of the save, by its own key.
+    pub saves: Map<str, str>
+}
+
+pub fn new_board(seed: u64) -> Board {
+    Board {
+        clock: Clock {}, weather: Weather {}, plenty: 1, pressed: no_input(), view: View {}, wanted: Wanted {},
+        wallet: Wallet { cash: 500, account: 1000 }, held: no_weapon(), blips: [], prompt: no_prompt(), goal: no_goal(),
+        menu: closed_menu(), people: [], cars: [], models: [], player: 0, next_id: 1, msgs: [], msg_base: 0, msg_mark: 0,
+        solids: new_solids(), city: empty_city(), dice: dice(seed), filming: false, saves: Map.new(),
+    }
+}
+
+pub fn Board.new_id(mut b: Board) -> u32 {
+    let id: u32 = b.next_id
+    b.next_id += 1
+    id
+}
+
+pub fn Board.send(mut b: Board, move m: Msg) { b.msgs.push(move m) }
+
+/// The messages this reader has not seen yet. `seen` starts at 0 in a new state.
+pub fn Board.read(b: Board, mut seen: u64) -> Vec<Msg> {
+    let out: Vec<Msg> = []
+    let from: u64 = if seen > b.msg_base { seen - b.msg_base } else { 0 }
+    for i in from..b.msgs.len() {
+        out.push(b.msgs[i].clone())
+    }
+    seen = b.msg_base + b.msgs.len()
+    out
+}
+
+/// The main loop calls this once at the start of a frame: messages older than the last frame are dropped,
+/// and the prompt is cleared.
+pub fn Board.begin_frame(mut b: Board) {
+    let drop: u64 = if b.msg_mark > b.msg_base { b.msg_mark - b.msg_base } else { 0 }
+    if drop > 0 {
+        let kept: Vec<Msg> = []
+        for i in drop..b.msgs.len() {
+            kept.push(b.msgs[i].clone())
+        }
+        b.msgs = move kept
+        b.msg_base += drop
+    }
+    b.msg_mark = b.msg_base + b.msgs.len()
+    b.prompt = no_prompt()
+}
+
+/// The index of a person in `people`.
+pub fn Board.person_index(b: Board, id: u32) -> Option<u64> {
+    for i in 0..b.people.len() {
+        if b.people[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Board.car_index(b: Board, id: u32) -> Option<u64> {
+    for i in 0..b.cars.len() {
+        if b.cars[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+/// A copy of the player. Before core has made one it stands at the spawn with id 0.
+pub fn Board.me(b: Board) -> Person {
+    if b.person_index(b.player) is .Some(i) { return b.people[i] }
+    Person { id: 0, owner: .Core, role: .Player, seed: 1, at: b.city.spawn }
+}
+
+/// The car the player sits in, or 0.
+pub fn Board.my_car(b: Board) -> u32 { b.me().car }
+
+/// Where the player is: the car when in one.
+pub fn Board.player_at(b: Board) -> Vec3 {
+    let p: Person = b.me()
+    if p.car != 0 {
+        if b.car_index(p.car) is .Some(i) { return b.cars[i].at }
+    }
+    p.at
+}
+
+pub fn Board.remove_person(mut b: Board, id: u32) {
+    if b.person_index(id) is .Some(i) {
+        let _gone: Person = b.people.swap_remove(i) catch { _ => return }
+    }
+}
+
+pub fn Board.remove_car(mut b: Board, id: u32) {
+    if b.car_index(id) is .Some(i) {
+        let _gone: Car = b.cars.swap_remove(i) catch { _ => return }
+    }
+}
+
+pub fn Board.model_index(b: Board, id: str) -> u32 {
+    for i in 0..b.models.len() {
+        if b.models[i].id == id { return i.to_u32() }
+    }
+    0
+}
+
+pub fn Board.set_blip(mut b: Board, key: str, at: Vec3, icon: BlipIcon, far: bool) {
+    for i in 0..b.blips.len() {
+        if b.blips[i].key == key {
+            b.blips[i].at = at
+            b.blips[i].icon = icon
+            b.blips[i].far = far
+            return
+        }
+    }
+    b.blips.push(Blip { key: key.clone(), at, icon, far })
+}
+
+pub fn Board.remove_blip(mut b: Board, key: str) {
+    b.blips.retain { x => x.key != key }
+}
+
+pub fn Board.notice(mut b: Board, text: str) { b.send(.Notice { text: text.clone(), big: false }) }
+
+pub fn Board.sound(mut b: Board, name: str, at: Vec3, volume: f32) {
+    b.send(.PlaySound { name: name.clone(), near: true, at, volume, pitch: 1.0 })
+}
+
+test "a reader sees each message once, also over frames" {
+    let b: Board = new_board(1)
+    let seen: u64 = 0
+    b.begin_frame()
+    b.send(.Saving)
+    assert b.read(mut seen).len() == 1
+    assert b.read(mut seen).len() == 0
+    b.send(.Restored)
+    b.begin_frame()
+    assert b.read(mut seen).len() == 1
+    b.begin_frame()
+    b.begin_frame()
+    b.send(.Saving)
+    assert b.read(mut seen).len() == 1
+}

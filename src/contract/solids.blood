@@ -1,0 +1,270 @@
+// Collision against the static world: turned boxes in a grid of 8 m cells.
+
+pub const CELL: f32 = 8.0
+const GRID_X0: f32 = -1280.0
+const GRID_Z0: f32 = -1280.0
+const GRID_N: u32 = 320
+
+@derive(Copy, Eq)
+pub enum SolidKind {
+    /// Stops everything.
+    Solid
+    /// Only something to stand on (pavements, ramps, roofs).
+    Floor
+    /// Only stops the camera.
+    Camera
+}
+
+@derive(Copy)
+pub struct Obb {
+    pub centre: Vec3
+    pub half: Vec3
+    pub ax: Vec3
+    pub ay: Vec3
+    pub az: Vec3
+    pub kind: SolidKind
+    pub low: Vec3
+    pub high: Vec3
+    /// Broken or taken away.
+    pub gone: bool
+}
+
+pub fn obb(centre: Vec3, size: Vec3, yaw: f32, pitch: f32, kind: SolidKind) -> Obb {
+    let a: Axes = axes_of(yaw, pitch)
+    let half: Vec3 = size.scale(0.5)
+    let e: Vec3 = v3(
+        a.x.x.abs() * half.x + a.y.x.abs() * half.y + a.z.x.abs() * half.z,
+        a.x.y.abs() * half.x + a.y.y.abs() * half.y + a.z.y.abs() * half.z,
+        a.x.z.abs() * half.x + a.y.z.abs() * half.y + a.z.z.abs() * half.z,
+    )
+    Obb { centre, half, ax: a.x, ay: a.y, az: a.z, kind, low: centre.sub(e), high: centre.add(e), gone: false }
+}
+
+/// How far a moving rectangle overlaps something, and the way out of it.
+@derive(Copy)
+pub struct Contact {
+    /// Unit vector on the ground, out of the obstacle.
+    pub normal: Vec2
+    pub depth: f32
+    pub point: Vec2
+}
+
+pub struct Solids {
+    pub boxes: Vec<Obb>
+    pub cells: Vec<Vec<u32>>
+}
+
+pub fn new_solids() -> Solids { Solids { boxes: [], cells: [] } }
+
+fn cell_of(v: f32, origin: f32) -> u32 {
+    let c: f32 = (v - origin) / CELL
+    if c <= 0.0 { 0 } else if c >= (GRID_N - 1).to_f32() { GRID_N - 1 } else { c.to_u32() }
+}
+
+/// The boxes' numbers that lie in the cells a rectangle touches. A box may come more than once.
+pub fn Solids.near(s: Solids, x0: f32, z0: f32, x1: f32, z1: f32) -> Vec<u32> {
+    let out: Vec<u32> = []
+    if s.cells.len() == 0 { return out }
+    for cz in cell_of(z0, GRID_Z0)..cell_of(z1, GRID_Z0) + 1 {
+        for cx in cell_of(x0, GRID_X0)..cell_of(x1, GRID_X0) + 1 {
+            let c: u64 = (cz * GRID_N + cx).to_u64()
+            for k in 0..s.cells[c].len() {
+                out.push(s.cells[c][k])
+            }
+        }
+    }
+    out
+}
+
+/// Adds a box and gives its number.
+pub fn Solids.add(mut s: Solids, box: Obb) -> u32 {
+    if s.cells.len() == 0 {
+        for _ in 0..GRID_N * GRID_N {
+            s.cells.push([])
+        }
+    }
+    let id: u32 = s.boxes.len().to_u32()
+    for cz in cell_of(box.low.z, GRID_Z0)..cell_of(box.high.z, GRID_Z0) + 1 {
+        for cx in cell_of(box.low.x, GRID_X0)..cell_of(box.high.x, GRID_X0) + 1 {
+            let c: u64 = (cz * GRID_N + cx).to_u64()
+            s.cells[c].push(id)
+        }
+    }
+    s.boxes.push(box)
+    id
+}
+
+/// The height of a box's top face over a point, if the point is over it.
+fn top_at(b: Obb, x: f32, z: f32) -> Option<f32> {
+    if x < b.low.x || x > b.high.x || z < b.low.z || z > b.high.z || b.ay.y < 0.5 { return .None }
+    let on: Vec3 = b.centre.add(b.ay.scale(b.half.y))
+    let y: f32 = on.y - ((x - on.x) * b.ay.x + (z - on.z) * b.ay.z) / b.ay.y
+    let d: Vec3 = v3(x, y, z).sub(on)
+    if d.dot(b.ax).abs() <= b.half.x + 0.001 && d.dot(b.az).abs() <= b.half.z + 0.001 { .Some(y) } else { .None }
+}
+
+/// The floor under a point: the highest top face no higher than `from_y + step`, or 0 (the street).
+pub fn Solids.ground(s: Solids, x: f32, z: f32, from_y: f32, step: f32) -> f32 {
+    let best: f32 = 0.0
+    for i in s.near(x, z, x, z) {
+        let b: Obb = s.boxes[i.to_u64()]
+        if b.gone || b.kind == .Camera { continue }
+        if top_at(b, x, z) is .Some(y) {
+            if y <= from_y + step && y > best { best = y }
+        }
+    }
+    best
+}
+
+fn blocks(b: Obb, y0: f32, y1: f32) -> bool { !b.gone && b.kind == .Solid && b.high.y > y0 && b.low.y < y1 }
+
+/// Pushes a round thing (a person) out of the walls. `y0` to `y1` is the height it fills above its step.
+pub fn Solids.push_out(s: Solids, at: Vec2, radius: f32, y0: f32, y1: f32) -> Vec2 {
+    let p: Vec2 = at
+    for i in s.near(at.x - radius, at.y - radius, at.x + radius, at.y + radius) {
+        let b: Obb = s.boxes[i.to_u64()]
+        if !blocks(b, y0, y1) { continue }
+        let c: Vec2 = b.centre.flat()
+        let ax: Vec2 = b.ax.flat().norm()
+        let az: Vec2 = b.az.flat().norm()
+        let d: Vec2 = p.sub(c)
+        let lx: f32 = d.dot(ax)
+        let lz: f32 = d.dot(az)
+        let cx: f32 = clampf(lx, 0.0 - b.half.x, b.half.x)
+        let cz: f32 = clampf(lz, 0.0 - b.half.z, b.half.z)
+        let gx: f32 = lx - cx
+        let gz: f32 = lz - cz
+        let far: f32 = (gx * gx + gz * gz).sqrt()
+        if far >= radius { continue }
+        if far > 0.0001 {
+            let k: f32 = (radius - far) / far
+            p = p.add(ax.scale(gx * k)).add(az.scale(gz * k))
+        } else if b.half.x - lx.abs() < b.half.z - lz.abs() {
+            // Inside: out by the nearest side.
+            let side: f32 = if lx < 0.0 { -1.0 } else { 1.0 }
+            p = p.add(ax.scale(side * (b.half.x + radius) - lx))
+        } else {
+            let side: f32 = if lz < 0.0 { -1.0 } else { 1.0 }
+            p = p.add(az.scale(side * (b.half.z + radius) - lz))
+        }
+    }
+    p
+}
+
+/// Two turned rectangles on the ground: the way `a` must move to be free of `b`.
+/// Centre, right and forward unit axes, half width and half length of each.
+pub fn rect_contact(ac: Vec2, ax: Vec2, az: Vec2, ah: Vec2, bc: Vec2, bx: Vec2, bz: Vec2, bh: Vec2) -> Option<Contact> {
+    let best: f32 = 1000000.0
+    let normal: Vec2 = Vec2 {}
+    let d: Vec2 = ac.sub(bc)
+    for k in [0u32, 1, 2, 3] {
+        let n: Vec2 = if k == 0 { ax } else if k == 1 { az } else if k == 2 { bx } else { bz }
+        let ra: f32 = ah.x * ax.dot(n).abs() + ah.y * az.dot(n).abs()
+        let rb: f32 = bh.x * bx.dot(n).abs() + bh.y * bz.dot(n).abs()
+        let dist: f32 = d.dot(n)
+        let over: f32 = ra + rb - dist.abs()
+        if over <= 0.0 { return .None }
+        if over < best {
+            best = over
+            normal = if dist < 0.0 { n.scale(-1.0) } else { n }
+        }
+    }
+    // Where they touch: the corner of `a` that is deepest along the way out.
+    let sx: f32 = if ax.dot(normal) > 0.0 { -1.0 } else { 1.0 }
+    let sz: f32 = if az.dot(normal) > 0.0 { -1.0 } else { 1.0 }
+    let point: Vec2 = ac.add(ax.scale(sx * ah.x)).add(az.scale(sz * ah.y))
+    .Some(Contact { normal, depth: best, point })
+}
+
+/// The deepest contact of a car's footprint with the walls. `half` is (half width, half length).
+pub fn Solids.contact(s: Solids, at: Vec2, half: Vec2, yaw: f32, y0: f32, y1: f32) -> Option<Contact> {
+    let fwd: Vec2 = v2(yaw.sin(), yaw.cos())
+    let right: Vec2 = v2(yaw.cos(), 0.0 - yaw.sin())
+    let reach: f32 = half.len()
+    let best: Option<Contact> = .None
+    let depth: f32 = 0.0
+    for i in s.near(at.x - reach, at.y - reach, at.x + reach, at.y + reach) {
+        let b: Obb = s.boxes[i.to_u64()]
+        if !blocks(b, y0, y1) { continue }
+        let hit: Option<Contact> = rect_contact(at, right, fwd, half, b.centre.flat(), b.ax.flat().norm(), b.az.flat().norm(), v2(b.half.x, b.half.z))
+        if hit is .Some(c) {
+            if c.depth > depth {
+                depth = c.depth
+                best = .Some(c)
+            }
+        }
+    }
+    best
+}
+
+/// Distance along a ray to a box; a ray that starts inside does not hit.
+fn cast_box(b: Obb, origin: Vec3, dir: Vec3, max: f32) -> Option<f32> {
+    let d: Vec3 = b.centre.sub(origin)
+    let near: f32 = 0.0
+    let far: f32 = max
+    let outside: bool = false
+    for k in [0u32, 1, 2] {
+        let axis: Vec3 = if k == 0 { b.ax } else if k == 1 { b.ay } else { b.az }
+        let h: f32 = if k == 0 { b.half.x } else if k == 1 { b.half.y } else { b.half.z }
+        let e: f32 = axis.dot(d)
+        let f: f32 = axis.dot(dir)
+        if f.abs() < 0.0000001 {
+            if e.abs() > h { return .None }
+            continue
+        }
+        let t0: f32 = (e - h) / f
+        let t1: f32 = (e + h) / f
+        let a: f32 = t0.min(t1)
+        let c: f32 = t0.max(t1)
+        if a > near {
+            near = a
+            outside = true
+        }
+        far = far.min(c)
+        if near > far { return .None }
+    }
+    if outside { .Some(near) } else { .None }
+}
+
+/// The distance to the first wall or floor along a unit direction, or `max`. `camera` also stops at camera-only boxes.
+pub fn Solids.ray(s: Solids, origin: Vec3, dir: Vec3, max: f32, camera: bool) -> f32 {
+    let best: f32 = max
+    let walked: f32 = 0.0
+    // In pieces, so that a slanted ray does not look through a whole square of the city.
+    while walked < best {
+        let end: f32 = (walked + CELL).min(best)
+        let a: Vec3 = origin.add(dir.scale(walked))
+        let c: Vec3 = origin.add(dir.scale(end))
+        for i in s.near(a.x.min(c.x), a.z.min(c.z), a.x.max(c.x), a.z.max(c.z)) {
+            let b: Obb = s.boxes[i.to_u64()]
+            if b.gone || (b.kind == .Camera && !camera) { continue }
+            if cast_box(b, origin, dir, best) is .Some(t) {
+                if t < best { best = t }
+            }
+        }
+        walked = end
+    }
+    best
+}
+
+/// Whether nothing stands between two places.
+pub fn Solids.sees(s: Solids, from: Vec3, to: Vec3) -> bool {
+    let d: Vec3 = to.sub(from)
+    let far: f32 = d.len()
+    far < 0.01 || s.ray(from, d.norm(), far, false) >= far - 0.05
+}
+
+test "a wall stops a walker, a ray and a car, and a slab is a floor" {
+    let s: Solids = new_solids()
+    let _wall: u32 = s.add(obb(v3(10.0, 2.0, 0.0), v3(1.0, 4.0, 10.0), 0.0, 0.0, .Solid))
+    let _slab: u32 = s.add(obb(v3(-10.0, 0.08, 0.0), v3(4.0, 0.16, 4.0), 0.0, 0.0, .Floor))
+    assert s.ground(-10.0, 0.0, 0.0, 0.3) == 0.16
+    assert s.ground(0.0, 0.0, 0.0, 0.3) == 0.0
+    let p: Vec2 = s.push_out(v2(9.3, 0.0), 0.35, 0.3, 1.8)
+    assert (p.x - 9.15).abs() < 0.001
+    assert (s.ray(v3(0.0, 1.0, 0.0), v3(1.0, 0.0, 0.0), 100.0, false) - 9.5).abs() < 0.001
+    assert !s.sees(v3(0.0, 1.0, 0.0), v3(20.0, 1.0, 0.0))
+    assert s.sees(v3(0.0, 1.0, 0.0), v3(0.0, 1.0, 20.0))
+    let hit: Option<Contact> = s.contact(v2(8.0, 0.0), v2(1.0, 2.0), 1.5707963, 0.2, 2.0)
+    assert hit is .Some(c) && c.normal.x < -0.9 && (c.depth - 0.5).abs() < 0.001
+}

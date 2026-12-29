@@ -1,0 +1,182 @@
+/// Game time. The main loop counts `seconds` and `dt`; the sky system owns `day` and `hour`.
+@derive(Copy)
+pub struct Clock {
+    pub seconds: f64 = 0.0
+    /// This frame's step, 0 while paused, never over 0.1.
+    pub dt: f32 = 0.0
+    pub day: u32 = 1
+    /// 0 to 24.
+    pub hour: f32 = 10.0
+}
+
+@derive(Copy)
+pub struct Weather {
+    pub rain: f32 = 0.0
+    pub fog: f32 = 0.0
+    pub cloud: f32 = 0.35
+    /// How wet the road is, 0 to 1.
+    pub wet: f32 = 0.0
+    pub wind: Vec2 = Vec2 {}
+    pub snow: f32 = 0.0
+    /// How much snow lies on everything, 0 to 1.
+    pub cover: f32 = 0.0
+    pub cold: f32 = 0.0
+}
+
+/// Written by the police system.
+@derive(Copy)
+pub struct Wanted {
+    /// 0 to 5.
+    pub stars: u8 = 0
+    pub seen: bool = false
+    pub known: bool = false
+    pub last_known: Vec3 = Vec3 {}
+    /// 0 to 1 while they lose track; the stars go at 1.
+    pub cooling: f32 = 0.0
+}
+
+/// Whole dollars. Written by the economy; others send `Msg.Pay`.
+@derive(Copy)
+pub struct Wallet {
+    pub cash: i64 = 0
+    pub account: i64 = 0
+    pub drawn: i64 = 0
+}
+
+pub fn Wallet.funds(w: Wallet) -> i64 { max_i64(w.cash, 0) + max_i64(w.account, 0) }
+
+/// Cash first, the rest from the account. A bill larger than both takes what there is.
+pub fn Wallet.take(mut w: Wallet, amount: i64) {
+    let a: i64 = max_i64(amount, 0)
+    let cash: i64 = min_i64(a, max_i64(w.cash, 0))
+    let rest: i64 = min_i64(a - cash, max_i64(w.account, 0))
+    w.cash -= cash
+    w.account -= rest
+    w.drawn += rest
+}
+
+/// Takes the price only when all of it is there.
+pub fn Wallet.spend(mut w: Wallet, price: i64) -> bool {
+    let enough: bool = price >= 0 && w.funds() >= price
+    if enough { w.take(price) }
+    enough
+}
+
+pub fn max_i64(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+pub fn min_i64(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+/// What the player holds, written by the weapons system.
+pub struct Held {
+    /// Weapon id, empty for bare hands.
+    pub weapon: str
+    pub name: str
+    pub loaded: u32
+    pub spare: u32
+    pub aiming: bool
+}
+
+pub fn no_weapon() -> Held { Held { weapon: "", name: "", loaded: 0, spare: 0, aiming: false } }
+pub fn Held.harms(h: Held) -> bool { h.weapon != "" && h.weapon != "smoke" && h.weapon != "flare" }
+pub fn Held.threatens(h: Held) -> bool { h.aiming && h.harms() }
+
+@derive(Copy, Eq)
+pub enum BlipIcon {
+    Mission
+    Goal
+    Shop
+    Garage
+    Police
+    Enemy
+    Car
+    Air
+    Event
+    Bus
+    Find
+    Home
+    Work
+    Sport
+    Bicycle
+    Fuel
+    Cash
+}
+
+/// A mark on the map. Each system replaces its own key and removes it when done.
+pub struct Blip {
+    pub key: str
+    pub at: Vec3
+    pub icon: BlipIcon
+    /// Drawn at the edge of the small map when far away.
+    pub far: bool
+}
+
+/// The current goal, written by missions; empty text when there is none.
+pub struct Goal {
+    pub text: str
+    /// Negative when there is no time limit.
+    pub seconds_left: f32
+    pub done: u32
+    pub total: u32
+}
+
+pub fn no_goal() -> Goal { Goal { text: "", seconds_left: -1.0, done: 0, total: 0 } }
+
+pub struct MenuRow {
+    pub text: str
+    pub right: str
+    pub greyed: bool
+}
+
+/// A menu drawn by the HUD, for shops, the phone and the pause menu. Its owner opens and closes it and sets the focus.
+pub struct Menu {
+    /// Which system owns it, empty when closed.
+    pub owner: str
+    pub title: str
+    pub rows: Vec<MenuRow>
+    pub chosen: u64
+    pub note: str
+    pub beside: bool
+}
+
+pub fn closed_menu() -> Menu { Menu { owner: "", title: "", rows: [], chosen: 0, note: "", beside: false } }
+
+/// The one-line hint ("F  GET IN"). Cleared every frame before the systems think; the highest rank is shown.
+/// Use `offer`. The use key (E) and F may stand side by side.
+pub struct Prompt {
+    pub text: str
+    pub rank: u8
+}
+
+pub fn no_prompt() -> Prompt { Prompt { text: "", rank: 0 } }
+
+pub fn Prompt.offer(mut p: Prompt, rank: u8, text: str) {
+    if text != "" && rank > p.rank {
+        p.rank = rank
+        p.text = text.clone()
+    }
+}
+
+test "cash goes first and the account pays the rest" {
+    let w: Wallet = Wallet { cash: 100, account: 50 }
+    assert !w.spend(151) && !w.spend(-5) && w.funds() == 150
+    assert w.spend(80) && w.cash == 20 && w.account == 50 && w.drawn == 0
+    assert w.spend(30) && w.cash == 0 && w.account == 40 && w.drawn == 10
+    w.take(1000)
+    assert w.cash == 0 && w.account == 0 && w.drawn == 50
+}
+
+test "only what does harm threatens" {
+    let h: Held = no_weapon()
+    h.weapon = "pistol"
+    h.aiming = true
+    assert h.threatens()
+    h.weapon = "flare"
+    assert !h.threatens()
+}
+
+test "the highest prompt wins" {
+    let p: Prompt = no_prompt()
+    p.offer(1, "low")
+    p.offer(5, "high")
+    p.offer(3, "middle")
+    assert p.text == "high"
+}

@@ -1,0 +1,203 @@
+// People and vehicles. There is no entity system: the board holds them in two lists, and an id (never 0) names one.
+
+@derive(Copy, Eq)
+pub enum Role {
+    Player
+    Civilian
+    Officer
+    Criminal
+    Medic
+    Firefighter
+    Shopkeeper
+    Story
+}
+
+/// Which system made it and may remove it. A system never removes another system's person or car.
+@derive(Copy, Eq)
+pub enum Owner {
+    Core
+    Crowd
+    Traffic
+    Police
+    Missions
+    Combat
+    Rescue
+    Army
+    Economy
+    Interiors
+    Encounters
+    Errands
+    Citylife
+    Theft
+    Transit
+    Boats
+    Air
+    Animals
+    Farm
+    Other
+}
+
+@derive(Copy, Eq)
+pub enum Motion {
+    /// Core moves it with collisions.
+    Free
+    /// Its owner writes the position; core still finds contacts.
+    Guided
+    /// Asleep until something hits it.
+    Still
+}
+
+/// What a person's body does, for the figure. `Move` lets the legs follow the speed.
+@derive(Copy, Eq)
+pub enum Act {
+    Move
+    Aim(f32)
+    Fire(f32)
+    Reload
+    Punch(u8)
+    Swing(u8)
+    Block
+    Flinch
+    Cower
+    HandsUp
+    Lie
+    Cuffed
+    Talk
+    CallPhone
+    Cover
+    Sit
+    GetIn
+    GetOut
+    Limp
+}
+
+/// How a person wants to walk. Written by its owner before the move.
+@derive(Copy)
+pub struct Walk {
+    /// World direction on the ground (y is z), length 0 to 1.
+    pub way: Vec2 = Vec2 {}
+    pub speed: f32 = 0.0
+    /// Look at `face` instead of along the way.
+    pub facing: bool = false
+    pub face: f32 = 0.0
+    pub jump: bool = false
+}
+
+@derive(Copy)
+pub struct Person {
+    pub id: u32
+    pub owner: Owner
+    pub role: Role
+    /// Seed for looks, name and temper.
+    pub seed: u32
+    /// The feet.
+    pub at: Vec3
+    pub yaw: f32 = 0.0
+    pub velocity: Vec3 = Vec3 {}
+    pub walk: Walk = Walk {}
+    pub act: Act = Act.Move
+    pub health: f32 = 100.0
+    pub full_health: f32 = 100.0
+    pub armour: f32 = 0.0
+    pub dead: bool = false
+    pub died_at: f64 = 0.0
+    /// The car sat in, 0 when on foot.
+    pub car: u32 = 0
+    pub seat: u8 = 0
+}
+
+pub const RADIUS: f32 = 0.35
+pub const HEIGHT: f32 = 1.8
+
+@derive(Copy, Eq)
+pub enum Keeper {
+    Nobody
+    Player
+    Civilian
+    Police
+    Story
+}
+
+@derive(Copy, Eq)
+pub enum OffRoad {
+    Road
+    Boat
+    Aircraft
+    Horse
+}
+
+/// Written by whoever drives. Core turns it into motion for a `Free` car.
+@derive(Copy)
+pub struct Pedals {
+    /// 1 full throttle, -1 brake, then reverse.
+    pub drive: f32 = 0.0
+    /// 1 left.
+    pub steer: f32 = 0.0
+    pub handbrake: bool = false
+}
+
+@derive(Copy)
+pub struct Car {
+    pub id: u32
+    pub owner: Owner
+    pub keeper: Keeper
+    /// Index into `board.models`.
+    pub model: u32
+    /// 0xAABBGGRR.
+    pub paint: u32
+    /// The middle of the car at road height.
+    pub at: Vec3
+    pub yaw: f32 = 0.0
+    pub pitch: f32 = 0.0
+    pub roll: f32 = 0.0
+    pub velocity: Vec3 = Vec3 {}
+    pub yaw_rate: f32 = 0.0
+    pub motion: Motion = Motion.Free
+    pub kind: OffRoad = OffRoad.Road
+    pub pedals: Pedals = Pedals {}
+    /// Seat 0 drives; 0 means empty.
+    pub seat0: u32 = 0
+    pub seat1: u32 = 0
+    pub seat2: u32 = 0
+    pub seat3: u32 = 0
+    /// 1 new, 0 wrecked.
+    pub shape: f32 = 1.0
+    pub on_fire: bool = false
+    pub lights: bool = false
+    pub siren: bool = false
+    pub horn: bool = false
+    /// -1 left, 1 right, 2 hazard.
+    pub blinker: i8 = 0
+    /// No fuel: it rolls, and is quiet.
+    pub stalled: bool = false
+    /// Nobody has turned a key yet.
+    pub unstarted: bool = false
+    /// One of the last cars the player took: leave it there.
+    pub spared: bool = false
+    /// How far the wheels have turned, for the picture.
+    pub wheel_turn: f32 = 0.0
+}
+
+pub fn Car.seat(c: Car, seat: u8) -> u32 {
+    if seat == 0 { c.seat0 } else if seat == 1 { c.seat1 } else if seat == 2 { c.seat2 } else { c.seat3 }
+}
+
+pub fn Car.set_seat(mut c: Car, seat: u8, who: u32) {
+    if seat == 0 { c.seat0 = who } else if seat == 1 { c.seat1 = who } else if seat == 2 { c.seat2 = who } else { c.seat3 = who }
+}
+
+pub fn Car.empty(c: Car) -> bool { c.seat0 == 0 && c.seat1 == 0 && c.seat2 == 0 && c.seat3 == 0 }
+/// Metres a second, forward positive.
+pub fn Car.speed(c: Car) -> f32 { c.velocity.dot(dir_of(c.yaw)) }
+
+/// A kind of vehicle. The vehicle system fills `board.models`.
+pub struct CarModel {
+    pub id: str
+    pub name: str
+    /// Half width, half height, half length.
+    pub half: Vec3
+    pub mass: f32
+    /// Metres a second.
+    pub top_speed: f32
+    pub bike: bool
+}

@@ -1,0 +1,74 @@
+/// Things the player can ask for. The bindings in src/app turn keys into these.
+@derive(Copy, Eq)
+pub enum Action {
+    EnterCar
+    Interact
+    Jump
+    Run
+    Crouch
+    Aim
+    Fire
+    Reload
+    NextWeapon
+    LastWeapon
+    Melee
+    Block
+    Cover
+    Handbrake
+    Horn
+    Headlights
+    RadioNext
+    Phone
+    Map
+    Up
+    Down
+    Left
+    Right
+    Accept
+    Back
+    Pause
+    LookBehind
+    Camera
+    SignalLeft
+    SignalRight
+    Hazards
+    RadioLast
+    Wheel
+    Replay
+    Weapon(u8)
+    NextHour
+    Unstick
+    Eat
+}
+
+@derive(Copy, Eq)
+pub enum Focus {
+    Game
+    Play
+    Menu
+    Paused
+}
+
+/// The player's input this frame.
+pub struct Pressed {
+    pub down: Vec<Action>
+    /// Pressed this very frame.
+    pub just: Vec<Action>
+    /// x to the right, y forward.
+    pub step: Vec2
+    /// Mouse movement in pixels this frame.
+    pub look: Vec2
+    pub fly: Vec2
+    pub focus: Focus
+}
+
+pub fn no_input() -> Pressed { Pressed { down: [], just: [], step: Vec2 {}, look: Vec2 {}, fly: Vec2 {}, focus: .Game } }
+
+/// Held down.
+pub fn Pressed.holds(p: Pressed, a: Action) -> bool { p.down.contains(a) }
+/// Pressed this frame.
+pub fn Pressed.now(p: Pressed, a: Action) -> bool { p.just.contains(a) }
+/// Uses up this frame's press.
+pub fn Pressed.eat(mut p: Pressed, a: Action) {
+    p.just.retain { x => x != a }
+}

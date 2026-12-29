@@ -1,0 +1,35 @@
+/// Small seeded chance, so that a run can be repeated. Not for secrets. (SplitMix64.)
+@derive(Copy)
+pub struct Dice {
+    pub state: u64
+}
+
+pub fn dice(seed: u64) -> Dice { Dice { state: seed } }
+
+pub fn Dice.roll(mut d: Dice) -> u32 {
+    d.state = d.state.wrapping_add(0x9E37_79B9_7F4A_7C15)
+    let z: u64 = d.state
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9)
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB)
+    ((z ^ (z >> 31)) >> 32).to_u32()
+}
+
+/// From 0 up to, but not including, 1.
+pub fn Dice.unit(mut d: Dice) -> f32 { (d.roll() >> 8).to_f32() / 16777216.0 }
+pub fn Dice.between(mut d: Dice, low: f32, high: f32) -> f32 { low + (high - low) * d.unit() }
+/// A whole number from 0 up to n - 1 (0 when n is 0).
+pub fn Dice.below(mut d: Dice, n: u32) -> u32 {
+    let r: u32 = d.roll()
+    if n == 0 { 0 } else { r % n }
+}
+pub fn Dice.chance(mut d: Dice, p: f32) -> bool { d.unit() < p }
+
+test "dice repeat and stay in range" {
+    let a: Dice = dice(7)
+    let b: Dice = dice(7)
+    for _ in 0..1000u64 {
+        let x: f32 = a.unit()
+        assert x == b.unit()
+        assert x >= 0.0 && x < 1.0
+    }
+}

@@ -1,0 +1,141 @@
+{
+ "schema": "opencity.city-export.v1",
+ "key": "3_-3",
+ "i": 3,
+ "j": -3,
+ "cell": "1_-1",
+ "bounds": {
+  "minX": 528,
+  "minZ": -624,
+  "maxX": 720,
+  "maxZ": -432
+ },
+ "binary": {
+  "file": "3_-3.bin",
+  "bytes": 1720,
+  "sha256": "b7019d4b8a3299648ae49f592c35becde1cadb8723603ed77913822a8b984712",
+  "sections": {
+   "roads": {
+    "offset": 0,
+    "count": 1,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "class",
+     "street"
+    ]
+   },
+   "slabs": {
+    "offset": 48,
+    "count": 3,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "kind",
+     "block"
+    ]
+   },
+   "flats": {
+    "offset": 192,
+    "count": 17,
+    "stride": 56,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "depth",
+     "colour",
+     "kind"
+    ]
+   },
+   "boxes": {
+    "offset": 1144,
+    "count": 0,
+    "stride": 88,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "height",
+     "depth",
+     "yaw",
+     "pitch",
+     "colour",
+     "flags",
+     "facade"
+    ]
+   },
+   "trees": {
+    "offset": 1144,
+    "count": 12,
+    "stride": 48,
+    "fields": [
+     "x",
+     "z",
+     "s",
+     "yaw",
+     "species",
+     "crown"
+    ]
+   }
+  }
+ },
+ "strings": [],
+ "blocks": [
+  {
+   "id": "paint.3:-3",
+   "district": null,
+   "face": null,
+   "extent": [
+    528,
+    -624,
+    529,
+    -623
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "edge.3:-3",
+   "district": null,
+   "face": null,
+   "extent": [
+    531.85,
+    -599.75,
+    535.15,
+    -423.02
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "street.3:-3",
+   "district": null,
+   "face": null,
+   "extent": [
+    530.75,
+    -587.65,
+    534.75,
+    -432.3587387981545
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  }
+ ],
+ "sites": [],
+ "props": [],
+ "lamps": [],
+ "signalPoles": [],
+ "anchors": []
+}

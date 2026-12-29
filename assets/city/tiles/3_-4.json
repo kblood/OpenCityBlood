@@ -1,0 +1,98 @@
+{
+ "schema": "opencity.city-export.v1",
+ "key": "3_-4",
+ "i": 3,
+ "j": -4,
+ "cell": "1_-1",
+ "bounds": {
+  "minX": 528,
+  "minZ": -816,
+  "maxX": 720,
+  "maxZ": -624
+ },
+ "binary": {
+  "file": "3_-4.bin",
+  "bytes": 704,
+  "sha256": "36a27f7b60b93764f72cc00fa377d1721b8b2344333d441946348b1693350bf3",
+  "sections": {
+   "roads": {
+    "offset": 0,
+    "count": 0,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "class",
+     "street"
+    ]
+   },
+   "slabs": {
+    "offset": 0,
+    "count": 0,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "kind",
+     "block"
+    ]
+   },
+   "flats": {
+    "offset": 0,
+    "count": 0,
+    "stride": 56,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "depth",
+     "colour",
+     "kind"
+    ]
+   },
+   "boxes": {
+    "offset": 0,
+    "count": 8,
+    "stride": 88,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "height",
+     "depth",
+     "yaw",
+     "pitch",
+     "colour",
+     "flags",
+     "facade"
+    ]
+   },
+   "trees": {
+    "offset": 704,
+    "count": 0,
+    "stride": 48,
+    "fields": [
+     "x",
+     "z",
+     "s",
+     "yaw",
+     "species",
+     "crown"
+    ]
+   }
+  }
+ },
+ "strings": [],
+ "blocks": [],
+ "sites": [],
+ "props": [],
+ "lamps": [],
+ "signalPoles": [],
+ "anchors": []
+}

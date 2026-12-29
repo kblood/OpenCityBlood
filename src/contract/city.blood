@@ -1,0 +1,113 @@
+// The city as the export holds it (`opencity.city-export.v1`). src/city reads it from assets/city.
+
+pub const CURB: f32 = 0.16
+pub const BOX_SOLID: u8 = 1
+pub const BOX_HIDDEN: u8 = 2
+/// The city ends here, and east of the quay is the bay.
+pub const EDGE: f32 = 657.0
+pub const QUAY: f32 = 611.0
+pub const TILE: f32 = 128.0
+
+@derive(Copy)
+pub struct GroundRect {
+    pub x0: f32
+    pub z0: f32
+    pub x1: f32
+    pub z1: f32
+    /// Road class index, or slab kind (2 is a median).
+    pub kind: u8
+}
+
+@derive(Copy)
+pub struct FlatRow {
+    pub at: Vec3
+    pub width: f32
+    pub depth: f32
+    /// 0xRRGGBB.
+    pub colour: u32
+    /// 0 paint, 1 verge, pit or parking lot, 2 apron.
+    pub kind: u8
+}
+
+/// A box by its centre and full size, turned by Ry(yaw) * Rx(pitch).
+@derive(Copy)
+pub struct BoxRow {
+    pub centre: Vec3
+    pub size: Vec3
+    pub yaw: f32
+    pub pitch: f32
+    /// 0xRRGGBB.
+    pub colour: u32
+    pub flags: u8
+    /// Index into the tile's facades, or -1.
+    pub facade: i32
+}
+
+@derive(Copy)
+pub struct TreeRow {
+    pub x: f32
+    pub z: f32
+    pub scale: f32
+    pub yaw: f32
+    pub species: u8
+    pub crown: u32
+}
+
+pub struct Facade {
+    pub layer: str
+    pub roof: str
+}
+
+pub struct PropRow {
+    pub kind: str
+    pub at: Vec3
+    pub yaw: f32
+}
+
+pub struct LampRow {
+    pub x: f32
+    pub z: f32
+    pub bulb: Vec3
+}
+
+pub struct SignalPole {
+    pub x: f32
+    pub z: f32
+    pub dx: f32
+    pub dz: f32
+    pub intersection: str
+}
+
+pub struct Tile {
+    pub key: str
+    pub min_x: f32
+    pub min_z: f32
+    pub max_x: f32
+    pub max_z: f32
+    pub roads: Vec<GroundRect>
+    pub slabs: Vec<GroundRect>
+    pub flats: Vec<FlatRow>
+    pub boxes: Vec<BoxRow>
+    pub trees: Vec<TreeRow>
+    pub facades: Vec<Facade>
+    pub props: Vec<PropRow>
+    pub lamps: Vec<LampRow>
+    pub poles: Vec<SignalPole>
+}
+
+/// One straight run of kerbside parking.
+@derive(Copy)
+pub struct Parking {
+    pub from: Vec2
+    pub to: Vec2
+    pub length: f32
+}
+
+pub struct CityData {
+    pub tiles: Vec<Tile>
+    pub parking: Vec<Parking>
+    pub spawn: Vec3
+    pub spawn_yaw: f32
+}
+
+pub fn empty_city() -> CityData { CityData { tiles: [], parking: [], spawn: Vec3 {}, spawn_yaw: 0.0 } }

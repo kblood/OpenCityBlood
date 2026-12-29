@@ -1,0 +1,13 @@
+*.exe
+*.pdb
+*.obj
+*.o
+*.lib
+*.exp
+*.bmp
+*.log
+/shots/
+/build/
+/target/
+.blood/
+*.tmp

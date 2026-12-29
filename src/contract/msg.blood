@@ -1,0 +1,150 @@
+// What the systems tell each other. Anyone sends with `board.send(.Variant { .. })`.
+// Read with `for m in board.read(mut state.seen) { match m { .. _ => {} } }`: each message is seen once.
+
+@derive(Copy, Eq)
+pub enum Harm {
+    Shot
+    Fist
+    Blunt
+    Blade
+    Car
+    Fall
+    Fire
+    Blast
+}
+
+@derive(Copy, Eq)
+pub enum Fx {
+    Muzzle
+    Tracer
+    Dust
+    Spark
+    Glass
+    Smoke
+    Flame
+    Splash
+    Skid
+    Blast
+}
+
+@derive(Copy, Eq)
+pub enum AlarmKind {
+    Gunshot
+    WeaponDrawn
+    Fight
+    Crash
+    Body
+    Blast
+    Siren
+    Horn
+}
+
+@derive(Copy, Eq)
+pub enum CrimeKind {
+    CarTheft
+    CarJacking
+    Assault
+    Murder
+    OfficerHurt
+    OfficerKilled
+    ShotFired
+    WeaponShown
+    HitAndRun
+    Robbery
+    Damage
+    Burglary
+    Shoplifting
+}
+
+@derive(Copy, Eq)
+pub enum Spoken {
+    Mission
+    Force
+    Warning
+    Street
+}
+
+/// What a voice means to say.
+@derive(Copy, Eq)
+pub enum Cue {
+    Hello
+    ShopHello
+    Yes
+    Rain
+    Thanks
+    NoIdea
+    Refuses
+    Goodbye
+    Leaves
+    Insulted
+    Stare
+    Followed
+    Wanted
+    CallsPolice
+    Bumped
+    NearMiss
+    Armed
+    Shocked
+    Threat
+    Defies
+    Surrenders
+    LeaveMe
+    Help
+    Panic
+    Carjacked
+    Pain
+    MoveAlong
+    Stop
+    Hands
+    Ground
+    Drop
+    Arrest
+    LastWarning
+    OfficerDown
+}
+
+pub enum Msg {
+    // ---- requests: anyone writes, one system answers ----
+    /// Core: put this person in the world (the id comes from `board.new_id()`).
+    MakePerson { person: Person }
+    /// Core: put this car in the world.
+    MakeCar { car: Car }
+    /// Core changes the owner of a person or car.
+    Release { id: u32, to: Owner }
+    GetIn { who: u32, car: u32, seat: u8, force: bool }
+    GetOut { who: u32, dive: bool }
+    Teleport { who: u32, at: Vec3, yaw: f32 }
+    /// Economy. `amount` may be negative.
+    Pay { amount: i64, why: str }
+    GiveWeapon { who: u32, weapon: str, rounds: u32 }
+    TakeWeapon { who: u32, weapon: str }
+    Attack { who: u32, target: Vec3, skill: f32 }
+    /// Health.
+    Hurt { who: u32, by: u32, amount: f32, how: Harm, at: Vec3, push: Vec3 }
+    /// HUD: a line at the top.
+    Notice { text: str, big: bool }
+    Hint { id: str, title: str, text: str }
+    /// A spoken line, shown as a subtitle.
+    Say { who: str, text: str, seconds: f32, kind: Spoken }
+    Utter { who: u32, what: Cue }
+    /// Sound. `near` false means in the player's head (menu clicks).
+    PlaySound { name: str, near: bool, at: Vec3, volume: f32, pitch: f32 }
+    Effect { kind: Fx, at: Vec3, way: Vec3, size: f32 }
+    SaveRequest { load: bool }
+    // ---- facts: one system writes, anyone reads ----
+    GotIn { who: u32, car: u32, seat: u8, pulled_out: u32 }
+    GotOut { who: u32, car: u32 }
+    DivedOut { who: u32, speed: f32, bike: bool }
+    Crash { car: u32, other: u32, speed: f32, at: Vec3 }
+    Struck { who: u32, car: u32, speed: f32, at: Vec3 }
+    Fired { by: u32, from: Vec3, to: Vec3, hit: u32 }
+    Died { who: u32, by: u32, how: Harm }
+    Alarm { at: Vec3, kind: AlarmKind, by: u32, reach: f32 }
+    Whistled { by: u32, at: Vec3, reach: f32 }
+    Crime { kind: CrimeKind, by: u32, victim: u32, at: Vec3 }
+    Setback { arrested: bool }
+    MissionStarted { id: str }
+    MissionEnded { id: str, won: bool }
+    Saving
+    Restored
+}

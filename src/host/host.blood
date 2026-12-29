@@ -1,0 +1,95 @@
+// Bindings to native/oc_host.c and native/oc_audio.c. Only rendering, input, sound and the
+// main loop may need this service: the game rules stay pure and testable.
+namespace oc.host
+
+/// One mesh vertex. `mat` picks the surface look in the shader (see the MAT_ constants).
+@repr(C)
+@derive(Copy)
+pub struct Vertex {
+    pub px: f32
+    pub py: f32
+    pub pz: f32
+    pub nx: f32
+    pub ny: f32
+    pub nz: f32
+    pub color: u32
+    pub u: f32
+    pub v: f32
+    pub mat: u32
+}
+
+pub const MAT_PLAIN: u32 = 0
+pub const MAT_ASPHALT: u32 = 1
+/// Windows drawn from uv: u along the wall in metres, v height above the ground in metres.
+pub const MAT_FACADE: u32 = 2
+/// Unlit, its own colour: lamps, head lights, signal lights.
+pub const MAT_EMISSIVE: u32 = 3
+pub const MAT_GRASS: u32 = 4
+pub const MAT_PAVING: u32 = 5
+pub const MAT_WATER: u32 = 6
+pub const MAT_PAINT: u32 = 7
+pub const MAT_GLASS: u32 = 8
+pub const MAT_FOLIAGE: u32 = 9
+/// Shines by itself at night: shop signs.
+pub const MAT_SIGN: u32 = 10
+
+pub const DRAW_BLEND: i32 = 1
+pub const DRAW_NO_SHADOW: i32 = 2
+pub const DRAW_NO_CULL: i32 = 4
+
+/// A colour in the form the host takes: 0xAABBGGRR.
+pub fn rgb(r: u8, g: u8, b: u8) -> u32 { rgba(r, g, b, 255) }
+
+pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> u32 {
+    r.to_u32() | (g.to_u32() << 8) | (b.to_u32() << 16) | (a.to_u32() << 24)
+}
+
+/// From the 0xRRGGBB form that the city export and the Bevy game use.
+pub fn hex(rgb24: u32) -> u32 {
+    ((rgb24 >> 16) & 255) | (rgb24 & 0xFF00) | ((rgb24 & 255) << 16) | 0xFF00_0000
+}
+
+pub const WHITE: u32 = 0xFFFF_FFFF
+
+pub extern service Native {
+    fn open(width: i32, height: i32, title: [u8], flags: i32) -> i32 = "oc_open";
+    fn close() = "oc_close";
+    fn pump() -> i32 = "oc_pump";
+    fn key_down(vk: i32) -> i32 = "oc_key_down";
+    fn key_pressed(vk: i32) -> i32 = "oc_key_pressed";
+    fn mouse_down(button: i32) -> i32 = "oc_mouse_down";
+    fn mouse_pressed(button: i32) -> i32 = "oc_mouse_pressed";
+    fn mouse_x() -> i32 = "oc_mouse_x";
+    fn mouse_y() -> i32 = "oc_mouse_y";
+    fn mouse_dx() -> i32 = "oc_mouse_dx";
+    fn mouse_dy() -> i32 = "oc_mouse_dy";
+    fn mouse_wheel() -> i32 = "oc_mouse_wheel";
+    fn mouse_capture(on: i32) = "oc_mouse_capture";
+    fn width() -> i32 = "oc_width";
+    fn height() -> i32 = "oc_height";
+    fn time_us() -> u64 = "oc_time_us";
+    fn sleep_ms(ms: i32) = "oc_sleep_ms";
+    fn mesh(vertices: [Vertex], indices: [u32]) -> u32 = "oc_mesh";
+    fn mesh_free(mesh: u32) = "oc_mesh_free";
+    fn texture_load(path: [u8]) -> u32 = "oc_texture_load";
+    fn mesh_texture(mesh: u32, texture: u32) = "oc_mesh_texture";
+    fn begin(frame: [f32]) = "oc_begin";
+    fn light(x: f32, y: f32, z: f32, r: f32, g: f32, b: f32, radius: f32) = "oc_light";
+    fn draw(mesh: u32, x: f32, y: f32, z: f32, yaw: f32, pitch: f32, roll: f32, sx: f32, sy: f32, sz: f32, tint: u32, flags: i32) = "oc_draw";
+    fn draw_matrix(mesh: u32, model: [f32], tint: u32, flags: i32) = "oc_draw_matrix";
+    fn draw_count() -> i32 = "oc_draw_count";
+    fn screenshot(path: [u8]) = "oc_screenshot";
+    fn end() = "oc_end";
+    fn tri(x1: f32, y1: f32, x2: f32, y2: f32, x3: f32, y3: f32, color: u32) = "oc_tri";
+    fn rect(x: f32, y: f32, w: f32, h: f32, color: u32) = "oc_rect";
+    fn text(x: f32, y: f32, size: f32, color: u32, s: [u8]) = "oc_text";
+    fn text_width(s: [u8], size: f32) -> f32 = "oc_text_width";
+    fn audio_open() -> i32 = "oc_audio_open";
+    fn audio_close() = "oc_audio_close";
+    fn audio_volume(v: f32) = "oc_audio_volume";
+    fn sound_load(path: [u8]) -> u32 = "oc_sound_load";
+    fn sound_play(sound: u32, vol: f32, pan: f32, pitch: f32, looping: i32) -> u32 = "oc_sound_play";
+    fn voice_set(voice: u32, vol: f32, pan: f32, pitch: f32) = "oc_voice_set";
+    fn voice_stop(voice: u32) = "oc_voice_stop";
+    fn voice_playing(voice: u32) -> i32 = "oc_voice_playing";
+}

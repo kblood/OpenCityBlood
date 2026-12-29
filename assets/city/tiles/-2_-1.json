@@ -1,0 +1,2779 @@
+{
+ "schema": "opencity.city-export.v1",
+ "key": "-2_-1",
+ "i": -2,
+ "j": -1,
+ "cell": "0_0",
+ "bounds": {
+  "minX": -432,
+  "minZ": -240,
+  "maxX": -240,
+  "maxZ": -48
+ },
+ "binary": {
+  "file": "-2_-1.bin",
+  "bytes": 161840,
+  "sha256": "9d163bcaf4accc877f365ce9bcefc7e04a104a0ad41b72638edfc611f6b19878",
+  "sections": {
+   "roads": {
+    "offset": 0,
+    "count": 2,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "class",
+     "street"
+    ]
+   },
+   "slabs": {
+    "offset": 96,
+    "count": 0,
+    "stride": 48,
+    "fields": [
+     "x0",
+     "z0",
+     "x1",
+     "z1",
+     "kind",
+     "block"
+    ]
+   },
+   "flats": {
+    "offset": 96,
+    "count": 180,
+    "stride": 56,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "depth",
+     "colour",
+     "kind"
+    ]
+   },
+   "boxes": {
+    "offset": 10176,
+    "count": 1700,
+    "stride": 88,
+    "fields": [
+     "x",
+     "y",
+     "z",
+     "width",
+     "height",
+     "depth",
+     "yaw",
+     "pitch",
+     "colour",
+     "flags",
+     "facade"
+    ]
+   },
+   "trees": {
+    "offset": 159776,
+    "count": 43,
+    "stride": 48,
+    "fields": [
+     "x",
+     "z",
+     "s",
+     "yaw",
+     "species",
+     "crown"
+    ]
+   }
+  }
+ },
+ "strings": [
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.58396,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "membrane",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "block",
+   "scheme": "none",
+   "seed": 0.36015,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "membrane",
+   "wear": 0.45,
+   "trim": 0.85
+  },
+  {
+   "layer": "stucco",
+   "scheme": "none",
+   "seed": 0.01353,
+   "flags": 32,
+   "bay": 3.6,
+   "storey": 3.1,
+   "ground": 4.2,
+   "parapet": 0.9,
+   "window": {
+    "width": 1.5,
+    "sill": 0.9,
+    "head": 2.4
+   },
+   "lit": 0.35,
+   "room": null,
+   "roof": "membrane",
+   "wear": 0.45,
+   "trim": 0.85
+  }
+ ],
+ "blocks": [
+  {
+   "id": "paint.-2:-1",
+   "district": null,
+   "face": null,
+   "extent": [
+    -432,
+    -240,
+    -431,
+    -239
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  },
+  {
+   "id": "street.-2:-1",
+   "district": null,
+   "face": null,
+   "extent": [
+    -446.533,
+    -245.60533333333336,
+    -238.25683023907618,
+    -55.82334773867578
+   ],
+   "insets": null,
+   "station": false,
+   "alley": null
+  }
+ ],
+ "sites": [
+  {
+   "id": "corridor:b0_2.2",
+   "archetype": "motel-real",
+   "name": "Sunray Motel",
+   "district": "corridor",
+   "block": "b0_2",
+   "role": null,
+   "lot": {
+    "x": -360.7708221354708,
+    "y": 0.16,
+    "z": -187.233,
+    "yaw": 0
+   },
+   "bounds": {
+    "min": [
+     -390.771,
+     -209.733
+    ],
+    "max": [
+     -330.771,
+     -164.733
+    ]
+   },
+   "height": 6.2,
+   "footprint": {
+    "width": 60,
+    "depth": 45
+   },
+   "plan": {
+    "lot": [
+     60,
+     45
+    ],
+    "lotArea": 2700,
+    "building": {
+     "width": 56,
+     "depth": 8.2,
+     "area": 459.2
+    },
+    "entrance": [
+     -20.8,
+     18.5
+    ],
+    "shape": "L",
+    "rooms": 32,
+    "roomSize": [
+     4,
+     8.2
+    ],
+    "office": [
+     14,
+     9.5
+    ],
+    "wings": {
+     "a": [
+      56,
+      8.2
+     ],
+     "b": [
+      8,
+      20
+     ]
+    },
+    "pool": [
+     11,
+     5.5
+    ]
+   },
+   "storeys": [
+    {
+     "use": "room",
+     "height": 3.1
+    },
+    {
+     "use": "room",
+     "height": 3.1
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco-band",
+    "palette": {
+     "wall": "#f0e3cf",
+     "trim": "#2e4a73",
+     "accent": "#c4553f",
+     "glass": "#41575f",
+     "roof": "#9a978f"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "room",
+      "y": 0,
+      "height": 3.1
+     },
+     {
+      "index": 1,
+      "use": "room",
+      "y": 3.1,
+      "height": 3.1
+     }
+    ],
+    "totalHeight": 6.2,
+    "trims": {
+     "parapet": {
+      "height": 0.9
+     },
+     "gallery": {
+      "y": 3.1,
+      "depth": 1.5,
+      "guard": 1.07
+     },
+     "plinth": {
+      "height": 0.3
+     }
+    },
+    "roof": {
+     "kind": "flat",
+     "parapet": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "room": 0.45
+     }
+    },
+    "faces": [
+     {
+      "id": "a-court",
+      "origin": [
+       -380.771,
+       0.16,
+       -198.233
+      ],
+      "yaw": 0,
+      "length": 48,
+      "height": 6.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.1,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "door": "corridor:b0_2.2:room-1-door",
+          "from": 0,
+          "to": 0.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 0.95,
+          "to": 4
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 4,
+          "to": 7.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 7.05,
+          "to": 8
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 8,
+          "to": 8.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 8.95,
+          "to": 12
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 12,
+          "to": 15.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 15.05,
+          "to": 16
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 16,
+          "to": 16.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 16.95,
+          "to": 20
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 20,
+          "to": 23.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 23.05,
+          "to": 24
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 24,
+          "to": 24.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 24.95,
+          "to": 28
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 28,
+          "to": 31.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 31.05,
+          "to": 32
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 32,
+          "to": 32.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 32.95,
+          "to": 36
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 36,
+          "to": 39.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 39.05,
+          "to": 40
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 40,
+          "to": 40.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 40.95,
+          "to": 44
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 44,
+          "to": 47.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 47.05,
+          "to": 48
+         }
+        ]
+       },
+       {
+        "id": "upper",
+        "y0": 3.1,
+        "y1": 6.2,
+        "storeys": [
+         1,
+         2
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 0,
+          "to": 0.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 0.95,
+          "to": 4
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 4,
+          "to": 7.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 7.05,
+          "to": 8
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 8,
+          "to": 8.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 8.95,
+          "to": 12
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 12,
+          "to": 15.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 15.05,
+          "to": 16
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 16,
+          "to": 16.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 16.95,
+          "to": 20
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 20,
+          "to": 23.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 23.05,
+          "to": 24
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 24,
+          "to": 24.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 24.95,
+          "to": 28
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 28,
+          "to": 31.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 31.05,
+          "to": 32
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 32,
+          "to": 32.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 32.95,
+          "to": 36
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 36,
+          "to": 39.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 39.05,
+          "to": 40
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 40,
+          "to": 40.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 40.95,
+          "to": 44
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 44,
+          "to": 47.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 47.05,
+          "to": 48
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "a-back",
+      "origin": [
+       -332.771,
+       0.16,
+       -206.433
+      ],
+      "yaw": 3.142,
+      "length": 56,
+      "height": 6.2,
+      "rows": [
+       {
+        "id": "floors",
+        "y0": 0,
+        "y1": 3.1,
+        "storeys": [
+         0,
+         2
+        ],
+        "repeat": 2,
+        "bays": [
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 0,
+          "to": 4
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 4,
+          "to": 8
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 8,
+          "to": 12
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 12,
+          "to": 16
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 16,
+          "to": 20
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 20,
+          "to": 24
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 24,
+          "to": 28
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 28,
+          "to": 32
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 32,
+          "to": 36
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 36,
+          "to": 40
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 40,
+          "to": 44
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 44,
+          "to": 48
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 48,
+          "to": 52
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 52,
+          "to": 56
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "a-west",
+      "origin": [
+       -388.771,
+       0.16,
+       -206.433
+      ],
+      "yaw": -1.571,
+      "length": 8.2,
+      "height": 6.2,
+      "rows": [
+       {
+        "id": "floors",
+        "y0": 0,
+        "y1": 3.1,
+        "storeys": [
+         0,
+         2
+        ],
+        "repeat": 2,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 8.2,
+          "from": 0,
+          "to": 8.2
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "a-east",
+      "origin": [
+       -332.771,
+       0.16,
+       -198.233
+      ],
+      "yaw": 1.571,
+      "length": 8.2,
+      "height": 6.2,
+      "rows": [
+       {
+        "id": "floors",
+        "y0": 0,
+        "y1": 3.1,
+        "storeys": [
+         0,
+         2
+        ],
+        "repeat": 2,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 8.2,
+          "from": 0,
+          "to": 8.2
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "b-court",
+      "origin": [
+       -380.771,
+       0.16,
+       -178.233
+      ],
+      "yaw": 1.571,
+      "length": 20,
+      "height": 6.2,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.1,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 0,
+          "to": 0.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 0.95,
+          "to": 4
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 4,
+          "to": 7.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 7.05,
+          "to": 8
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 8,
+          "to": 8.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 8.95,
+          "to": 12
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 12,
+          "to": 15.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 15.05,
+          "to": 16
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 16,
+          "to": 16.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 16.95,
+          "to": 20
+         }
+        ]
+       },
+       {
+        "id": "upper",
+        "y0": 3.1,
+        "y1": 6.2,
+        "storeys": [
+         1,
+         2
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 0,
+          "to": 0.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 0.95,
+          "to": 4
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 4,
+          "to": 7.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 7.05,
+          "to": 8
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 8,
+          "to": 8.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 8.95,
+          "to": 12
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 12,
+          "to": 15.05
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 15.05,
+          "to": 16
+         },
+         {
+          "kind": "entrance",
+          "width": 0.95,
+          "use": "residential",
+          "color": "#c4553f",
+          "from": 16,
+          "to": 16.95
+         },
+         {
+          "kind": "window",
+          "width": 3.05,
+          "glazing": {
+           "inset": 0.6249999999999999,
+           "sill": 0.9,
+           "head": 2.3
+          },
+          "card": "hotel",
+          "from": 16.95,
+          "to": 20
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "b-west",
+      "origin": [
+       -388.771,
+       0.16,
+       -198.233
+      ],
+      "yaw": -1.571,
+      "length": 20,
+      "height": 6.2,
+      "rows": [
+       {
+        "id": "floors",
+        "y0": 0,
+        "y1": 3.1,
+        "storeys": [
+         0,
+         2
+        ],
+        "repeat": 2,
+        "bays": [
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 0,
+          "to": 4
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 4,
+          "to": 8
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 8,
+          "to": 12
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 12,
+          "to": 16
+         },
+         {
+          "kind": "window",
+          "width": 4,
+          "glazing": {
+           "inset": 1.55,
+           "sill": 1.5,
+           "head": 2.3
+          },
+          "card": "dark",
+          "from": 16,
+          "to": 20
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "office-street",
+      "origin": [
+       -388.771,
+       0.16,
+       -168.733
+      ],
+      "yaw": 0,
+      "length": 14,
+      "height": 3.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 0,
+          "to": 1
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.19999999999999996,
+           "sill": 0.9,
+           "head": 2.4
+          },
+          "card": "lobby",
+          "glow": true,
+          "from": 1,
+          "to": 3.4
+         },
+         {
+          "kind": "blank",
+          "width": 0.45,
+          "from": 3.4,
+          "to": 3.85
+         },
+         {
+          "kind": "window",
+          "width": 2.4,
+          "glazing": {
+           "inset": 0.19999999999999996,
+           "sill": 0.9,
+           "head": 2.4
+          },
+          "card": "lobby",
+          "glow": true,
+          "from": 3.85,
+          "to": 6.25
+         },
+         {
+          "kind": "entrance",
+          "width": 1.9,
+          "use": "storefront",
+          "door": "corridor:b0_2.2:office-door",
+          "glazing": {
+           "head": 2.2
+          },
+          "from": 6.25,
+          "to": 8.15
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.19999999999999996,
+           "sill": 0.9,
+           "head": 2.4
+          },
+          "card": "lobby",
+          "glow": true,
+          "from": 8.15,
+          "to": 10.35
+         },
+         {
+          "kind": "blank",
+          "width": 0.45,
+          "from": 10.35,
+          "to": 10.8
+         },
+         {
+          "kind": "window",
+          "width": 2.2,
+          "glazing": {
+           "inset": 0.19999999999999996,
+           "sill": 0.9,
+           "head": 2.4
+          },
+          "card": "lobby",
+          "glow": true,
+          "from": 10.8,
+          "to": 13
+         },
+         {
+          "kind": "blank",
+          "width": 1,
+          "from": 13,
+          "to": 14
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "office-east",
+      "origin": [
+       -374.771,
+       0.16,
+       -168.733
+      ],
+      "yaw": 1.571,
+      "length": 9.5,
+      "height": 3.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 2,
+          "from": 0,
+          "to": 2
+         },
+         {
+          "kind": "window",
+          "width": 3.5,
+          "glazing": {
+           "inset": 0.55,
+           "sill": 0.9,
+           "head": 2.4
+          },
+          "card": "lobby",
+          "glow": true,
+          "from": 2,
+          "to": 5.5
+         },
+         {
+          "kind": "blank",
+          "width": 4,
+          "from": 5.5,
+          "to": 9.5
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "office-west",
+      "origin": [
+       -388.771,
+       0.16,
+       -178.233
+      ],
+      "yaw": -1.571,
+      "length": 9.5,
+      "height": 3.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 9.5,
+          "from": 0,
+          "to": 9.5
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "office-back",
+      "origin": [
+       -374.771,
+       0.16,
+       -178.233
+      ],
+      "yaw": 3.142,
+      "length": 14,
+      "height": 3.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 3.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 14,
+          "from": 0,
+          "to": 14
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": "Wing A faces: a-court a-back a-west a-east; wing B: b-court b-west; the office is one storey of 3.5 m."
+   },
+   "enterable": "full"
+  },
+  {
+   "id": "corridor:b0_2.3",
+   "archetype": "lockup-row-real",
+   "name": "Wren Garages",
+   "district": "corridor",
+   "block": "b0_2",
+   "role": null,
+   "lot": {
+    "x": -317.661,
+    "y": 0.16,
+    "z": -226.48850000000002,
+    "yaw": 1.5707963267948966
+   },
+   "bounds": {
+    "min": [
+     -323.661,
+     -240.489
+    ],
+    "max": [
+     -311.661,
+     -212.489
+    ]
+   },
+   "height": 2.9,
+   "footprint": {
+    "width": 28,
+    "depth": 12
+   },
+   "plan": {
+    "lot": [
+     28,
+     12
+    ],
+    "lotArea": 336,
+    "building": {
+     "width": 26.4,
+     "depth": 6.5,
+     "area": 171.6
+    },
+    "entrance": [
+     -11.549999999999999,
+     0.5999999999999996
+    ],
+    "units": 8,
+    "unit": [
+     3.3,
+     6.5
+    ],
+    "door": [
+     2.9,
+     2.4
+    ]
+   },
+   "storeys": [
+    {
+     "use": "storage",
+     "height": 2.9
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "block-cmu",
+    "palette": {
+     "wall": "#c4cbc8",
+     "trim": "#2f7f86",
+     "accent": "#2f7f86",
+     "glass": "#41575f",
+     "roof": "#8f8b82"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "storage",
+      "y": 0,
+      "height": 2.9
+     }
+    ],
+    "totalHeight": 2.9,
+    "trims": {
+     "parapet": {
+      "height": 0.2
+     }
+    },
+    "roof": {
+     "kind": "flat",
+     "parapet": 0.9
+    },
+    "night": {},
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       -317.061,
+       0.16,
+       -213.289
+      ],
+      "yaw": 1.571,
+      "length": 26.4,
+      "height": 2.9,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 2.9,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "garage-door",
+          "width": 3.3,
+          "use": "lockup",
+          "door": "corridor:b0_2.3:unit-1-door",
+          "doorKind": "roller",
+          "from": 0,
+          "to": 3.3
+         },
+         {
+          "kind": "garage-door",
+          "width": 3.3,
+          "use": "lockup",
+          "door": "corridor:b0_2.3:unit-2-door",
+          "doorKind": "roller",
+          "from": 3.3,
+          "to": 6.6
+         },
+         {
+          "kind": "garage-door",
+          "width": 3.3,
+          "use": "lockup",
+          "door": "corridor:b0_2.3:unit-3-door",
+          "doorKind": "roller",
+          "from": 6.6,
+          "to": 9.9
+         },
+         {
+          "kind": "garage-door",
+          "width": 3.3,
+          "use": "lockup",
+          "door": "corridor:b0_2.3:unit-4-door",
+          "doorKind": "roller",
+          "from": 9.9,
+          "to": 13.2
+         },
+         {
+          "kind": "garage-door",
+          "width": 3.3,
+          "use": "lockup",
+          "door": "corridor:b0_2.3:unit-5-door",
+          "doorKind": "roller",
+          "from": 13.2,
+          "to": 16.5
+         },
+         {
+          "kind": "garage-door",
+          "width": 3.3,
+          "use": "lockup",
+          "door": "corridor:b0_2.3:unit-6-door",
+          "doorKind": "roller",
+          "from": 16.5,
+          "to": 19.8
+         },
+         {
+          "kind": "garage-door",
+          "width": 3.3,
+          "use": "lockup",
+          "door": "corridor:b0_2.3:unit-7-door",
+          "doorKind": "roller",
+          "from": 19.8,
+          "to": 23.1
+         },
+         {
+          "kind": "garage-door",
+          "width": 3.3,
+          "use": "lockup",
+          "door": "corridor:b0_2.3:unit-8-door",
+          "doorKind": "roller",
+          "from": 23.1,
+          "to": 26.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       -317.061,
+       0.16,
+       -239.688
+      ],
+      "yaw": 3.142,
+      "length": 6.5,
+      "height": 2.9,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 2.9,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 6.5,
+          "from": 0,
+          "to": 6.5
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       -323.561,
+       0.16,
+       -239.688
+      ],
+      "yaw": 4.712,
+      "length": 26.4,
+      "height": 2.9,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 2.9,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 26.4,
+          "from": 0,
+          "to": 26.4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       -323.561,
+       0.16,
+       -213.289
+      ],
+      "yaw": 0,
+      "length": 6.5,
+      "height": 2.9,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 2.9,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 6.5,
+          "from": 0,
+          "to": 6.5
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "full"
+  },
+  {
+   "id": "corridor:b0_3.0",
+   "archetype": "supermarket-real",
+   "name": "Ibis Grocers",
+   "district": "corridor",
+   "block": "b0_3",
+   "role": null,
+   "lot": {
+    "x": -361.661,
+    "y": 0.16,
+    "z": -87.983,
+    "yaw": 3.141592653589793
+   },
+   "bounds": {
+    "min": [
+     -411.661,
+     -142.983
+    ],
+    "max": [
+     -311.661,
+     -32.983
+    ]
+   },
+   "height": 5.5,
+   "footprint": {
+    "width": 100,
+    "depth": 110
+   },
+   "plan": {
+    "lot": [
+     100,
+     110
+    ],
+    "lotArea": 11000,
+    "building": {
+     "width": 60,
+     "depth": 60,
+     "area": 3600
+    },
+    "entrance": [
+     -2.1799999999999997,
+     10
+    ],
+    "store": {
+     "width": 60,
+     "depth": 60,
+     "area": 3600
+    },
+    "checkouts": 6,
+    "aisles": "gondolas 0.9 m, 2.4 m apart"
+   },
+   "storeys": [
+    {
+     "use": "retail",
+     "height": 5.5
+    }
+   ],
+   "facade": {
+    "schema": "gamesystems.facade-spec.v1",
+    "profile": "real",
+    "style": "stucco-band",
+    "palette": {
+     "wall": "#efd2c4",
+     "trim": "#2f7f86",
+     "accent": "#2f7f86",
+     "glass": "#41575f",
+     "roof": "#9a978f"
+    },
+    "storeys": [
+     {
+      "index": 0,
+      "use": "retail",
+      "y": 0,
+      "height": 5.5
+     }
+    ],
+    "totalHeight": 5.5,
+    "trims": {
+     "parapet": {
+      "height": 1
+     },
+     "band": {
+      "y": 4.8,
+      "height": 1.4,
+      "color": "#2f7f86"
+     }
+    },
+    "roof": {
+     "kind": "flat",
+     "parapet": 0.9
+    },
+    "night": {
+     "windowLit": {
+      "retail": 1
+     }
+    },
+    "faces": [
+     {
+      "id": "street",
+      "origin": [
+       -331.661,
+       0.16,
+       -97.983
+      ],
+      "yaw": 3.142,
+      "length": 60,
+      "height": 5.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 5.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 4,
+          "from": 0,
+          "to": 4
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 4,
+          "to": 6.813
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 6.813,
+          "to": 9.625
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 9.625,
+          "to": 12.438
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 12.438,
+          "to": 15.25
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 15.25,
+          "to": 18.063
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 18.063,
+          "to": 20.875
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 20.875,
+          "to": 23.688
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 23.688,
+          "to": 26.5
+         },
+         {
+          "kind": "entrance",
+          "width": 2.5,
+          "use": "slider",
+          "door": "corridor:b0_3.0:door-in",
+          "doorKind": "slide",
+          "glazing": {
+           "head": 2.9
+          },
+          "from": 26.5,
+          "to": 29
+         },
+         {
+          "kind": "storefront",
+          "width": 2,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 29,
+          "to": 31
+         },
+         {
+          "kind": "entrance",
+          "width": 2.5,
+          "use": "slider",
+          "door": "corridor:b0_3.0:door-out",
+          "doorKind": "slide",
+          "glazing": {
+           "head": 2.9
+          },
+          "from": 31,
+          "to": 33.5
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 33.5,
+          "to": 36.313
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 36.313,
+          "to": 39.125
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 39.125,
+          "to": 41.938
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 41.938,
+          "to": 44.75
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 44.75,
+          "to": 47.563
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 47.563,
+          "to": 50.375
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 50.375,
+          "to": 53.188
+         },
+         {
+          "kind": "storefront",
+          "width": 2.813,
+          "card": "shop",
+          "glazing": {
+           "inset": 0.04,
+           "sill": 0.45,
+           "head": 3.4
+          },
+          "from": 53.188,
+          "to": 56
+         },
+         {
+          "kind": "blank",
+          "width": 4,
+          "from": 56,
+          "to": 60
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "east",
+      "origin": [
+       -391.661,
+       0.16,
+       -97.983
+      ],
+      "yaw": 4.712,
+      "length": 60,
+      "height": 5.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 5.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 53.8,
+          "from": 0,
+          "to": 53.8
+         },
+         {
+          "kind": "entrance",
+          "width": 1.2,
+          "use": "personal",
+          "color": "#5b6670",
+          "from": 53.8,
+          "to": 55
+         },
+         {
+          "kind": "blank",
+          "width": 5,
+          "from": 55,
+          "to": 60
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "back",
+      "origin": [
+       -391.661,
+       0.16,
+       -37.983
+      ],
+      "yaw": 6.283,
+      "length": 60,
+      "height": 5.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 5.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 8,
+          "from": 0,
+          "to": 8
+         },
+         {
+          "kind": "loading-door",
+          "width": 4.6,
+          "use": "loading",
+          "color": "#9aa3a7",
+          "from": 8,
+          "to": 12.6
+         },
+         {
+          "kind": "blank",
+          "width": 6,
+          "from": 12.6,
+          "to": 18.6
+         },
+         {
+          "kind": "entrance",
+          "width": 1.2,
+          "use": "personal",
+          "door": "corridor:b0_3.0:staff-door",
+          "glazing": {
+           "head": 2.3
+          },
+          "from": 18.6,
+          "to": 19.8
+         },
+         {
+          "kind": "blank",
+          "width": 40.2,
+          "from": 19.8,
+          "to": 60
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "west",
+      "origin": [
+       -331.661,
+       0.16,
+       -37.983
+      ],
+      "yaw": 1.571,
+      "length": 60,
+      "height": 5.5,
+      "rows": [
+       {
+        "id": "ground",
+        "y0": 0,
+        "y1": 5.5,
+        "storeys": [
+         0,
+         1
+        ],
+        "repeat": 1,
+        "bays": [
+         {
+          "kind": "blank",
+          "width": 60,
+          "from": 0,
+          "to": 60
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "notes": null
+   },
+   "enterable": "full"
+  },
+  {
+   "id": "corridor:b0_3.4",
+   "archetype": "garage-warehouse",
+   "name": "Pelican Car Barn",
+   "district": "corridor",
+   "block": "b0_3",
+   "role": null,
+   "lot": {
+    "x": -419.161,
+    "y": 0.16,
+    "z": -79.069,
+    "yaw": 1.5707963267948966
+   },
+   "bounds": {
+    "min": [
+     -426.661,
+     -87.069
+    ],
+    "max": [
+     -411.661,
+     -71.069
+    ]
+   },
+   "height": 6,
+   "footprint": {
+    "width": 16,
+    "depth": 15
+   },
+   "plan": null,
+   "storeys": null,
+   "facade": null,
+   "enterable": null
+  }
+ ],
+ "props": [
+  {
+   "id": "lamp-696",
+   "kind": "lamp",
+   "x": -410,
+   "y": 0,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-697",
+   "kind": "lamp",
+   "x": -377,
+   "y": 0,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-698",
+   "kind": "lamp",
+   "x": -344,
+   "y": 0,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "hydrant-96",
+   "kind": "hydrant",
+   "x": -378.888,
+   "y": 0.16,
+   "z": -161.833,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "bin-90",
+   "kind": "bin",
+   "x": -327.884,
+   "y": 0.16,
+   "z": -161.833,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "lamp-699",
+   "kind": "lamp",
+   "x": -283.506,
+   "y": 0,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "lamp-700",
+   "kind": "lamp",
+   "x": -250.506,
+   "y": 0,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "level": 0
+  },
+  {
+   "id": "hydrant-97",
+   "kind": "hydrant",
+   "x": -257.974,
+   "y": 0.16,
+   "z": -161.833,
+   "yaw": 0,
+   "level": 1
+  },
+  {
+   "id": "lamp-731",
+   "kind": "lamp",
+   "x": -308.661,
+   "y": 0,
+   "z": -232.33900000000003,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-732",
+   "kind": "lamp",
+   "x": -308.661,
+   "y": 0,
+   "z": -199.33900000000003,
+   "yaw": 1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "bin-100",
+   "kind": "bin",
+   "x": -308.761,
+   "y": 0.16,
+   "z": -203.08300000000003,
+   "yaw": -1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "lamp-733",
+   "kind": "lamp",
+   "x": -292.911,
+   "y": 0,
+   "z": -136.578,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-734",
+   "kind": "lamp",
+   "x": -292.911,
+   "y": 0,
+   "z": -103.578,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "lamp-735",
+   "kind": "lamp",
+   "x": -292.911,
+   "y": 0,
+   "z": -70.578,
+   "yaw": -1.5707963267948966,
+   "level": 0
+  },
+  {
+   "id": "hydrant-106",
+   "kind": "hydrant",
+   "x": -308.761,
+   "y": 0.16,
+   "z": -111.046,
+   "yaw": 1.5707963267948966,
+   "level": 1
+  },
+  {
+   "id": "bin-101",
+   "kind": "bin",
+   "x": -308.761,
+   "y": 0.16,
+   "z": -60.042,
+   "yaw": -1.5707963267948966,
+   "level": 1
+  }
+ ],
+ "lamps": [
+  {
+   "id": "lamp-696",
+   "x": -410,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    -410,
+    5.34,
+    -146.983
+   ]
+  },
+  {
+   "id": "lamp-697",
+   "x": -377,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    -377,
+    5.34,
+    -146.983
+   ]
+  },
+  {
+   "id": "lamp-698",
+   "x": -344,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    -344,
+    5.34,
+    -146.983
+   ]
+  },
+  {
+   "id": "lamp-699",
+   "x": -283.506,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    -283.506,
+    5.34,
+    -146.983
+   ]
+  },
+  {
+   "id": "lamp-700",
+   "x": -250.506,
+   "z": -145.983,
+   "yaw": 3.141592653589793,
+   "axis": "z",
+   "flip": 1,
+   "bulb": [
+    -250.506,
+    5.34,
+    -146.983
+   ]
+  },
+  {
+   "id": "lamp-731",
+   "x": -308.661,
+   "z": -232.33900000000003,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    -307.661,
+    5.34,
+    -232.33900000000003
+   ]
+  },
+  {
+   "id": "lamp-732",
+   "x": -308.661,
+   "z": -199.33900000000003,
+   "yaw": 1.5707963267948966,
+   "axis": "x",
+   "flip": -1,
+   "bulb": [
+    -307.661,
+    5.34,
+    -199.33900000000003
+   ]
+  },
+  {
+   "id": "lamp-733",
+   "x": -292.911,
+   "z": -136.578,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    -293.911,
+    5.34,
+    -136.578
+   ]
+  },
+  {
+   "id": "lamp-734",
+   "x": -292.911,
+   "z": -103.578,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    -293.911,
+    5.34,
+    -103.578
+   ]
+  },
+  {
+   "id": "lamp-735",
+   "x": -292.911,
+   "z": -70.578,
+   "yaw": -1.5707963267948966,
+   "axis": "x",
+   "flip": 1,
+   "bulb": [
+    -293.911,
+    5.34,
+    -70.578
+   ]
+  }
+ ],
+ "signalPoles": [
+  {
+   "id": "signal-21",
+   "intersection": "j:-300.786:-153.858",
+   "x": -292.811,
+   "z": -145.883,
+   "dx": -1,
+   "dz": -1,
+   "yaw": 0.7853981633974483
+  },
+  {
+   "id": "signal-22",
+   "intersection": "j:-300.786:-153.858",
+   "x": -308.761,
+   "z": -145.883,
+   "dx": 1,
+   "dz": -1,
+   "yaw": -0.7853981633974483
+  },
+  {
+   "id": "signal-23",
+   "intersection": "j:-300.786:-153.858",
+   "x": -292.811,
+   "z": -161.833,
+   "dx": -1,
+   "dz": 1,
+   "yaw": 2.356194490192345
+  },
+  {
+   "id": "signal-24",
+   "intersection": "j:-300.786:-153.858",
+   "x": -308.761,
+   "z": -161.833,
+   "dx": 1,
+   "dz": 1,
+   "yaw": -2.356194490192345
+  }
+ ],
+ "anchors": [
+  "garage-lockups",
+  "garage-warehouse"
+ ]
+}

@@ -1,0 +1,12 @@
+Package {
+    name: "opencity"
+    version: "0.1.0"
+    entry: "oc.app.main"
+    ffi: Ffi {
+        symbols: ["oc_*"]
+        windows: Link {
+            c_sources: ["native/oc_host.c", "native/oc_audio.c"]
+            libs: ["d3d11", "dxgi", "d3dcompiler", "user32", "gdi32", "winmm", "windowscodecs", "ole32"]
+        }
+    }
+}

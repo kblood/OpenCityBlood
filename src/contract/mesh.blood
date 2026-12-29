@@ -1,0 +1,174 @@
+// Building meshes. Faces are seen from their front when the corners go counter-clockwise.
+
+pub fn new_mesh() -> MeshData { MeshData { vertices: [], indices: [], texture: "" } }
+
+pub fn MeshData.vert(mut m: MeshData, p: Vec3, n: Vec3, color: u32, u: f32, v: f32, mat: u32) -> u32 {
+    let i: u32 = m.vertices.len().to_u32()
+    m.vertices.push(Vertex { px: p.x, py: p.y, pz: p.z, nx: n.x, ny: n.y, nz: n.z, color, u, v, mat })
+    i
+}
+
+pub fn MeshData.tri(mut m: MeshData, a: u32, b: u32, c: u32) {
+    m.indices.push(a)
+    m.indices.push(b)
+    m.indices.push(c)
+}
+
+/// Four corners in order, flat. uv runs 0..1 from the first corner.
+pub fn MeshData.quad(mut m: MeshData, p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, color: u32, mat: u32) {
+    let n: Vec3 = p1.sub(p0).cross(p3.sub(p0)).norm()
+    let a: u32 = m.vert(p0, n, color, 0.0, 0.0, mat)
+    let b: u32 = m.vert(p1, n, color, 1.0, 0.0, mat)
+    let c: u32 = m.vert(p2, n, color, 1.0, 1.0, mat)
+    let d: u32 = m.vert(p3, n, color, 0.0, 1.0, mat)
+    m.tri(a, b, c)
+    m.tri(a, c, d)
+}
+
+/// A flat rectangle of ground at height `y`. uv is the world's x and z in metres.
+pub fn MeshData.ground(mut m: MeshData, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, color: u32, mat: u32) {
+    let n: Vec3 = v3(0.0, 1.0, 0.0)
+    let a: u32 = m.vert(v3(x0, y, z1), n, color, x0, z1, mat)
+    let b: u32 = m.vert(v3(x1, y, z1), n, color, x1, z1, mat)
+    let c: u32 = m.vert(v3(x1, y, z0), n, color, x1, z0, mat)
+    let d: u32 = m.vert(v3(x0, y, z0), n, color, x0, z0, mat)
+    m.tri(a, b, c)
+    m.tri(a, c, d)
+}
+
+/// The three axes of something turned by yaw, then pitched: right, up, forward.
+pub struct Axes {
+    pub x: Vec3
+    pub y: Vec3
+    pub z: Vec3
+}
+
+pub fn axes_of(yaw: f32, pitch: f32) -> Axes {
+    let sy: f32 = yaw.sin()
+    let cy: f32 = yaw.cos()
+    let sp: f32 = pitch.sin()
+    let cp: f32 = pitch.cos()
+    Axes { x: v3(cy, 0.0, 0.0 - sy), y: v3(sp * sy, cp, sp * cy), z: v3(cp * sy, 0.0 - sp, cp * cy) }
+}
+
+/// One face of a box: middle `mid`, normal `n`, half edges `a` (to the right seen from outside) and `b` (up).
+/// uv: u metres along `a`, v the world height on upright faces.
+fn MeshData.face(mut m: MeshData, mid: Vec3, n: Vec3, a: Vec3, b: Vec3, color: u32, mat: u32) {
+    let w: f32 = a.len() * 2.0
+    let d: f32 = b.len() * 2.0
+    let p0: Vec3 = mid.sub(a).sub(b)
+    let p1: Vec3 = mid.add(a).sub(b)
+    let p2: Vec3 = mid.add(a).add(b)
+    let p3: Vec3 = mid.sub(a).add(b)
+    let upright: bool = n.y.abs() < 0.7
+    let v0: f32 = if upright { p0.y } else { 0.0 }
+    let v1: f32 = if upright { p2.y } else { d }
+    let i0: u32 = m.vert(p0, n, color, 0.0, v0, mat)
+    let i1: u32 = m.vert(p1, n, color, w, v0, mat)
+    let i2: u32 = m.vert(p2, n, color, w, v1, mat)
+    let i3: u32 = m.vert(p3, n, color, 0.0, v1, mat)
+    m.tri(i0, i1, i2)
+    m.tri(i0, i2, i3)
+}
+
+/// A box by its middle and full size. `bottom` false leaves out the face nobody sees.
+pub fn MeshData.block(mut m: MeshData, centre: Vec3, size: Vec3, yaw: f32, pitch: f32, color: u32, mat: u32, bottom: bool) {
+    let ax: Axes = axes_of(yaw, pitch)
+    let x: Vec3 = ax.x.scale(size.x * 0.5)
+    let y: Vec3 = ax.y.scale(size.y * 0.5)
+    let z: Vec3 = ax.z.scale(size.z * 0.5)
+    let nx: Vec3 = Vec3 {}.sub(x)
+    let ny: Vec3 = Vec3 {}.sub(y)
+    let nz: Vec3 = Vec3 {}.sub(z)
+    m.face(centre.add(x), ax.x, nz, y, color, mat)
+    m.face(centre.add(nx), Vec3 {}.sub(ax.x), z, y, color, mat)
+    m.face(centre.add(y), ax.y, x, nz, color, mat)
+    if bottom { m.face(centre.add(ny), Vec3 {}.sub(ax.y), x, z, color, mat) }
+    m.face(centre.add(z), ax.z, x, y, color, mat)
+    m.face(centre.add(nz), Vec3 {}.sub(ax.z), nx, y, color, mat)
+}
+
+/// An upright box standing on `base` (the middle of its bottom face).
+pub fn MeshData.pillar(mut m: MeshData, base: Vec3, w: f32, h: f32, d: f32, yaw: f32, color: u32, mat: u32) {
+    m.block(base.add(v3(0.0, h * 0.5, 0.0)), v3(w, h, d), yaw, 0.0, color, mat, false)
+}
+
+/// An upright tapered cylinder standing on `base`, closed at the top. `top` 0 makes a cone.
+pub fn MeshData.tube(mut m: MeshData, base: Vec3, radius: f32, top: f32, height: f32, sides: u32, color: u32, mat: u32) {
+    for k in 0..sides {
+        let a0: f32 = TAU * k.to_f32() / sides.to_f32()
+        let a1: f32 = TAU * (k + 1).to_f32() / sides.to_f32()
+        let d0: Vec3 = v3(a0.sin(), 0.0, a0.cos())
+        let d1: Vec3 = v3(a1.sin(), 0.0, a1.cos())
+        let up: Vec3 = v3(0.0, height, 0.0)
+        let p0: Vec3 = base.add(d0.scale(radius))
+        let p1: Vec3 = base.add(d1.scale(radius))
+        let p2: Vec3 = base.add(up).add(d1.scale(top))
+        let p3: Vec3 = base.add(up).add(d0.scale(top))
+        let lean: f32 = (radius - top) / height.max(0.001)
+        let n0: Vec3 = d0.add(v3(0.0, lean, 0.0)).norm()
+        let n1: Vec3 = d1.add(v3(0.0, lean, 0.0)).norm()
+        let i0: u32 = m.vert(p0, n0, color, 0.0, 0.0, mat)
+        let i1: u32 = m.vert(p1, n1, color, 1.0, 0.0, mat)
+        let i2: u32 = m.vert(p2, n1, color, 1.0, 1.0, mat)
+        let i3: u32 = m.vert(p3, n0, color, 0.0, 1.0, mat)
+        m.tri(i0, i1, i2)
+        m.tri(i0, i2, i3)
+        if top > 0.001 {
+            let n: Vec3 = v3(0.0, 1.0, 0.0)
+            let c: u32 = m.vert(base.add(up), n, color, 0.5, 0.5, mat)
+            let t0: u32 = m.vert(p3, n, color, 0.0, 0.0, mat)
+            let t1: u32 = m.vert(p2, n, color, 1.0, 0.0, mat)
+            m.tri(c, t0, t1)
+        }
+    }
+}
+
+/// A ball, or an egg when the radii differ.
+pub fn MeshData.ball(mut m: MeshData, centre: Vec3, radii: Vec3, sides: u32, rings: u32, color: u32, mat: u32) {
+    let first: u32 = m.vertices.len().to_u32()
+    for r in 0..rings + 1 {
+        let phi: f32 = PI * r.to_f32() / rings.to_f32()
+        for k in 0..sides + 1 {
+            let a: f32 = TAU * k.to_f32() / sides.to_f32()
+            let n: Vec3 = v3(phi.sin() * a.sin(), phi.cos(), phi.sin() * a.cos())
+            let p: Vec3 = centre.add(v3(n.x * radii.x, n.y * radii.y, n.z * radii.z))
+            let _i: u32 = m.vert(p, n, color, k.to_f32() / sides.to_f32(), r.to_f32() / rings.to_f32(), mat)
+        }
+    }
+    let row: u32 = sides + 1
+    for r in 0..rings {
+        for k in 0..sides {
+            let a: u32 = first + r * row + k
+            m.tri(a, a + row, a + row + 1)
+            m.tri(a, a + row + 1, a + 1)
+        }
+    }
+}
+
+test "a box has its faces outward" {
+    let m: MeshData = new_mesh()
+    m.block(v3(2.0, 3.0, 4.0), v3(2.0, 2.0, 2.0), 0.7, 0.0, WHITE, MAT_PLAIN, true)
+    m.tube(v3(0.0, 0.0, 0.0), 1.0, 0.5, 2.0, 6, WHITE, MAT_PLAIN)
+    m.ball(v3(5.0, 5.0, 5.0), v3(1.0, 1.0, 1.0), 8, 6, WHITE, MAT_PLAIN)
+    assert m.indices.len() % 3 == 0
+    // Every triangle's winding agrees with the normal of its first corner.
+    for t in 0..m.indices.len() / 3 {
+        let a: Vertex = m.vertices[m.indices[t * 3].to_u64()]
+        let b: Vertex = m.vertices[m.indices[t * 3 + 1].to_u64()]
+        let c: Vertex = m.vertices[m.indices[t * 3 + 2].to_u64()]
+        let pa: Vec3 = v3(a.px, a.py, a.pz)
+        let face: Vec3 = v3(b.px, b.py, b.pz).sub(pa).cross(v3(c.px, c.py, c.pz).sub(pa))
+        assert face.dot(v3(a.nx, a.ny, a.nz)) >= -0.001
+    }
+}
+
+test "the ground faces up" {
+    let m: MeshData = new_mesh()
+    m.ground(0.0, 0.0, 4.0, 2.0, 0.0, WHITE, MAT_ASPHALT)
+    let a: Vertex = m.vertices[0]
+    let b: Vertex = m.vertices[1]
+    let c: Vertex = m.vertices[2]
+    let pa: Vec3 = v3(a.px, a.py, a.pz)
+    assert v3(b.px, b.py, b.pz).sub(pa).cross(v3(c.px, c.py, c.pz).sub(pa)).y > 0.0
+}
